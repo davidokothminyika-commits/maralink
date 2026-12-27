@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payment Pending — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[430px] mx-auto bg-background flex flex-col pb-[112px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-10 bg-background/95 border-b border-border px-lg py-md flex items-center justify-between gap-md">
+      <a href="../review-and-pay/ReviewAndPay.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to review and pay" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+      </a>
+
+      <div class="flex flex-col items-center text-center min-w-0">
+        <h1 data-component-id="typography-heading" data-component-type="typography" data-component-variant="heading" data-design-text-token="heading" class="font-heading text-heading text-text">Payment status</h1>
+        <p data-design-text-token="caption" class="font-caption text-caption text-muted">M-Pesa confirmation</p>
+      </div>
+
+      <div class="w-[44px] shrink-0" aria-hidden="true"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-lg pt-xl flex flex-col gap-lg">
+
+      <!-- Pending Status Hero Card -->
+      <section aria-label="Payment pending status" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-2xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col items-center text-center gap-lg">
+        <div class="w-16 h-16 rounded-full bg-accent-soft text-accent-strong inline-flex items-center justify-center">
+          <i data-lucide="clock-3" class="w-8 h-8" aria-hidden="true"></i>
+        </div>
+
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-accent-soft text-accent-strong font-caption text-caption">
+          <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+          <span data-design-text-token="caption">Payment pending</span>
+        </span>
+
+        <div class="flex flex-col gap-sm">
+          <h2 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display" class="font-display text-display text-text text-balance">We are checking your payment</h2>
+          <p data-design-text-token="body" class="font-body text-body text-muted text-pretty">
+            Waiting for M-Pesa confirmation for <span class="text-text font-label tabular-nums">KES 1,550</span> on <span class="text-text tabular-nums">+254 712 345 678</span>.
+          </p>
+        </div>
+
+        <p id="last-checked-label" data-design-text-token="caption" class="font-caption text-caption text-muted">
+          Status: Awaiting provider response
+        </p>
+      </section>
+
+      <!-- Booking Reference & Seat Hold Card -->
+      <section aria-label="Booking reference and seat hold details" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-lg">
+        <div class="flex items-center justify-between gap-md">
+          <div class="flex flex-col gap-xs">
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Booking reference</span>
+            <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">MRL-8492-KSM</span>
+          </div>
+          <span data-design-text-token="label" class="font-label text-label bg-brand-soft text-brand-strong px-md py-xs rounded-full tabular-nums">Seat 12A</span>
+        </div>
+
+        <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-accent shrink-0" aria-hidden="true"></span>
+            <span data-design-text-token="label" class="font-label text-label text-text">Nairobi to Kisumu</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
+          </div>
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">Tue, 29 Dec · 08:00</span>
+        </div>
+
+        <!-- Seat Hold Note -->
+        <div class="rounded-md bg-brand-soft/60 px-lg py-md flex items-start gap-sm text-brand-strong">
+          <i data-lucide="info" class="w-4 h-4 shrink-0 mt-xs" aria-hidden="true"></i>
+          <p data-design-text-token="caption" class="font-caption text-caption text-pretty">
+            Seat 12A is temporarily held while we check your M-Pesa payment. Your ticket will be issued once confirmation is received.
+          </p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Check Status Bar -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-20 bg-surface border-t border-border px-lg py-md shadow-[0_8px_24px_rgba(15,31,58,0.12)]">
+      <button id="check-status-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full min-h-[48px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>
+        <span id="check-status-label" data-design-text-token="label">Check status</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const checkBtn = document.getElementById('check-status-btn');
+      const checkLabel = document.getElementById('check-status-label');
+      const lastChecked = document.getElementById('last-checked-label');
+
+      if (checkBtn && checkLabel && lastChecked) {
+        checkBtn.addEventListener('click', () => {
+          checkBtn.disabled = true;
+          checkLabel.textContent = 'Checking with M-Pesa...';
+          setTimeout(() => {
+            checkBtn.disabled = false;
+            checkLabel.textContent = 'Check status';
+            lastChecked.textContent = 'Last checked: just now · Still awaiting M-Pesa';
+          }, 900);
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

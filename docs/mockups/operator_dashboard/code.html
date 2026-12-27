@@ -1,0 +1,428 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Operator Dashboard — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[1024px] w-full flex bg-background" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sidebar Navigation -->
+    <aside aria-label="Operator navigation" class="w-[240px] shrink-0 min-h-[1024px] bg-surface border-r border-border flex flex-col justify-between p-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-xl">
+        <!-- Brand & Portal Identity -->
+        <div class="flex items-center gap-sm px-sm pt-xs">
+          <span class="w-9 h-9 rounded-full bg-brand text-brand-contrast inline-flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+          </span>
+          <div class="flex flex-col min-w-0">
+            <span data-design-text-token="heading" class="font-heading text-heading text-text">Maralink</span>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Operator Portal</span>
+          </div>
+        </div>
+
+        <!-- 9 Required Sidebar Links -->
+        <nav aria-label="Primary" class="flex flex-col gap-xs">
+          <a href="#overview" aria-current="page" class="min-h-[44px] px-md py-sm rounded-full bg-brand-soft text-brand-strong font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Overview</span>
+          </a>
+
+          <a href="#trips" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="route" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Trips</span>
+          </a>
+
+          <a href="#bookings" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="ticket" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Bookings</span>
+          </a>
+
+          <a href="#fleet" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="bus" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Fleet</span>
+          </a>
+
+          <a href="#routes" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="map-pin" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Routes</span>
+          </a>
+
+          <a href="#fares" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="banknote" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Fares</span>
+          </a>
+
+          <a href="#terminals" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="building-2" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Terminals</span>
+          </a>
+
+          <a href="#staff" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="users" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Staff</span>
+          </a>
+
+          <a href="#reports" class="min-h-[44px] px-md py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label flex items-center gap-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span data-design-text-token="label">Reports</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Operator Identity Footer -->
+      <div class="pt-lg border-t border-border flex items-center gap-sm px-xs">
+        <span class="w-8 h-8 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center shrink-0">
+          <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+        </span>
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="label" class="font-label text-label text-text">Guardian Angel</span>
+          <span data-design-text-token="caption" class="font-caption text-caption text-success">Approved operator</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Header -->
+      <header class="bg-surface border-b border-border px-2xl py-lg flex items-center justify-between gap-lg">
+        <div class="flex flex-col gap-xs">
+          <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display" class="font-display text-display text-text">Overview</h1>
+          <p data-design-text-token="caption" class="font-caption text-caption text-muted">Sun, 27 Dec 2026 · Nairobi Central Operations</p>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Operator notifications" class="w-[44px] h-[44px] rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="bell" class="w-5 h-5" aria-hidden="true"></i>
+          </button>
+
+          <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="min-h-[48px] px-xl py-sm rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Publish trip</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dashboard Content -->
+      <main class="p-2xl flex flex-col gap-xl">
+
+        <!-- Disruption Alert Banner -->
+        <section aria-label="Active disruption alert" role="alert" class="bg-accent-soft border border-accent/40 rounded-lg p-xl flex items-center justify-between gap-lg">
+          <div class="flex items-start gap-md">
+            <span class="w-10 h-10 rounded-full bg-surface text-accent-strong inline-flex items-center justify-center shrink-0">
+              <i data-lucide="triangle-alert" class="w-5 h-5" aria-hidden="true"></i>
+            </span>
+            <div class="flex flex-col gap-xs">
+              <div class="flex items-center gap-sm">
+                <span data-design-text-token="label" class="font-label text-label text-accent-strong">Disruption alert</span>
+                <span data-design-text-token="caption" class="font-caption text-caption bg-surface text-accent-strong px-sm py-xs rounded-full">Delayed 45 min</span>
+              </div>
+              <p data-design-text-token="body" class="font-body text-body text-text">
+                Nairobi to Mombasa (09:30 · KDH 890C) is delayed at Mtito Andei due to roadworks. 41 passengers notified.
+              </p>
+            </div>
+          </div>
+
+          <button type="button" class="min-h-[44px] px-lg py-sm rounded-full bg-surface border border-accent/40 text-accent-strong font-label text-label shrink-0 hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <span data-design-text-token="label">Resolve disruption</span>
+          </button>
+        </section>
+
+        <!-- Pending Approvals Section -->
+        <section aria-label="Pending approvals" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-md">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-sm">
+              <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Pending approvals</h2>
+              <span data-design-text-token="caption" class="font-caption text-caption bg-accent-soft text-accent-strong px-md py-xs rounded-full tabular-nums">2 awaiting review</span>
+            </div>
+            <a href="#routes" data-design-text-token="label" class="font-label text-label text-brand-strong hover:underline">View all proposals</a>
+          </div>
+
+          <div class="grid grid-cols-3 gap-md items-stretch">
+            <div class="rounded-md border border-border bg-background p-lg flex flex-col justify-between gap-sm h-full">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="label" class="font-label text-label text-text">Fare proposal: Nairobi — Kisumu</span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">Peak holiday fare · KES 1,650</span>
+              </div>
+              <span class="inline-flex items-center gap-xs self-start px-sm py-xs rounded-full bg-accent-soft text-accent-strong font-caption text-caption">
+                <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span>Pending review</span>
+              </span>
+            </div>
+
+            <div class="rounded-md border border-border bg-background p-lg flex flex-col justify-between gap-sm h-full">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="label" class="font-label text-label text-text">Fleet vehicle: KDJ 214M</span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">44-seat Executive Coach</span>
+              </div>
+              <span class="inline-flex items-center gap-xs self-start px-sm py-xs rounded-full bg-accent-soft text-accent-strong font-caption text-caption">
+                <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span>Pending verification</span>
+              </span>
+            </div>
+
+            <div class="rounded-md border border-border bg-background p-lg flex flex-col justify-between gap-sm h-full">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="label" class="font-label text-label text-text">Stop update: Kericho Stage</span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Green Square boarding bay</span>
+              </div>
+              <span class="inline-flex items-center gap-xs self-start px-sm py-xs rounded-full bg-success-soft text-success font-caption text-caption">
+                <i data-lucide="circle-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                <span>Approved</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Today's Trips Table -->
+        <section aria-label="Today&#39;s trips" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-lg">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex flex-col gap-xs">
+              <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Today&#39;s trips</h2>
+              <p data-design-text-token="caption" class="font-caption text-caption text-muted">5 scheduled departures · 138 of 220 seats booked</p>
+            </div>
+
+            <a href="#trips" data-design-text-token="label" class="font-label text-label text-brand-strong hover:underline">Manage all trips</a>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-border text-muted">
+                  <th scope="col" class="py-md pr-lg font-caption text-caption">Trip &amp; route</th>
+                  <th scope="col" class="py-md px-lg font-caption text-caption">Departure</th>
+                  <th scope="col" class="py-md px-lg font-caption text-caption">Vehicle</th>
+                  <th scope="col" class="py-md px-lg font-caption text-caption">Occupancy</th>
+                  <th scope="col" class="py-md px-lg font-caption text-caption">Status</th>
+                  <th scope="col" class="py-md pl-lg font-caption text-caption text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border">
+                <tr>
+                  <td class="py-lg pr-lg">
+                    <div class="flex flex-col gap-xs">
+                      <span data-design-text-token="label" class="font-label text-label text-text">Nairobi to Kisumu</span>
+                      <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">MRL-T01</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg font-label text-label text-text tabular-nums">08:00</td>
+                  <td class="py-lg px-lg font-body text-body text-muted tabular-nums">KDG 412B</td>
+                  <td class="py-lg px-lg">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-label text-label text-text tabular-nums">38 / 44</span>
+                      <span class="font-caption text-caption text-muted tabular-nums">(86%)</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg">
+                    <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-brand-soft text-brand-strong font-caption text-caption">
+                      <i data-lucide="bus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Boarding</span>
+                    </span>
+                  </td>
+                  <td class="py-lg pl-lg text-right">
+                    <button type="button" class="font-label text-label text-brand-strong hover:underline">View manifest</button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-lg pr-lg">
+                    <div class="flex flex-col gap-xs">
+                      <span data-design-text-token="label" class="font-label text-label text-text">Nairobi to Mombasa</span>
+                      <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">MRL-T04</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg font-label text-label text-text tabular-nums">09:30</td>
+                  <td class="py-lg px-lg font-body text-body text-muted tabular-nums">KDH 890C</td>
+                  <td class="py-lg px-lg">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-label text-label text-text tabular-nums">41 / 44</span>
+                      <span class="font-caption text-caption text-muted tabular-nums">(93%)</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg">
+                    <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-accent-soft text-accent-strong font-caption text-caption">
+                      <i data-lucide="triangle-alert" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Delayed · 45m</span>
+                    </span>
+                  </td>
+                  <td class="py-lg pl-lg text-right">
+                    <button type="button" class="font-label text-label text-brand-strong hover:underline">Manage</button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-lg pr-lg">
+                    <div class="flex flex-col gap-xs">
+                      <span data-design-text-token="label" class="font-label text-label text-text">Nairobi to Eldoret</span>
+                      <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">MRL-T07</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg font-label text-label text-text tabular-nums">11:00</td>
+                  <td class="py-lg px-lg font-body text-body text-muted tabular-nums">KDF 109A</td>
+                  <td class="py-lg px-lg">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-label text-label text-text tabular-nums">29 / 44</span>
+                      <span class="font-caption text-caption text-muted tabular-nums">(66%)</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg">
+                    <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-soft text-success font-caption text-caption">
+                      <i data-lucide="circle-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Published</span>
+                    </span>
+                  </td>
+                  <td class="py-lg pl-lg text-right">
+                    <button type="button" class="font-label text-label text-brand-strong hover:underline">View manifest</button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-lg pr-lg">
+                    <div class="flex flex-col gap-xs">
+                      <span data-design-text-token="label" class="font-label text-label text-text">Kisumu to Nairobi</span>
+                      <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">MRL-T12</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg font-label text-label text-text tabular-nums">14:30</td>
+                  <td class="py-lg px-lg font-body text-body text-muted tabular-nums">KDG 518P</td>
+                  <td class="py-lg px-lg">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-label text-label text-text tabular-nums">18 / 44</span>
+                      <span class="font-caption text-caption text-muted tabular-nums">(41%)</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg">
+                    <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-soft text-success font-caption text-caption">
+                      <i data-lucide="circle-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Published</span>
+                    </span>
+                  </td>
+                  <td class="py-lg pl-lg text-right">
+                    <button type="button" class="font-label text-label text-brand-strong hover:underline">View manifest</button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="py-lg pr-lg">
+                    <div class="flex flex-col gap-xs">
+                      <span data-design-text-token="label" class="font-label text-label text-text">Nakuru to Nairobi</span>
+                      <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">MRL-T15</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg font-label text-label text-text tabular-nums">16:00</td>
+                  <td class="py-lg px-lg font-body text-body text-muted tabular-nums">KDC 774Q</td>
+                  <td class="py-lg px-lg">
+                    <div class="flex items-center gap-sm">
+                      <span class="font-label text-label text-text tabular-nums">12 / 44</span>
+                      <span class="font-caption text-caption text-muted tabular-nums">(27%)</span>
+                    </div>
+                  </td>
+                  <td class="py-lg px-lg">
+                    <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-background border border-border text-muted font-caption text-caption">
+                      <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                      <span>Draft</span>
+                    </span>
+                  </td>
+                  <td class="py-lg pl-lg text-right">
+                    <button type="button" class="font-label text-label text-brand-strong hover:underline">Publish</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    });
+  </script>
+
+
+</body></html>

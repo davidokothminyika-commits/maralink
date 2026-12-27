@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Search Results — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[430px] mx-auto bg-background flex flex-col pb-3xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-10 bg-background/95 border-b border-border px-lg py-md flex items-center justify-between gap-md">
+      <a href="../home-search/HomeSearch.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to home search" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+      </a>
+
+      <div class="flex flex-col items-center text-center min-w-0">
+        <h1 data-component-id="typography-heading" data-component-type="typography" data-component-variant="heading" data-design-text-token="heading" class="font-heading text-heading text-text">Nairobi to Kisumu</h1>
+        <p id="selected-date-subtitle" data-design-text-token="caption" class="font-caption text-caption text-muted">Tue, 29 Dec · 1 passenger</p>
+      </div>
+
+      <div class="w-[44px] shrink-0" aria-hidden="true"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+
+      <!-- Pill Date Tabs -->
+      <div role="tablist" aria-label="Travel dates" class="bg-brand-soft rounded-full p-1 grid grid-cols-3 gap-xs">
+        <button type="button" role="tab" aria-selected="false" data-date-label="Mon, 28 Dec" class="date-tab min-h-[44px] rounded-full px-sm py-xs font-label text-label text-muted hover:text-text inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+          <span data-design-text-token="label" class="tabular-nums">Mon, 28 Dec</span>
+        </button>
+
+        <button type="button" role="tab" aria-selected="true" data-date-label="Tue, 29 Dec" class="date-tab min-h-[44px] rounded-full px-sm py-xs bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center shadow-[0_4px_16px_rgba(15,31,58,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+          <span data-design-text-token="label" class="tabular-nums">Tue, 29 Dec</span>
+        </button>
+
+        <button type="button" role="tab" aria-selected="false" data-date-label="Wed, 30 Dec" class="date-tab min-h-[44px] rounded-full px-sm py-xs font-label text-label text-muted hover:text-text inline-flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+          <span data-design-text-token="label" class="tabular-nums">Wed, 30 Dec</span>
+        </button>
+      </div>
+
+      <!-- Results Count & Filters Row -->
+      <div class="flex items-center justify-between gap-md">
+        <p data-design-text-token="label" class="font-label text-label text-muted">3 trips available</p>
+
+        <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="min-h-[44px] px-lg py-sm rounded-full bg-surface border border-border text-text font-label text-label inline-flex items-center justify-center gap-sm shadow-[0_4px_16px_rgba(15,31,58,0.06)] hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+          <span data-design-text-token="label">Filters</span>
+        </button>
+      </div>
+
+      <!-- Stacked Trip Cards -->
+      <section aria-label="Available trips" class="flex flex-col gap-md">
+
+        <!-- Trip Card 1: Easy Coach -->
+        <a href="#trip-easy-coach" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-transparent hover:border-brand flex flex-col gap-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+          <!-- Operator Header -->
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-sm">
+              <span class="w-8 h-8 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                <i data-lucide="bus" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <span data-design-text-token="label" class="font-label text-label text-text">Easy Coach</span>
+            </div>
+            <span data-design-text-token="caption" class="font-caption text-caption bg-brand-soft text-brand-strong px-md py-xs rounded-full">Direct</span>
+          </div>
+
+          <!-- Departure, Duration, Estimated Arrival -->
+          <div class="grid grid-cols-[auto_1fr_auto] items-center gap-md">
+            <div class="flex flex-col gap-xs">
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">08:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi</span>
+            </div>
+
+            <div class="flex flex-col items-center gap-xs px-xs">
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">7h 00m</span>
+              <div class="w-full flex items-center gap-xs">
+                <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+                <span class="border-t border-border w-full"></span>
+                <span class="w-2 h-2 rounded-full bg-brand shrink-0"></span>
+              </div>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Est. arrival</span>
+            </div>
+
+            <div class="flex flex-col items-end gap-xs">
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">15:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Kisumu</span>
+            </div>
+          </div>
+
+          <!-- Seats & Fare Footer -->
+          <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+            <div class="flex items-center gap-xs text-muted">
+              <i data-lucide="armchair" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">14 seats available</span>
+            </div>
+            <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+          </div>
+        </a>
+
+        <!-- Trip Card 2: Guardian Angel -->
+        <a href="#trip-guardian-angel" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-transparent hover:border-brand flex flex-col gap-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+          <!-- Operator Header -->
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-sm">
+              <span class="w-8 h-8 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                <i data-lucide="bus" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <span data-design-text-token="label" class="font-label text-label text-text">Guardian Angel</span>
+            </div>
+            <span data-design-text-token="caption" class="font-caption text-caption bg-brand-soft text-brand-strong px-md py-xs rounded-full">1 stop · Nakuru</span>
+          </div>
+
+          <!-- Departure, Duration, Estimated Arrival -->
+          <div class="grid grid-cols-[auto_1fr_auto] items-center gap-md">
+            <div class="flex flex-col gap-xs">
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">08:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi</span>
+            </div>
+
+            <div class="flex flex-col items-center gap-xs px-xs">
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">7h 00m</span>
+              <div class="w-full flex items-center gap-xs">
+                <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+                <span class="border-t border-border w-full"></span>
+                <span class="w-2 h-2 rounded-full bg-brand shrink-0"></span>
+              </div>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Est. arrival</span>
+            </div>
+
+            <div class="flex flex-col items-end gap-xs">
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">15:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Kisumu</span>
+            </div>
+          </div>
+
+          <!-- Seats & Fare Footer -->
+          <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+            <div class="flex items-center gap-xs text-accent-strong">
+              <i data-lucide="armchair" class="w-4 h-4 text-accent-strong" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">8 seats available</span>
+            </div>
+            <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+          </div>
+        </a>
+
+        <!-- Trip Card 3: Ena Coach -->
+        <a href="#trip-ena-coach" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-transparent hover:border-brand flex flex-col gap-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+          <!-- Operator Header -->
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex items-center gap-sm">
+              <span class="w-8 h-8 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                <i data-lucide="bus" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <span data-design-text-token="label" class="font-label text-label text-text">Ena Coach</span>
+            </div>
+            <span data-design-text-token="caption" class="font-caption text-caption bg-brand-soft text-brand-strong px-md py-xs rounded-full">Direct</span>
+          </div>
+
+          <!-- Departure, Duration, Estimated Arrival -->
+          <div class="grid grid-cols-[auto_1fr_auto] items-center gap-md">
+            <div class="flex flex-col gap-xs">
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">08:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi</span>
+            </div>
+
+            <div class="flex flex-col items-center gap-xs px-xs">
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">7h 00m</span>
+              <div class="w-full flex items-center gap-xs">
+                <span class="w-2 h-2 rounded-full bg-accent shrink-0"></span>
+                <span class="border-t border-border w-full"></span>
+                <span class="w-2 h-2 rounded-full bg-brand shrink-0"></span>
+              </div>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Est. arrival</span>
+            </div>
+
+            <div class="flex flex-col items-end gap-xs">
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">15:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Kisumu</span>
+            </div>
+          </div>
+
+          <!-- Seats & Fare Footer -->
+          <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+            <div class="flex items-center gap-xs text-muted">
+              <i data-lucide="armchair" class="w-4 h-4 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">21 seats available</span>
+            </div>
+            <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+          </div>
+        </a>
+
+      </section>
+    </main>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const tabs = document.querySelectorAll('.date-tab');
+      const subtitle = document.getElementById('selected-date-subtitle');
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((t) => {
+            t.setAttribute('aria-selected', 'false');
+            t.classList.remove('bg-brand', 'text-brand-contrast', 'shadow-[0_4px_16px_rgba(15,31,58,0.06)]');
+            t.classList.add('text-muted');
+          });
+          tab.setAttribute('aria-selected', 'true');
+          tab.classList.add('bg-brand', 'text-brand-contrast', 'shadow-[0_4px_16px_rgba(15,31,58,0.06)]');
+          tab.classList.remove('text-muted');
+
+          if (subtitle && tab.dataset.dateLabel) {
+            subtitle.textContent = `${tab.dataset.dateLabel} · 1 passenger`;
+          }
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

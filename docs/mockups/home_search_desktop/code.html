@@ -1,0 +1,487 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home Search (Desktop) — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[1024px] w-full bg-background flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar (replaces mobile bottom bar) -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-border">
+      <div class="max-w-[1320px] mx-auto px-2xl h-[72px] flex items-center justify-between gap-xl">
+        <!-- Brand -->
+        <a href="#search-trips" class="inline-flex items-center gap-sm shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 rounded-full">
+          <span class="w-10 h-10 rounded-full bg-brand text-brand-contrast inline-flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+          </span>
+          <span data-design-text-token="heading" class="font-heading text-heading text-text">Maralink</span>
+        </a>
+
+        <!-- Primary Navigation Links -->
+        <nav aria-label="Primary navigation" class="flex items-center gap-sm">
+          <a href="#search-trips" aria-current="page" class="min-h-[44px] px-lg py-sm rounded-full bg-brand-soft text-brand-strong font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Search trips</span>
+          </a>
+
+          <a href="#my-bookings" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="route" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">My bookings</span>
+          </a>
+
+          <a href="../e-ticket/ETicket.html" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="ticket" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Tickets</span>
+          </a>
+
+          <a href="#profile" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Profile</span>
+          </a>
+        </nav>
+
+        <!-- Right Utility Actions -->
+        <div class="flex items-center gap-md shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative w-[44px] h-[44px] rounded-full bg-background border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="bell" class="w-5 h-5" aria-hidden="true"></i>
+            <span class="absolute top-2.5 right-3 w-2 h-2 rounded-full bg-accent"></span>
+          </button>
+
+          <div class="inline-flex items-center gap-sm pl-xs pr-md py-xs rounded-full bg-background border border-border">
+            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center">
+              <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="label" class="font-label text-label text-text">Amina</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Wide Bus Hero Image -->
+    <section aria-label="Hero banner" class="relative w-full h-[320px] overflow-hidden">
+      <img src="images/image_1.png" alt="Maralink intercity coach travelling along a Kenyan highway" class="absolute inset-0 w-full h-full object-cover object-center">
+      <div class="absolute inset-0 bg-gradient-to-r from-text/80 via-brand-strong/75 to-brand-strong/45"></div>
+
+      <div class="relative z-10 max-w-[1320px] mx-auto h-full px-2xl pt-3xl pb-[88px] flex flex-col justify-center gap-sm">
+        <p data-design-text-token="label" class="font-label text-label text-brand-contrast">Habari, Amina</p>
+        <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display" class="font-display text-display text-brand-contrast max-w-[540px] text-balance">Where are you travelling today?</h1>
+      </div>
+    </section>
+
+    <!-- Main Content -->
+    <main class="max-w-[1320px] w-full mx-auto px-2xl pb-3xl flex flex-col gap-2xl">
+
+      <!-- Overlapping Horizontal Search Card -->
+      <section aria-label="Trip search" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="relative z-20 -mt-[56px] bg-surface text-text rounded-lg p-xl shadow-[0_8px_24px_rgba(15,31,58,0.12)] border border-border">
+        <form id="trip-search-form" onsubmit="event.preventDefault();" class="grid grid-cols-[1.15fr_auto_1.15fr_0.9fr_1fr_0.95fr_auto] items-end gap-md">
+
+          <!-- From -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full min-w-0">
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">From</span>
+            <div class="min-h-[52px] w-full rounded-md border border-border bg-surface px-md py-sm flex items-center gap-sm focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+              <span aria-hidden="true" class="w-7 h-7 rounded-full bg-accent-soft text-accent shrink-0 flex items-center justify-center">
+                <i data-lucide="map-pin" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <input id="origin-input" type="text" value="Nairobi" placeholder="Departure city" class="w-full min-w-0 border-0 bg-transparent p-0 font-body text-body text-text placeholder:text-muted focus:ring-0">
+            </div>
+          </label>
+
+          <!-- Swap Button -->
+          <div class="pb-xs">
+            <button id="swap-route-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Swap origin and destination" class="w-[44px] h-[44px] rounded-full bg-surface border border-border text-brand inline-flex items-center justify-center shadow-[0_4px_16px_rgba(15,31,58,0.06)] hover:bg-brand-soft active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <i data-lucide="arrow-up-down" class="w-5 h-5 rotate-90" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <!-- To -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full min-w-0">
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">To</span>
+            <div class="min-h-[52px] w-full rounded-md border border-border bg-surface px-md py-sm flex items-center gap-sm focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+              <span aria-hidden="true" class="w-7 h-7 rounded-full bg-brand-soft text-brand shrink-0 flex items-center justify-center">
+                <i data-lucide="map-pin" class="w-4 h-4" aria-hidden="true"></i>
+              </span>
+              <input id="destination-input" type="text" value="Kisumu" placeholder="Arrival city" class="w-full min-w-0 border-0 bg-transparent p-0 font-body text-body text-text placeholder:text-muted focus:ring-0">
+            </div>
+          </label>
+
+          <!-- Departure Date -->
+          <label data-component-id="input-field-compact" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full min-w-0">
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Departure</span>
+            <div class="min-h-[52px] w-full rounded-md border border-border bg-surface px-md py-sm flex items-center gap-sm focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+              <i data-lucide="calendar-days" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+              <input type="text" value="Mon, 28 Dec" aria-label="Departure date" class="w-full min-w-0 border-0 bg-transparent p-0 font-label text-label text-text tabular-nums focus:ring-0">
+            </div>
+          </label>
+
+          <!-- Return Trip -->
+          <div class="flex flex-col gap-xs w-full min-w-0">
+            <div class="flex items-center justify-between gap-xs">
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Return</span>
+              <button id="return-toggle-btn" type="button" role="switch" aria-checked="false" aria-label="Add return trip" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full bg-border p-0.5 transition-colors duration-fast ease-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+                <span id="return-toggle-thumb" class="pointer-events-none block h-4 w-4 rounded-full bg-surface shadow-sm transition-transform duration-fast ease-fast translate-x-0"></span>
+              </button>
+            </div>
+            <div id="return-input-box" class="min-h-[52px] w-full rounded-md border border-border bg-background px-md py-sm flex items-center gap-sm">
+              <i data-lucide="refresh-cw" class="w-4 h-4 text-muted shrink-0" aria-hidden="true"></i>
+              <input id="return-date-input" type="text" value="One-way" readonly aria-label="Return date" class="w-full min-w-0 border-0 bg-transparent p-0 font-label text-label text-muted tabular-nums focus:ring-0 cursor-pointer">
+            </div>
+          </div>
+
+          <!-- Passengers -->
+          <div class="flex flex-col gap-xs w-full min-w-0">
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Passengers</span>
+            <div class="min-h-[52px] w-full rounded-md border border-border bg-surface px-md py-sm flex items-center justify-between gap-xs">
+              <div class="flex items-center gap-sm min-w-0">
+                <i data-lucide="user-round" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+                <span id="passenger-count-label" data-design-text-token="label" class="font-label text-label text-text tabular-nums">1</span>
+              </div>
+              <div class="flex items-center gap-xs shrink-0">
+                <button id="decrease-passengers" type="button" aria-label="Decrease passengers" class="w-7 h-7 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center hover:bg-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+                  <i data-lucide="minus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                </button>
+                <button id="increase-passengers" type="button" aria-label="Increase passengers" class="w-7 h-7 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center hover:bg-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+                  <i data-lucide="plus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Search Button -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="min-h-[52px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast shrink-0">
+            <i data-lucide="search" class="w-5 h-5" aria-hidden="true"></i>
+            <span data-design-text-token="label">Search</span>
+          </button>
+
+        </form>
+      </section>
+
+      <!-- Multi-Column Map & Popular Routes Section -->
+      <section aria-label="Kenyan route map and popular routes" class="grid grid-cols-12 gap-xl items-stretch">
+
+        <!-- Left Column: Interactive Kenyan Route Map -->
+        <div data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="col-span-7 bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-lg">
+          <div class="flex items-center justify-between gap-md">
+            <div class="flex flex-col gap-xs">
+              <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Route network map</h2>
+              <p data-design-text-token="caption" class="font-caption text-caption text-muted">Major Kenyan intercity corridors departing from Nairobi</p>
+            </div>
+            <span id="map-selected-badge" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-brand-soft text-brand-strong font-caption text-caption shrink-0">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Nairobi to Kisumu · 7h 00m</span>
+            </span>
+          </div>
+
+          <!-- Vector Route Map -->
+          <div class="relative w-full flex-1 min-h-[340px] rounded-md bg-background border border-border overflow-hidden p-lg flex items-center justify-center">
+            <svg viewBox="0 0 680 340" class="w-full h-full max-h-[360px]" role="img" aria-label="Map of Kenyan bus corridors from Nairobi to Kisumu, Eldoret, Nakuru, Kericho, and Mombasa">
+              <!-- Subtle grid lines -->
+              <g stroke="#DCE3EF" stroke-width="1" stroke-dasharray="4 4">
+                <line x1="0" y1="85" x2="680" y2="85"></line>
+                <line x1="0" y1="170" x2="680" y2="170"></line>
+                <line x1="0" y1="255" x2="680" y2="255"></line>
+                <line x1="170" y1="0" x2="170" y2="340"></line>
+                <line x1="340" y1="0" x2="340" y2="340"></line>
+                <line x1="510" y1="0" x2="510" y2="340"></line>
+              </g>
+
+              <!-- Lake Victoria shape hint (west) -->
+              <path d="M 0 110 C 48 115, 78 145, 76 195 C 74 240, 42 265, 0 275 Z" fill="#DEEAFF" opacity="0.65"></path>
+
+              <!-- Indian Ocean shape hint (southeast) -->
+              <path d="M 590 340 C 610 285, 645 245, 680 215 L 680 340 Z" fill="#DEEAFF" opacity="0.65"></path>
+
+              <!-- Route Corridors -->
+              <!-- Nairobi -> Eldoret -->
+              <path d="M 355 185 Q 280 125 185 88" fill="none" stroke="#DCE3EF" stroke-width="4" stroke-linecap="round"></path>
+              <!-- Nairobi -> Nakuru -> Kericho -> Kisumu (Active Highlight) -->
+              <path d="M 355 185 Q 285 155 248 152 Q 192 155 155 170 Q 112 175 84 182" fill="none" stroke="#3674D5" stroke-width="4.5" stroke-linecap="round"></path>
+              <!-- Nairobi -> Mombasa -->
+              <path d="M 355 185 Q 465 225 575 278" fill="none" stroke="#DCE3EF" stroke-width="4" stroke-linecap="round"></path>
+
+              <!-- Eldoret Node -->
+              <g>
+                <circle cx="185" cy="88" r="10" fill="#DEEAFF" stroke="#3674D5" stroke-width="2.5"></circle>
+                <circle cx="185" cy="88" r="4" fill="#3674D5"></circle>
+                <rect x="148" y="54" width="74" height="24" rx="12" fill="#FFFFFF" stroke="#DCE3EF"></rect>
+                <text x="185" y="70" text-anchor="middle" fill="#0F1F3A" font-family="Sora, sans-serif" font-size="12" font-weight="500">Eldoret</text>
+              </g>
+
+              <!-- Nakuru Node -->
+              <g>
+                <circle cx="248" cy="152" r="7" fill="#FFFFFF" stroke="#3674D5" stroke-width="2.5"></circle>
+                <text x="255" y="138" text-anchor="middle" fill="#55627A" font-family="Sora, sans-serif" font-size="11" font-weight="500">Nakuru</text>
+              </g>
+
+              <!-- Kericho Node -->
+              <g>
+                <circle cx="155" cy="170" r="7" fill="#FFFFFF" stroke="#3674D5" stroke-width="2.5"></circle>
+                <text x="155" y="198" text-anchor="middle" fill="#55627A" font-family="Sora, sans-serif" font-size="11" font-weight="500">Kericho</text>
+              </g>
+
+              <!-- Kisumu Destination Node -->
+              <g>
+                <circle cx="84" cy="182" r="12" fill="#DEEAFF" stroke="#3674D5" stroke-width="3"></circle>
+                <circle cx="84" cy="182" r="5" fill="#3674D5"></circle>
+                <rect x="44" y="142" width="80" height="26" rx="13" fill="#3674D5"></rect>
+                <text x="84" y="159" text-anchor="middle" fill="#FFFFFF" font-family="Sora, sans-serif" font-size="12" font-weight="600">Kisumu</text>
+              </g>
+
+              <!-- Nairobi Origin Hub (Orange Accent) -->
+              <g>
+                <circle cx="355" cy="185" r="14" fill="#FDF1E0" stroke="#DB8F30" stroke-width="3"></circle>
+                <circle cx="355" cy="185" r="6" fill="#DB8F30"></circle>
+                <rect x="315" y="207" width="80" height="26" rx="13" fill="#0F1F3A"></rect>
+                <text x="355" y="224" text-anchor="middle" fill="#FFFFFF" font-family="Sora, sans-serif" font-size="12" font-weight="600">Nairobi</text>
+              </g>
+
+              <!-- Mombasa Node -->
+              <g>
+                <circle cx="575" cy="278" r="10" fill="#DEEAFF" stroke="#3674D5" stroke-width="2.5"></circle>
+                <circle cx="575" cy="278" r="4" fill="#3674D5"></circle>
+                <rect x="530" y="242" width="90" height="24" rx="12" fill="#FFFFFF" stroke="#DCE3EF"></rect>
+                <text x="575" y="258" text-anchor="middle" fill="#0F1F3A" font-family="Sora, sans-serif" font-size="12" font-weight="500">Mombasa</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Map Legend Footer -->
+          <div class="flex items-center justify-between gap-md pt-xs">
+            <div class="flex items-center gap-lg">
+              <div class="inline-flex items-center gap-xs">
+                <span class="w-3 h-3 rounded-full bg-accent shrink-0"></span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Origin terminal</span>
+              </div>
+              <div class="inline-flex items-center gap-xs">
+                <span class="w-3 h-3 rounded-full bg-brand shrink-0"></span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Destination hub</span>
+              </div>
+            </div>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Direct &amp; multi-stop express coaches</span>
+          </div>
+        </div>
+
+        <!-- Right Column: Popular Routes -->
+        <div class="col-span-5 flex flex-col gap-md">
+          <div class="flex items-center justify-between px-xs">
+            <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Popular routes</h2>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Daily express</span>
+          </div>
+
+          <div class="flex flex-col gap-md flex-1">
+            <a href="../search-results/SearchResults.html" data-route-city="Kisumu" data-route-duration="7h 00m" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="route-card bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-brand flex items-center justify-between gap-md flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <div class="flex items-center gap-md">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                  <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col gap-xs">
+                  <span data-design-text-token="label" class="font-label text-label text-text">Kisumu</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">From Nairobi · 7h 00m</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+                <i data-lucide="chevron-right" class="w-5 h-5 text-muted" aria-hidden="true"></i>
+              </div>
+            </a>
+
+            <a href="#nairobi-mombasa" data-route-city="Mombasa" data-route-duration="8h 15m" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="route-card bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-transparent hover:border-brand flex items-center justify-between gap-md flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <div class="flex items-center gap-md">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                  <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col gap-xs">
+                  <span data-design-text-token="label" class="font-label text-label text-text">Mombasa</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">From Nairobi · 8h 15m</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,800</span>
+                <i data-lucide="chevron-right" class="w-5 h-5 text-muted" aria-hidden="true"></i>
+              </div>
+            </a>
+
+            <a href="#nairobi-eldoret" data-route-city="Eldoret" data-route-duration="5h 45m" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="route-card bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-transparent hover:border-brand flex items-center justify-between gap-md flex-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <div class="flex items-center gap-md">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                  <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col gap-xs">
+                  <span data-design-text-token="label" class="font-label text-label text-text">Eldoret</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">From Nairobi · 5h 45m</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-sm shrink-0">
+                <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,350</span>
+                <i data-lucide="chevron-right" class="w-5 h-5 text-muted" aria-hidden="true"></i>
+              </div>
+            </a>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const originInput = document.getElementById('origin-input');
+      const destinationInput = document.getElementById('destination-input');
+      const swapBtn = document.getElementById('swap-route-btn');
+
+      if (swapBtn && originInput && destinationInput) {
+        swapBtn.addEventListener('click', () => {
+          const temp = originInput.value;
+          originInput.value = destinationInput.value;
+          destinationInput.value = temp;
+        });
+      }
+
+      const returnToggle = document.getElementById('return-toggle-btn');
+      const returnThumb = document.getElementById('return-toggle-thumb');
+      const returnInput = document.getElementById('return-date-input');
+      const returnBox = document.getElementById('return-input-box');
+
+      if (returnToggle && returnThumb && returnInput && returnBox) {
+        const toggleReturn = () => {
+          const isChecked = returnToggle.getAttribute('aria-checked') === 'true';
+          const next = !isChecked;
+          returnToggle.setAttribute('aria-checked', String(next));
+          returnToggle.classList.toggle('bg-brand', next);
+          returnToggle.classList.toggle('bg-border', !next);
+          returnThumb.classList.toggle('translate-x-4', next);
+          returnThumb.classList.toggle('translate-x-0', !next);
+
+          if (next) {
+            returnInput.value = 'Thu, 31 Dec';
+            returnInput.readOnly = false;
+            returnInput.classList.remove('text-muted');
+            returnInput.classList.add('text-text');
+            returnBox.classList.remove('bg-background');
+            returnBox.classList.add('bg-surface');
+          } else {
+            returnInput.value = 'One-way';
+            returnInput.readOnly = true;
+            returnInput.classList.add('text-muted');
+            returnInput.classList.remove('text-text');
+            returnBox.classList.add('bg-background');
+            returnBox.classList.remove('bg-surface');
+          }
+        };
+
+        returnToggle.addEventListener('click', toggleReturn);
+        returnInput.addEventListener('click', () => {
+          if (returnToggle.getAttribute('aria-checked') !== 'true') {
+            toggleReturn();
+          }
+        });
+      }
+
+      let passengers = 1;
+      const countLabel = document.getElementById('passenger-count-label');
+      const decBtn = document.getElementById('decrease-passengers');
+      const incBtn = document.getElementById('increase-passengers');
+
+      if (countLabel && decBtn && incBtn) {
+        decBtn.addEventListener('click', () => {
+          if (passengers > 1) {
+            passengers -= 1;
+            countLabel.textContent = String(passengers);
+          }
+        });
+        incBtn.addEventListener('click', () => {
+          if (passengers < 9) {
+            passengers += 1;
+            countLabel.textContent = String(passengers);
+          }
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

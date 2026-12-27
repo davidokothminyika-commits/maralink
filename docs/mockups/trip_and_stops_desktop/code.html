@@ -1,0 +1,398 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trip and Stops (Desktop) — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[1024px] w-full bg-background flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-border">
+      <div class="max-w-[1320px] mx-auto px-2xl h-[72px] flex items-center justify-between gap-xl">
+        <a href="../home-search-desktop/HomeSearchDesktop.html" class="inline-flex items-center gap-sm shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 rounded-full">
+          <span class="w-10 h-10 rounded-full bg-brand text-brand-contrast inline-flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+          </span>
+          <span data-design-text-token="heading" class="font-heading text-heading text-text">Maralink</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-sm">
+          <a href="../search-results-desktop/SearchResultsDesktop.html" aria-current="page" class="min-h-[44px] px-lg py-sm rounded-full bg-brand-soft text-brand-strong font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Search trips</span>
+          </a>
+
+          <a href="#my-bookings" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="route" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">My bookings</span>
+          </a>
+
+          <a href="../e-ticket/ETicket.html" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="ticket" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Tickets</span>
+          </a>
+
+          <a href="#profile" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Profile</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-md shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative w-[44px] h-[44px] rounded-full bg-background border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="bell" class="w-5 h-5" aria-hidden="true"></i>
+            <span class="absolute top-2.5 right-3 w-2 h-2 rounded-full bg-accent"></span>
+          </button>
+
+          <div class="inline-flex items-center gap-sm pl-xs pr-md py-xs rounded-full bg-background border border-border">
+            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center">
+              <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="label" class="font-label text-label text-text">Amina</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-[1320px] w-full mx-auto px-2xl py-xl flex flex-col gap-xl">
+
+      <!-- Page Header & Back Link -->
+      <div class="flex items-center justify-between gap-lg">
+        <div class="flex items-center gap-md">
+          <a href="../search-results-desktop/SearchResultsDesktop.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to search results" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+
+          <div class="flex flex-col gap-xs">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display" class="font-display text-display text-text">Trip details</h1>
+            <p data-design-text-token="caption" class="font-caption text-caption text-muted">Tue, 29 Dec · Guardian Angel · Nairobi to Kisumu</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Layout -->
+      <div class="grid grid-cols-12 gap-xl items-start">
+
+        <!-- Left Column: Boarding & Alighting Selection + Vertical Stop Timeline -->
+        <div class="col-span-8 flex flex-col gap-xl">
+
+          <!-- Choose Boarding and Alighting Stops -->
+          <section aria-label="Choose boarding and alighting stops" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Choose your stops</h2>
+
+            <div class="grid grid-cols-2 gap-lg">
+              <!-- Boarding Stop Select -->
+              <label class="flex flex-col gap-xs w-full">
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Boarding stop</span>
+                <div class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-sm flex items-center gap-md focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+                  <span aria-hidden="true" class="w-7 h-7 rounded-full bg-accent-soft text-accent shrink-0 flex items-center justify-center">
+                    <i data-lucide="map-pin" class="w-4 h-4" aria-hidden="true"></i>
+                  </span>
+                  <select id="boarding-select" class="w-full border-0 bg-transparent p-0 font-label text-label text-text focus:ring-0">
+                    <option value="0" selected>Nairobi — Afya Centre Terminal (08:00)</option>
+                    <option value="1">Nakuru — Westside Mall Stop (10:45)</option>
+                    <option value="2">Kericho — Green Square Stage (12:45)</option>
+                  </select>
+                </div>
+              </label>
+
+              <!-- Alighting Stop Select -->
+              <label class="flex flex-col gap-xs w-full">
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Alighting stop</span>
+                <div class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-sm flex items-center gap-md focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+                  <span aria-hidden="true" class="w-7 h-7 rounded-full bg-brand-soft text-brand shrink-0 flex items-center justify-center">
+                    <i data-lucide="map-pin" class="w-4 h-4" aria-hidden="true"></i>
+                  </span>
+                  <select id="alighting-select" class="w-full border-0 bg-transparent p-0 font-label text-label text-text focus:ring-0">
+                    <option value="1">Nakuru — Westside Mall Stop (10:45)</option>
+                    <option value="2">Kericho — Green Square Stage (12:45)</option>
+                    <option value="3" selected>Kisumu — Kondele Bus Park (15:00)</option>
+                  </select>
+                </div>
+              </label>
+            </div>
+          </section>
+
+          <!-- Vertical Stop Timeline -->
+          <section aria-label="Vertical stop timeline" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <div class="flex items-center justify-between gap-md">
+              <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Route timeline</h2>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Estimated times</span>
+            </div>
+
+            <ol class="flex flex-col">
+              <!-- Stop 0: Nairobi -->
+              <li data-stop-index="0" class="relative grid grid-cols-[64px_28px_1fr] gap-md pb-xl">
+                <span data-design-text-token="label" class="font-label text-label text-text tabular-nums pt-xs">08:00</span>
+                <div class="relative flex flex-col items-center">
+                  <span class="stop-marker w-4 h-4 rounded-full bg-accent ring-4 ring-accent-soft mt-xs z-10 shrink-0" aria-hidden="true"></span>
+                  <span class="w-1 flex-1 bg-border mt-xs"></span>
+                </div>
+                <div class="flex flex-col gap-xs pb-xs">
+                  <div class="flex items-center justify-between gap-sm">
+                    <span data-design-text-token="label" class="font-label text-label text-text">Nairobi</span>
+                    <span data-stop-badge class="font-caption text-caption bg-accent-soft text-accent-strong px-md py-xs rounded-full">Boarding</span>
+                  </div>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Afya Centre Terminal</span>
+                </div>
+              </li>
+
+              <!-- Stop 1: Nakuru -->
+              <li data-stop-index="1" class="relative grid grid-cols-[64px_28px_1fr] gap-md pb-xl">
+                <span data-design-text-token="label" class="font-label text-label text-muted tabular-nums pt-xs">10:45</span>
+                <div class="relative flex flex-col items-center">
+                  <span class="stop-marker w-4 h-4 rounded-full bg-surface border-2 border-border mt-xs z-10 shrink-0" aria-hidden="true"></span>
+                  <span class="w-1 flex-1 bg-border mt-xs"></span>
+                </div>
+                <div class="flex flex-col gap-xs pb-xs">
+                  <div class="flex items-center justify-between gap-sm">
+                    <span data-design-text-token="label" class="font-label text-label text-text">Nakuru</span>
+                    <span data-stop-badge hidden class="font-caption text-caption px-md py-xs rounded-full"></span>
+                  </div>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Westside Mall Stop · 10 min stop</span>
+                </div>
+              </li>
+
+              <!-- Stop 2: Kericho -->
+              <li data-stop-index="2" class="relative grid grid-cols-[64px_28px_1fr] gap-md pb-xl">
+                <span data-design-text-token="label" class="font-label text-label text-muted tabular-nums pt-xs">12:45</span>
+                <div class="relative flex flex-col items-center">
+                  <span class="stop-marker w-4 h-4 rounded-full bg-surface border-2 border-border mt-xs z-10 shrink-0" aria-hidden="true"></span>
+                  <span class="w-1 flex-1 bg-border mt-xs"></span>
+                </div>
+                <div class="flex flex-col gap-xs pb-xs">
+                  <div class="flex items-center justify-between gap-sm">
+                    <span data-design-text-token="label" class="font-label text-label text-text">Kericho</span>
+                    <span data-stop-badge hidden class="font-caption text-caption px-md py-xs rounded-full"></span>
+                  </div>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Green Square Stage · 5 min stop</span>
+                </div>
+              </li>
+
+              <!-- Stop 3: Kisumu -->
+              <li data-stop-index="3" class="relative grid grid-cols-[64px_28px_1fr] gap-md">
+                <span data-design-text-token="label" class="font-label text-label text-text tabular-nums pt-xs">15:00</span>
+                <div class="relative flex flex-col items-center">
+                  <span class="stop-marker w-4 h-4 rounded-full bg-brand ring-4 ring-brand-soft mt-xs z-10 shrink-0" aria-hidden="true"></span>
+                </div>
+                <div class="flex flex-col gap-xs">
+                  <div class="flex items-center justify-between gap-sm">
+                    <span data-design-text-token="label" class="font-label text-label text-text">Kisumu</span>
+                    <span data-stop-badge class="font-caption text-caption bg-brand-soft text-brand-strong px-md py-xs rounded-full">Alighting</span>
+                  </div>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Kondele Bus Park · Est. arrival</span>
+                </div>
+              </li>
+            </ol>
+          </section>
+
+        </div>
+
+        <!-- Right Column: Sticky Trip Summary & Continue Button -->
+        <aside class="col-span-4 sticky top-[96px] flex flex-col gap-lg">
+          <section aria-label="Trip summary" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <div class="flex items-center justify-between gap-md">
+              <div class="flex items-center gap-sm">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                  <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label" class="font-label text-label text-text">Guardian Angel</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">4 stops · 7h 00m</span>
+                </div>
+              </div>
+              <span data-design-text-token="caption" class="font-caption text-caption bg-brand-soft text-brand-strong px-md py-xs rounded-full">Tue, 29 Dec</span>
+            </div>
+
+            <div class="pt-md border-t border-border grid grid-cols-[auto_1fr_auto] items-center gap-md">
+              <div class="flex items-center gap-sm">
+                <span class="w-3 h-3 rounded-full bg-accent shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span id="summary-boarding-time" data-design-text-token="label" class="font-label text-label text-text tabular-nums">08:00</span>
+                  <span id="summary-boarding-city" data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi</span>
+                </div>
+              </div>
+
+              <div class="flex items-center px-xs">
+                <span class="border-t border-border w-full"></span>
+              </div>
+
+              <div class="flex items-center gap-sm">
+                <div class="flex flex-col items-end">
+                  <span id="summary-alighting-time" data-design-text-token="label" class="font-label text-label text-text tabular-nums">15:00</span>
+                  <span id="summary-alighting-city" data-design-text-token="caption" class="font-caption text-caption text-muted">Kisumu</span>
+                </div>
+                <span class="w-3 h-3 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Fare (1 passenger)</span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Seat selection next</span>
+              </div>
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+            </div>
+
+            <a href="../seat-selection/SeatSelection.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[48px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <span data-design-text-token="label">Continue</span>
+              <i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i>
+            </a>
+          </section>
+        </aside>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const stops = [
+        { city: 'Nairobi', time: '08:00' },
+        { city: 'Nakuru', time: '10:45' },
+        { city: 'Kericho', time: '12:45' },
+        { city: 'Kisumu', time: '15:00' }
+      ];
+
+      const boardingSelect = document.getElementById('boarding-select');
+      const alightingSelect = document.getElementById('alighting-select');
+      const summaryBoardingTime = document.getElementById('summary-boarding-time');
+      const summaryBoardingCity = document.getElementById('summary-boarding-city');
+      const summaryAlightingTime = document.getElementById('summary-alighting-time');
+      const summaryAlightingCity = document.getElementById('summary-alighting-city');
+      const stopItems = document.querySelectorAll('[data-stop-index]');
+
+      function syncTimeline() {
+        let boardingIdx = Number(boardingSelect.value);
+        let alightingIdx = Number(alightingSelect.value);
+
+        if (boardingIdx >= alightingIdx) {
+          alightingIdx = Math.min(stops.length - 1, boardingIdx + 1);
+          alightingSelect.value = String(alightingIdx);
+        }
+
+        summaryBoardingTime.textContent = stops[boardingIdx].time;
+        summaryBoardingCity.textContent = stops[boardingIdx].city;
+        summaryAlightingTime.textContent = stops[alightingIdx].time;
+        summaryAlightingCity.textContent = stops[alightingIdx].city;
+
+        stopItems.forEach((item) => {
+          const idx = Number(item.dataset.stopIndex);
+          const marker = item.querySelector('.stop-marker');
+          const badge = item.querySelector('[data-stop-badge]');
+
+          marker.className = 'stop-marker w-4 h-4 rounded-full mt-xs z-10 shrink-0';
+          badge.hidden = true;
+          badge.className = 'font-caption text-caption px-md py-xs rounded-full';
+
+          if (idx === boardingIdx) {
+            marker.classList.add('bg-accent', 'ring-4', 'ring-accent-soft');
+            badge.hidden = false;
+            badge.textContent = 'Boarding';
+            badge.classList.add('bg-accent-soft', 'text-accent-strong');
+          } else if (idx === alightingIdx) {
+            marker.classList.add('bg-brand', 'ring-4', 'ring-brand-soft');
+            badge.hidden = false;
+            badge.textContent = 'Alighting';
+            badge.classList.add('bg-brand-soft', 'text-brand-strong');
+          } else {
+            marker.classList.add('bg-surface', 'border-2', 'border-border');
+          }
+        });
+      }
+
+      if (boardingSelect && alightingSelect) {
+        boardingSelect.addEventListener('change', syncTimeline);
+        alightingSelect.addEventListener('change', syncTimeline);
+      }
+    });
+  </script>
+
+
+</body></html>

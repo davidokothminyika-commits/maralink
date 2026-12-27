@@ -1,0 +1,228 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Boarding Scanner — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[430px] mx-auto bg-background flex flex-col pb-[112px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Trip & Manifest Header -->
+    <header class="sticky top-0 z-10 bg-surface border-b border-border px-lg py-md flex items-center justify-between gap-md">
+      <div class="flex items-center gap-sm min-w-0">
+        <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+          <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+        </span>
+        <div class="flex flex-col min-w-0">
+          <h1 data-component-id="typography-heading" data-component-type="typography" data-component-variant="heading" data-design-text-token="heading" class="font-heading text-heading text-text">Nairobi to Kisumu</h1>
+          <p data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">08:00 · Guardian Angel · KDG 412B</p>
+        </div>
+      </div>
+
+      <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-brand-soft text-brand-strong font-caption text-caption shrink-0 tabular-nums">
+        <i data-lucide="circle-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+        <span data-design-text-token="caption">Manifest v14</span>
+      </span>
+    </header>
+
+    <!-- Offline Banner -->
+    <div role="status" class="bg-accent-soft text-accent-strong border-b border-accent/30 px-lg py-sm flex items-center gap-sm">
+      <i data-lucide="wifi-off" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+      <span data-design-text-token="caption" class="font-caption text-caption">
+        Offline mode · Signed local manifest v14 (local duplicate check active)
+      </span>
+    </div>
+
+    <!-- Main Content -->
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+
+      <!-- Large QR Viewfinder -->
+      <section aria-label="QR ticket scanner" class="bg-surface rounded-lg p-lg shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-md">
+        <div class="relative w-full h-[260px] rounded-md bg-text overflow-hidden flex flex-col items-center justify-center p-xl">
+          <!-- Viewfinder Corner Frame -->
+          <div class="relative w-[176px] h-[176px] flex flex-col items-center justify-center">
+            <span class="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-brand-contrast rounded-tl-sm"></span>
+            <span class="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-brand-contrast rounded-tr-sm"></span>
+            <span class="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-brand-contrast rounded-bl-sm"></span>
+            <span class="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-brand-contrast rounded-br-sm"></span>
+
+            <i data-lucide="scan-line" class="w-12 h-12 text-brand-contrast" aria-hidden="true"></i>
+            <span data-design-text-token="caption" class="font-caption text-caption text-brand-soft mt-sm text-center">Align QR code</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-md">
+          <button id="simulate-scan-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="min-h-[48px] px-lg py-sm rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="qr-code" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Scan ticket</span>
+          </button>
+
+          <button type="button" class="min-h-[48px] px-lg py-sm rounded-full bg-surface border border-border text-text font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <span data-design-text-token="label">Enter ID</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Last Scan Result Card -->
+      <section aria-label="Last scan result" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-md">
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">Last scan result</span>
+          <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-success-soft text-success font-caption text-caption">
+            <i data-lucide="circle-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span data-design-text-token="caption">Valid · Boarded locally</span>
+          </span>
+        </div>
+
+        <div class="flex items-center justify-between gap-md pt-xs">
+          <div class="flex flex-col gap-xs">
+            <span id="scan-passenger" data-design-text-token="heading" class="font-heading text-heading text-text">Amina Wanjiku</span>
+            <span id="scan-ticket-id" data-design-text-token="caption" class="font-caption text-caption text-muted tabular-nums">TKT-2026-90418 · Nairobi to Kisumu</span>
+          </div>
+
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted">Seat</span>
+            <span id="scan-seat" data-design-text-token="numeric" class="font-numeric text-numeric bg-brand-soft text-brand-strong px-md py-xs rounded-full tabular-nums">12A</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Boarded Count & Sync Status Bar -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-20 bg-surface border-t border-border px-lg py-md shadow-[0_8px_24px_rgba(15,31,58,0.12)] flex items-center justify-between gap-md">
+      <div class="flex flex-col gap-xs">
+        <span data-design-text-token="caption" class="font-caption text-caption text-muted">Boarded</span>
+        <span id="boarded-count" data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">28 / 44</span>
+      </div>
+
+      <div class="flex items-center gap-sm">
+        <div class="flex flex-col items-end gap-xs">
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">Sync status</span>
+          <span id="sync-queued" data-design-text-token="label" class="font-label text-label text-accent-strong tabular-nums">2 queued offline</span>
+        </div>
+        <button id="sync-btn" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Retry manifest sync" class="w-[44px] h-[44px] rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center hover:bg-border focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+          <i data-lucide="refresh-cw" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      let boarded = 28;
+      let queued = 2;
+      const samples = [
+        { name: 'David Otieno', seat: '14A', ticket: 'TKT-2026-90421 · Nairobi to Kisumu' },
+        { name: 'Grace Muthoni', seat: '9C', ticket: 'TKT-2026-90425 · Nairobi to Kisumu' },
+        { name: 'Amina Wanjiku', seat: '12A', ticket: 'TKT-2026-90418 · Nairobi to Kisumu' }
+      ];
+      let sampleIdx = 0;
+
+      const scanBtn = document.getElementById('simulate-scan-btn');
+      const passengerEl = document.getElementById('scan-passenger');
+      const seatEl = document.getElementById('scan-seat');
+      const ticketEl = document.getElementById('scan-ticket-id');
+      const boardedEl = document.getElementById('boarded-count');
+      const syncQueuedEl = document.getElementById('sync-queued');
+
+      if (scanBtn && passengerEl && seatEl && ticketEl && boardedEl && syncQueuedEl) {
+        scanBtn.addEventListener('click', () => {
+          const item = samples[sampleIdx % samples.length];
+          sampleIdx += 1;
+          boarded = Math.min(44, boarded + 1);
+          queued += 1;
+          passengerEl.textContent = item.name;
+          seatEl.textContent = item.seat;
+          ticketEl.textContent = item.ticket;
+          boardedEl.textContent = `${boarded} / 44`;
+          syncQueuedEl.textContent = `${queued} queued offline`;
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

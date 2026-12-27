@@ -1,0 +1,312 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review and Pay (Desktop) — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[1024px] w-full bg-background flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-border">
+      <div class="max-w-[1320px] mx-auto px-2xl h-[72px] flex items-center justify-between gap-xl">
+        <a href="../home-search-desktop/HomeSearchDesktop.html" class="inline-flex items-center gap-sm shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 rounded-full">
+          <span class="w-10 h-10 rounded-full bg-brand text-brand-contrast inline-flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+          </span>
+          <span data-design-text-token="heading" class="font-heading text-heading text-text">Maralink</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-sm">
+          <a href="../search-results-desktop/SearchResultsDesktop.html" aria-current="page" class="min-h-[44px] px-lg py-sm rounded-full bg-brand-soft text-brand-strong font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Search trips</span>
+          </a>
+
+          <a href="#my-bookings" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="route" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">My bookings</span>
+          </a>
+
+          <a href="../e-ticket/ETicket.html" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="ticket" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Tickets</span>
+          </a>
+
+          <a href="#profile" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Profile</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-md shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative w-[44px] h-[44px] rounded-full bg-background border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="bell" class="w-5 h-5" aria-hidden="true"></i>
+            <span class="absolute top-2.5 right-3 w-2 h-2 rounded-full bg-accent"></span>
+          </button>
+
+          <div class="inline-flex items-center gap-sm pl-xs pr-md py-xs rounded-full bg-background border border-border">
+            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center">
+              <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="label" class="font-label text-label text-text">Amina</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-[1320px] w-full mx-auto px-2xl py-xl flex flex-col gap-xl">
+
+      <!-- Page Header & Back Link -->
+      <div class="flex items-center justify-between gap-lg">
+        <div class="flex items-center gap-md">
+          <a href="../traveller-details-desktop/TravellerDetailsDesktop.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to traveller details" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+
+          <div class="flex flex-col gap-xs">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display" class="font-display text-display text-text">Review and pay</h1>
+            <p data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi to Kisumu · Tue, 29 Dec · Seat 12A</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Layout -->
+      <div class="grid grid-cols-12 gap-xl items-start">
+
+        <!-- Left Column: Trip, Traveller & Cancellation Policy -->
+        <div class="col-span-7 flex flex-col gap-xl">
+
+          <!-- Trip & Traveller Summary Card -->
+          <section aria-label="Trip and traveller summary" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <div class="flex items-center justify-between gap-md">
+              <div class="flex items-center gap-sm">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                  <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="heading" class="font-heading text-heading text-text">Guardian Angel</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Tue, 29 Dec · 7h 00m</span>
+                </div>
+              </div>
+              <span data-design-text-token="label" class="font-label text-label bg-brand-soft text-brand-strong px-md py-xs rounded-full tabular-nums">Seat 12A</span>
+            </div>
+
+            <div class="pt-md border-t border-border grid grid-cols-[auto_1fr_auto] items-center gap-lg">
+              <div class="flex items-start gap-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-accent mt-xs shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">08:00</span>
+                  <span data-design-text-token="label" class="font-label text-label text-text">Nairobi · Afya Centre</span>
+                </div>
+              </div>
+
+              <span class="border-t border-border w-full"></span>
+
+              <div class="flex items-start gap-sm">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="numeric" class="font-numeric text-numeric text-text tabular-nums">15:00</span>
+                  <span data-design-text-token="label" class="font-label text-label text-text">Kisumu · Kondele</span>
+                </div>
+                <span class="w-2.5 h-2.5 rounded-full bg-brand mt-xs shrink-0" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <!-- Traveller & Booking Contact Row -->
+            <div class="pt-md border-t border-border grid grid-cols-2 gap-lg">
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Traveller</span>
+                <span data-design-text-token="label" class="font-label text-label text-text">Amina Wanjiku</span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Seat 12A · Window</span>
+              </div>
+
+              <div class="flex flex-col gap-xs">
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">Booking contact</span>
+                <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">+254 712 345 678</span>
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">amina.wanjiku@example.ke</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Cancellation Policy Card -->
+          <section aria-label="Cancellation policy" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-md">
+            <div class="flex items-center gap-sm">
+              <i data-lucide="info" class="w-5 h-5 text-brand shrink-0" aria-hidden="true"></i>
+              <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Cancellation and rescheduling policy</h2>
+            </div>
+
+            <ul class="flex flex-col gap-sm text-muted">
+              <li data-design-text-token="body" class="font-body text-body">Free cancellation or reschedule up to 24 hours before departure.</li>
+              <li data-design-text-token="body" class="font-body text-body">50% refund between 6 and 24 hours before departure; non-refundable within 6 hours.</li>
+            </ul>
+          </section>
+
+        </div>
+
+        <!-- Right Column: Sticky Fare Breakdown, M-Pesa Phone Field & Pay Button -->
+        <aside class="col-span-5 sticky top-[96px] flex flex-col gap-lg">
+          <section aria-label="Fare summary and M-Pesa payment" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <!-- Fare Breakdown -->
+            <div class="flex flex-col gap-md">
+              <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Fare summary</h2>
+
+              <div class="flex flex-col gap-sm">
+                <div class="flex items-center justify-between gap-md">
+                  <span data-design-text-token="body" class="font-body text-body text-muted">Fare (Seat 12A)</span>
+                  <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">KES 1,500</span>
+                </div>
+
+                <div class="flex items-center justify-between gap-md">
+                  <span data-design-text-token="body" class="font-body text-body text-muted">Platform charge</span>
+                  <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">KES 50</span>
+                </div>
+
+                <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+                  <span data-design-text-token="heading" class="font-heading text-heading text-text">Total</span>
+                  <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,550</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- M-Pesa Payment Field -->
+            <div class="pt-lg border-t border-border flex flex-col gap-md">
+              <div class="flex items-center justify-between gap-md">
+                <h3 data-design-text-token="label" class="font-label text-label text-text">Pay with M-Pesa</h3>
+                <span data-design-text-token="caption" class="font-caption text-caption bg-success-soft text-success px-md py-xs rounded-full">STK Push</span>
+              </div>
+
+              <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full">
+                <span data-design-text-token="caption" class="font-caption text-caption text-muted">M-Pesa phone number</span>
+                <div class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-sm flex items-center gap-md focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+                  <i data-lucide="phone" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+                  <input id="mpesa-phone" type="tel" inputmode="tel" value="+254 712 345 678" placeholder="+254 7XX XXX XXX" aria-describedby="mpesa-hint" class="w-full border-0 bg-transparent p-0 font-body text-body text-text tabular-nums focus:ring-0">
+                </div>
+                <span id="mpesa-hint" data-design-text-token="caption" class="font-caption text-caption text-muted">You will receive an M-Pesa prompt on this number to authorize KES 1,550.</span>
+              </label>
+
+              <!-- Pending Payment Status Banner (hidden until Pay is clicked) -->
+              <div id="payment-pending-banner" hidden role="status" class="rounded-md bg-accent-soft px-lg py-md flex items-start gap-sm text-accent-strong">
+                <i data-lucide="clock-3" class="w-4 h-4 shrink-0 mt-xs" aria-hidden="true"></i>
+                <div class="flex flex-col gap-xs">
+                  <span data-design-text-token="label" class="font-label text-label">Checking M-Pesa confirmation</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption">Enter your M-Pesa PIN on your phone. Your ticket will appear once confirmation is received.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pay Button -->
+            <button id="pay-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full min-h-[48px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <span id="pay-btn-label" data-design-text-token="label" class="tabular-nums">Pay KES 1,550</span>
+            </button>
+          </section>
+        </aside>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const payBtn = document.getElementById('pay-btn');
+      const payBtnLabel = document.getElementById('pay-btn-label');
+      const pendingBanner = document.getElementById('payment-pending-banner');
+
+      if (payBtn && payBtnLabel && pendingBanner) {
+        payBtn.addEventListener('click', () => {
+          payBtn.disabled = true;
+          payBtn.classList.remove('bg-brand', 'hover:bg-brand-strong');
+          payBtn.classList.add('bg-brand-soft', 'text-brand-strong', 'cursor-not-allowed');
+          payBtnLabel.textContent = 'Checking M-Pesa status...';
+          pendingBanner.hidden = false;
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

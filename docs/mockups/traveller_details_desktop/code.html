@@ -1,0 +1,340 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Traveller Details (Desktop) — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[1024px] w-full bg-background flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-border">
+      <div class="max-w-[1320px] mx-auto px-2xl h-[72px] flex items-center justify-between gap-xl">
+        <a href="../home-search-desktop/HomeSearchDesktop.html" class="inline-flex items-center gap-sm shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 rounded-full">
+          <span class="w-10 h-10 rounded-full bg-brand text-brand-contrast inline-flex items-center justify-center shrink-0">
+            <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+          </span>
+          <span data-design-text-token="heading" class="font-heading text-heading text-text">Maralink</span>
+        </a>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-sm">
+          <a href="../search-results-desktop/SearchResultsDesktop.html" aria-current="page" class="min-h-[44px] px-lg py-sm rounded-full bg-brand-soft text-brand-strong font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+            <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Search trips</span>
+          </a>
+
+          <a href="#my-bookings" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="route" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">My bookings</span>
+          </a>
+
+          <a href="../e-ticket/ETicket.html" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="ticket" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Tickets</span>
+          </a>
+
+          <a href="#profile" class="min-h-[44px] px-lg py-sm rounded-full text-muted hover:text-text hover:bg-background font-label text-label inline-flex items-center gap-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+            <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="label">Profile</span>
+          </a>
+        </nav>
+
+        <div class="flex items-center gap-md shrink-0">
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Notifications" class="relative w-[44px] h-[44px] rounded-full bg-background border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="bell" class="w-5 h-5" aria-hidden="true"></i>
+            <span class="absolute top-2.5 right-3 w-2 h-2 rounded-full bg-accent"></span>
+          </button>
+
+          <div class="inline-flex items-center gap-sm pl-xs pr-md py-xs rounded-full bg-background border border-border">
+            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand-strong inline-flex items-center justify-center">
+              <i data-lucide="user-round" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="label" class="font-label text-label text-text">Amina</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-[1320px] w-full mx-auto px-2xl py-xl flex flex-col gap-xl">
+
+      <!-- Page Header & Back Link -->
+      <div class="flex items-center justify-between gap-lg">
+        <div class="flex items-center gap-md">
+          <a href="../seat-selection-desktop/SeatSelectionDesktop.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to seat selection" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+            <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+          </a>
+
+          <div class="flex flex-col gap-xs">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display" class="font-display text-display text-text">Traveller details</h1>
+            <p data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi to Kisumu · Seat 12A · Tue, 29 Dec</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Two-Column Layout -->
+      <div class="grid grid-cols-12 gap-xl items-start">
+
+        <!-- Left Column: Numbered Form Sections -->
+        <div class="col-span-8 flex flex-col gap-xl">
+
+          <!-- Section 1: Booking Contact with Phone Verification -->
+          <section aria-label="Booking contact" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <div class="flex items-start gap-md">
+              <span class="w-8 h-8 rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center shrink-0 tabular-nums">1</span>
+              <div class="flex flex-col gap-xs">
+                <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Booking contact</h2>
+                <p data-design-text-token="caption" class="font-caption text-caption text-muted">Receives your ticket QR, payment receipt, and trip updates.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-lg items-start">
+              <!-- Verified Contact Phone -->
+              <div class="flex flex-col gap-xs w-full">
+                <div class="flex items-center justify-between gap-sm">
+                  <label for="contact-phone" data-design-text-token="label" class="font-label text-label text-text">Phone number <span class="text-accent-strong">*</span></label>
+                  <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-success-soft text-success font-caption text-caption">
+                    <i data-lucide="circle-check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                    <span>Verified</span>
+                  </span>
+                </div>
+                <div class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-sm flex items-center gap-md focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+                  <i data-lucide="phone" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+                  <input id="contact-phone" type="tel" inputmode="tel" value="+254 712 345 678" aria-describedby="contact-phone-hint" class="w-full border-0 bg-transparent p-0 font-body text-body text-text tabular-nums focus:ring-0">
+                  <button type="button" class="font-caption text-caption text-brand-strong shrink-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">Change</button>
+                </div>
+                <span id="contact-phone-hint" data-design-text-token="caption" class="font-caption text-caption text-muted">Verified via SMS code for M-Pesa and ticket recovery.</span>
+              </div>
+
+              <!-- Optional Email -->
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full pt-xs">
+                <span data-design-text-token="label" class="font-label text-label text-text">Email address <span class="font-caption text-caption text-muted">(optional)</span></span>
+                <input type="email" inputmode="email" value="amina.wanjiku@example.ke" placeholder="you@example.com" class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-md font-body text-body text-text placeholder:text-muted focus:border-brand focus:outline focus:outline-2 focus:outline-brand focus:outline-offset-2">
+              </label>
+            </div>
+          </section>
+
+          <!-- Section 2: Traveller Details with Toggle & Inline Validation Example -->
+          <section aria-label="Traveller information" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <div class="flex items-center justify-between gap-lg">
+              <div class="flex items-start gap-md">
+                <span class="w-8 h-8 rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center shrink-0 tabular-nums">2</span>
+                <div class="flex flex-col gap-xs">
+                  <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Traveller details</h2>
+                  <p data-design-text-token="caption" class="font-caption text-caption text-muted">Seat 12A · Name must match ID shown at boarding.</p>
+                </div>
+              </div>
+
+              <!-- Toggle: I am the traveller -->
+              <div class="px-lg py-sm rounded-full bg-background border border-border shrink-0">
+                <label data-component-id="toggle-label" data-component-type="toggle" data-component-variant="with-label" class="flex items-center gap-md cursor-pointer">
+                  <span data-design-text-token="label" class="font-label text-label text-text">I am the traveller</span>
+                  <button id="self-traveller-toggle" type="button" role="switch" aria-checked="false" aria-label="I am the traveller" class="relative inline-flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-border p-1 transition-colors duration-fast ease-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2">
+                    <span id="self-traveller-thumb" class="pointer-events-none block h-6 w-6 rounded-full bg-surface shadow-sm transition-transform duration-fast ease-fast translate-x-0"></span>
+                  </button>
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-lg items-start">
+              <!-- Traveller Full Name -->
+              <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+                <span data-design-text-token="label" class="font-label text-label text-text">Traveller full name <span class="text-accent-strong">*</span></span>
+                <input id="traveller-name" type="text" value="David Otieno" placeholder="Enter traveller full name" class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-md font-body text-body text-text placeholder:text-muted focus:border-brand focus:outline focus:outline-2 focus:outline-brand focus:outline-offset-2">
+              </label>
+
+              <!-- Traveller Phone with Inline Validation Example -->
+              <div class="flex flex-col gap-xs w-full">
+                <label for="traveller-phone" data-design-text-token="label" class="font-label text-label text-text">Traveller phone number <span class="text-accent-strong">*</span></label>
+                <div id="traveller-phone-box" class="min-h-[48px] w-full rounded-md border border-accent bg-accent-soft px-lg py-sm flex items-center gap-md focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+                  <i data-lucide="phone" class="w-4 h-4 text-accent-strong shrink-0" aria-hidden="true"></i>
+                  <input id="traveller-phone" type="tel" inputmode="tel" value="0712 34" aria-invalid="true" aria-describedby="traveller-phone-error" class="w-full border-0 bg-transparent p-0 font-body text-body text-text tabular-nums focus:ring-0">
+                </div>
+                <div id="traveller-phone-error" role="alert" class="flex items-start gap-xs text-accent-strong pt-xs">
+                  <i data-lucide="triangle-alert" class="w-4 h-4 shrink-0 mt-xs" aria-hidden="true"></i>
+                  <span data-design-text-token="caption" class="font-caption text-caption">Enter a complete Kenyan mobile number, e.g. +254 712 345 678.</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+
+        <!-- Right Column: Sticky Journey & Seat Summary -->
+        <aside class="col-span-4 sticky top-[96px] flex flex-col gap-lg">
+          <section aria-label="Journey and seat summary" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] border border-border flex flex-col gap-lg">
+            <div class="flex items-center justify-between gap-md">
+              <div class="flex items-center gap-sm">
+                <span class="w-10 h-10 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+                  <i data-lucide="bus" class="w-5 h-5" aria-hidden="true"></i>
+                </span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label" class="font-label text-label text-text">Guardian Angel</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Tue, 29 Dec · 7h 00m</span>
+                </div>
+              </div>
+              <span data-design-text-token="label" class="font-label text-label bg-brand-soft text-brand-strong px-md py-xs rounded-full tabular-nums">Seat 12A</span>
+            </div>
+
+            <div class="pt-md border-t border-border grid grid-cols-[auto_1fr_auto] items-center gap-md">
+              <div class="flex items-center gap-sm">
+                <span class="w-2.5 h-2.5 rounded-full bg-accent shrink-0" aria-hidden="true"></span>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">08:00</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi</span>
+                </div>
+              </div>
+
+              <span class="border-t border-border w-full"></span>
+
+              <div class="flex items-center gap-sm">
+                <div class="flex flex-col items-end">
+                  <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">15:00</span>
+                  <span data-design-text-token="caption" class="font-caption text-caption text-muted">Kisumu</span>
+                </div>
+                <span class="w-2.5 h-2.5 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
+              </div>
+            </div>
+
+            <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+              <span data-design-text-token="label" class="font-label text-label text-muted">Seat 12A · 1 traveller</span>
+              <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+            </div>
+
+            <a href="../review-and-pay/ReviewAndPay.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full min-h-[48px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <span data-design-text-token="label">Continue to fare review</span>
+              <i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i>
+            </a>
+          </section>
+        </aside>
+
+      </div>
+
+    </main>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const toggle = document.getElementById('self-traveller-toggle');
+      const thumb = document.getElementById('self-traveller-thumb');
+      const nameInput = document.getElementById('traveller-name');
+      const phoneInput = document.getElementById('traveller-phone');
+      const phoneBox = document.getElementById('traveller-phone-box');
+      const phoneError = document.getElementById('traveller-phone-error');
+      const contactPhone = document.getElementById('contact-phone');
+
+      if (toggle && thumb && nameInput && phoneInput && phoneBox && phoneError && contactPhone) {
+        toggle.addEventListener('click', () => {
+          const isChecked = toggle.getAttribute('aria-checked') === 'true';
+          const next = !isChecked;
+          toggle.setAttribute('aria-checked', String(next));
+          toggle.classList.toggle('bg-brand', next);
+          toggle.classList.toggle('bg-border', !next);
+          thumb.classList.toggle('translate-x-4', next);
+          thumb.classList.toggle('translate-x-0', !next);
+
+          if (next) {
+            nameInput.value = 'Amina Wanjiku';
+            phoneInput.value = contactPhone.value;
+            phoneInput.setAttribute('aria-invalid', 'false');
+            phoneBox.classList.remove('border-accent', 'bg-accent-soft');
+            phoneBox.classList.add('border-border', 'bg-surface');
+            phoneError.hidden = true;
+          } else {
+            nameInput.value = 'David Otieno';
+            phoneInput.value = '0712 34';
+            phoneInput.setAttribute('aria-invalid', 'true');
+            phoneBox.classList.add('border-accent', 'bg-accent-soft');
+            phoneBox.classList.remove('border-border', 'bg-surface');
+            phoneError.hidden = false;
+          }
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

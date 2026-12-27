@@ -1,0 +1,236 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review and Pay — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[430px] mx-auto bg-background flex flex-col pb-[112px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-10 bg-background/95 border-b border-border px-lg py-md flex items-center justify-between gap-md">
+      <a href="../traveller-details/TravellerDetails.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to traveller details" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+      </a>
+
+      <div class="flex flex-col items-center text-center min-w-0">
+        <h1 data-component-id="typography-heading" data-component-type="typography" data-component-variant="heading" data-design-text-token="heading" class="font-heading text-heading text-text">Review and pay</h1>
+        <p data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi to Kisumu · Tue, 29 Dec</p>
+      </div>
+
+      <div class="w-[44px] shrink-0" aria-hidden="true"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+
+      <!-- Trip Summary Card -->
+      <section aria-label="Trip summary" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-md">
+          <div class="flex items-center gap-sm">
+            <span class="w-8 h-8 rounded-full bg-brand-soft text-brand inline-flex items-center justify-center shrink-0">
+              <i data-lucide="bus" class="w-4 h-4" aria-hidden="true"></i>
+            </span>
+            <div class="flex flex-col">
+              <span data-design-text-token="label" class="font-label text-label text-text">Guardian Angel</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Amina Wanjiku</span>
+            </div>
+          </div>
+          <span data-design-text-token="label" class="font-label text-label bg-brand-soft text-brand-strong px-md py-xs rounded-full tabular-nums">Seat 12A</span>
+        </div>
+
+        <div class="pt-md border-t border-border grid grid-cols-[auto_1fr_auto] items-center gap-md">
+          <div class="flex items-start gap-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-accent mt-xs shrink-0" aria-hidden="true"></span>
+            <div class="flex flex-col">
+              <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">08:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi · Afya Centre</span>
+            </div>
+          </div>
+
+          <span class="border-t border-border w-full"></span>
+
+          <div class="flex items-start gap-sm">
+            <div class="flex flex-col items-end">
+              <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">15:00</span>
+              <span data-design-text-token="caption" class="font-caption text-caption text-muted">Kisumu · Kondele</span>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full bg-brand mt-xs shrink-0" aria-hidden="true"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Fare Summary Card -->
+      <section aria-label="Fare summary" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-md">
+        <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Fare summary</h2>
+
+        <div class="flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-md">
+            <span data-design-text-token="body" class="font-body text-body text-muted">Fare (Seat 12A)</span>
+            <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">KES 1,500</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-md">
+            <span data-design-text-token="body" class="font-body text-body text-muted">Platform charge</span>
+            <span data-design-text-token="label" class="font-label text-label text-text tabular-nums">KES 50</span>
+          </div>
+
+          <div class="pt-md border-t border-border flex items-center justify-between gap-md">
+            <span data-design-text-token="heading" class="font-heading text-heading text-text">Total</span>
+            <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,550</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cancellation Policy Section -->
+      <section aria-label="Cancellation policy" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-sm">
+        <div class="flex items-center gap-sm">
+          <i data-lucide="info" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+          <h2 data-design-text-token="label" class="font-label text-label text-text">Cancellation and rescheduling policy</h2>
+        </div>
+
+        <ul class="flex flex-col gap-xs text-muted">
+          <li data-design-text-token="caption" class="font-caption text-caption">Free cancellation or reschedule up to 24 hours before departure.</li>
+          <li data-design-text-token="caption" class="font-caption text-caption">50% refund between 6 and 24 hours before departure; non-refundable within 6 hours.</li>
+        </ul>
+      </section>
+
+      <!-- M-Pesa Payment Card -->
+      <section aria-label="M-Pesa payment" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-md">
+        <div class="flex items-center justify-between gap-md">
+          <h2 data-design-text-token="heading" class="font-heading text-heading text-text">Pay with M-Pesa</h2>
+          <span data-design-text-token="caption" class="font-caption text-caption bg-success-soft text-success px-md py-xs rounded-full">STK Push</span>
+        </div>
+
+        <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full">
+          <span data-design-text-token="label" class="font-label text-label text-text">M-Pesa phone number</span>
+          <div class="min-h-[48px] w-full rounded-md border border-border bg-surface px-lg py-sm flex items-center gap-md focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
+            <i data-lucide="phone" class="w-4 h-4 text-brand shrink-0" aria-hidden="true"></i>
+            <input id="mpesa-phone" type="tel" inputmode="tel" value="+254 712 345 678" placeholder="+254 7XX XXX XXX" aria-describedby="mpesa-hint" class="w-full border-0 bg-transparent p-0 font-body text-body text-text tabular-nums focus:ring-0">
+          </div>
+          <span id="mpesa-hint" data-design-text-token="caption" class="font-caption text-caption text-muted">You will receive an M-Pesa prompt on this number to authorize KES 1,550.</span>
+        </label>
+
+        <!-- Pending Payment Status Banner (hidden until Pay is clicked) -->
+        <div id="payment-pending-banner" hidden role="status" class="rounded-md bg-accent-soft px-lg py-md flex items-start gap-sm text-accent-strong">
+          <i data-lucide="clock-3" class="w-4 h-4 shrink-0 mt-xs" aria-hidden="true"></i>
+          <div class="flex flex-col gap-xs">
+            <span data-design-text-token="label" class="font-label text-label">Checking M-Pesa confirmation</span>
+            <span data-design-text-token="caption" class="font-caption text-caption">Enter your M-Pesa PIN on your phone. Your ticket will appear once confirmation is received.</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Pay Bar -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-20 bg-surface border-t border-border px-lg py-md shadow-[0_8px_24px_rgba(15,31,58,0.12)]">
+      <button id="pay-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full min-h-[48px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <span id="pay-btn-label" data-design-text-token="label" class="tabular-nums">Pay KES 1,550</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const payBtn = document.getElementById('pay-btn');
+      const payBtnLabel = document.getElementById('pay-btn-label');
+      const pendingBanner = document.getElementById('payment-pending-banner');
+
+      if (payBtn && payBtnLabel && pendingBanner) {
+        payBtn.addEventListener('click', () => {
+          payBtn.disabled = true;
+          payBtn.classList.remove('bg-brand', 'hover:bg-brand-strong');
+          payBtn.classList.add('bg-brand-soft', 'text-brand-strong', 'cursor-not-allowed');
+          payBtnLabel.textContent = 'Checking M-Pesa status...';
+          pendingBanner.hidden = false;
+        });
+      }
+    });
+  </script>
+
+
+</body></html>

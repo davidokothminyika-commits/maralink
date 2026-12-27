@@ -1,0 +1,377 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seat Selection — Maralink</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'brand': '#3674D5',
+        'brand-strong': '#2A5CAD',
+        'brand-contrast': '#FFFFFF',
+        'brand-soft': '#DEEAFF',
+        'accent': '#DB8F30',
+        'accent-strong': '#8A5310',
+        'accent-soft': '#FDF1E0',
+        'background': '#F2F5FC',
+        'surface': '#FFFFFF',
+        'border': '#DCE3EF',
+        'text': '#0F1F3A',
+        'muted': '#55627A',
+        'success': '#1E6B45',
+        'success-soft': '#E3F4EA',
+      },
+      borderRadius: {
+        'sm': '12px',
+        'md': '16px',
+        'lg': '24px',
+        'full': '999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Sora"', 'sans-serif'],
+        'heading': ['"Sora"', 'sans-serif'],
+        'numeric': ['"Sora"', 'sans-serif'],
+        'body': ['"Sora"', 'sans-serif'],
+        'label': ['"Sora"', 'sans-serif'],
+        'caption': ['"Sora"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '600' }],
+        'heading': ['18px', { lineHeight: '26px', fontWeight: '600' }],
+        'numeric': ['20px', { lineHeight: '28px', fontWeight: '500' }],
+        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'label': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'caption': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'press': '120ms',
+        'fast': '150ms',
+        'panel': '250ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'fast': '0ms',
+        'panel': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'fast': 'cubic-bezier(0.23, 1, 0.32, 1)',
+        'panel': 'cubic-bezier(0.32, 0.72, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-text font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[430px] mx-auto bg-background flex flex-col pb-[136px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="sticky top-0 z-10 bg-background/95 border-b border-border px-lg py-md flex items-center justify-between gap-md">
+      <a href="../trip-and-stops/TripAndStops.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Back to trip and stops" class="w-[44px] h-[44px] shrink-0 rounded-full bg-surface border border-border text-text inline-flex items-center justify-center hover:bg-brand-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <i data-lucide="chevron-left" class="w-5 h-5" aria-hidden="true"></i>
+      </a>
+
+      <div class="flex flex-col items-center text-center min-w-0">
+        <h1 data-component-id="typography-heading" data-component-type="typography" data-component-variant="heading" data-design-text-token="heading" class="font-heading text-heading text-text">Select seat</h1>
+        <p data-design-text-token="caption" class="font-caption text-caption text-muted">Nairobi to Kisumu · Tue, 29 Dec</p>
+      </div>
+
+      <div class="w-[44px] shrink-0" aria-hidden="true"></div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-lg pt-lg flex flex-col gap-lg">
+
+      <!-- Segment Context Bar -->
+      <section aria-label="Segment context" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg px-xl py-lg shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex items-center justify-between gap-md">
+        <div class="flex items-center gap-sm min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-accent shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="label" class="font-label text-label text-text">Nairobi to Kisumu</span>
+          <span class="w-2.5 h-2.5 rounded-full bg-brand shrink-0" aria-hidden="true"></span>
+        </div>
+        <span data-design-text-token="caption" class="font-caption text-caption text-muted shrink-0">08:00 · Coach 2x2</span>
+      </section>
+
+      <!-- Seat Legend -->
+      <section aria-label="Seat status legend" class="bg-surface rounded-lg p-lg shadow-[0_4px_16px_rgba(15,31,58,0.06)]">
+        <div class="flex flex-wrap items-center gap-md">
+          <div class="inline-flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-sm bg-surface border border-border text-text inline-flex items-center justify-center">
+              <i data-lucide="armchair" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="caption" class="font-caption text-caption text-text">Available</span>
+          </div>
+
+          <div class="inline-flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-sm bg-brand text-brand-contrast inline-flex items-center justify-center">
+              <i data-lucide="check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="caption" class="font-caption text-caption text-text">Selected</span>
+          </div>
+
+          <div class="inline-flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-sm bg-accent-soft border border-accent text-accent-strong inline-flex items-center justify-center">
+              <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="caption" class="font-caption text-caption text-text">Held</span>
+          </div>
+
+          <div class="inline-flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-sm bg-brand-soft text-muted inline-flex items-center justify-center">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="caption" class="font-caption text-caption text-text">Booked</span>
+          </div>
+
+          <div class="inline-flex items-center gap-xs">
+            <span class="w-6 h-6 rounded-sm bg-background border border-border text-muted inline-flex items-center justify-center">
+              <i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            </span>
+            <span data-design-text-token="caption" class="font-caption text-caption text-text">Unavailable</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bus Cabin Seat Map -->
+      <section aria-label="Bus seat map" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface text-text rounded-lg p-xl shadow-[0_4px_16px_rgba(15,31,58,0.06)] flex flex-col gap-lg">
+        <!-- Driver & Front Entry Row -->
+        <div class="pb-md border-b border-border flex items-center justify-between gap-md">
+          <div class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-background border border-border text-muted">
+            <i data-lucide="door-open" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="caption" class="font-caption text-caption">Entry</span>
+          </div>
+
+          <div class="inline-flex items-center gap-sm px-md py-xs rounded-full bg-brand-soft text-brand-strong">
+            <i data-lucide="disc" class="w-4 h-4" aria-hidden="true"></i>
+            <span data-design-text-token="caption" class="font-caption text-caption">Driver</span>
+          </div>
+        </div>
+
+        <!-- Column Labels -->
+        <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm text-center items-center">
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">A</span>
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">B</span>
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted"></span>
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">C</span>
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">D</span>
+        </div>
+
+        <!-- Seat Rows (9 to 14) -->
+        <div id="seat-grid" class="flex flex-col gap-md">
+
+          <!-- Row 9 -->
+          <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm items-center">
+            <button type="button" disabled aria-label="Seat 9A, Booked" class="min-h-[48px] rounded-sm bg-brand-soft text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">9A</span>
+            </button>
+            <button type="button" disabled aria-label="Seat 9B, Booked" class="min-h-[48px] rounded-sm bg-brand-soft text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">9B</span>
+            </button>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted text-center tabular-nums">9</span>
+            <button type="button" data-seat="9C" aria-label="Seat 9C, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">9C</span>
+            </button>
+            <button type="button" data-seat="9D" aria-label="Seat 9D, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">9D</span>
+            </button>
+          </div>
+
+          <!-- Row 10 -->
+          <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm items-center">
+            <button type="button" data-seat="10A" aria-label="Seat 10A, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">10A</span>
+            </button>
+            <button type="button" disabled aria-label="Seat 10B, Held" class="min-h-[48px] rounded-sm bg-accent-soft border border-accent text-accent-strong flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">10B</span>
+            </button>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted text-center tabular-nums">10</span>
+            <button type="button" disabled aria-label="Seat 10C, Unavailable" class="min-h-[48px] rounded-sm bg-background border border-border text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">10C</span>
+            </button>
+            <button type="button" disabled aria-label="Seat 10D, Booked" class="min-h-[48px] rounded-sm bg-brand-soft text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">10D</span>
+            </button>
+          </div>
+
+          <!-- Row 11 -->
+          <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm items-center">
+            <button type="button" data-seat="11A" aria-label="Seat 11A, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">11A</span>
+            </button>
+            <button type="button" data-seat="11B" aria-label="Seat 11B, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">11B</span>
+            </button>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted text-center tabular-nums">11</span>
+            <button type="button" disabled aria-label="Seat 11C, Booked" class="min-h-[48px] rounded-sm bg-brand-soft text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">11C</span>
+            </button>
+            <button type="button" disabled aria-label="Seat 11D, Held" class="min-h-[48px] rounded-sm bg-accent-soft border border-accent text-accent-strong flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">11D</span>
+            </button>
+          </div>
+
+          <!-- Row 12 (12A Selected) -->
+          <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm items-center">
+            <button type="button" data-seat="12A" aria-pressed="true" aria-label="Seat 12A, Selected" class="seat-available seat-selected min-h-[48px] rounded-sm bg-brand text-brand-contrast flex flex-col items-center justify-center gap-xs shadow-[0_4px_16px_rgba(15,31,58,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+              <i data-lucide="check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">12A</span>
+            </button>
+            <button type="button" data-seat="12B" aria-label="Seat 12B, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">12B</span>
+            </button>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted text-center tabular-nums">12</span>
+            <button type="button" data-seat="12C" aria-label="Seat 12C, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">12C</span>
+            </button>
+            <button type="button" disabled aria-label="Seat 12D, Unavailable" class="min-h-[48px] rounded-sm bg-background border border-border text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="x" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">12D</span>
+            </button>
+          </div>
+
+          <!-- Row 13 -->
+          <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm items-center">
+            <button type="button" disabled aria-label="Seat 13A, Booked" class="min-h-[48px] rounded-sm bg-brand-soft text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">13A</span>
+            </button>
+            <button type="button" data-seat="13B" aria-label="Seat 13B, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">13B</span>
+            </button>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted text-center tabular-nums">13</span>
+            <button type="button" data-seat="13C" aria-label="Seat 13C, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">13C</span>
+            </button>
+            <button type="button" data-seat="13D" aria-label="Seat 13D, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">13D</span>
+            </button>
+          </div>
+
+          <!-- Row 14 -->
+          <div class="grid grid-cols-[1fr_1fr_24px_1fr_1fr] gap-sm items-center">
+            <button type="button" data-seat="14A" aria-label="Seat 14A, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">14A</span>
+            </button>
+            <button type="button" disabled aria-label="Seat 14B, Held" class="min-h-[48px] rounded-sm bg-accent-soft border border-accent text-accent-strong flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="clock-3" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">14B</span>
+            </button>
+            <span data-design-text-token="caption" class="font-caption text-caption text-muted text-center tabular-nums">14</span>
+            <button type="button" disabled aria-label="Seat 14C, Booked" class="min-h-[48px] rounded-sm bg-brand-soft text-muted flex flex-col items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">14C</span>
+            </button>
+            <button type="button" data-seat="14D" aria-label="Seat 14D, Available" class="seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast">
+              <i data-lucide="armchair" class="w-3.5 h-3.5 text-brand" aria-hidden="true"></i>
+              <span data-design-text-token="caption" class="font-caption text-caption tabular-nums">14D</span>
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Selection & Continue Bar -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] z-20 bg-surface border-t border-border px-lg py-md shadow-[0_8px_24px_rgba(15,31,58,0.12)] flex flex-col gap-md">
+      <div class="flex items-center justify-between gap-md">
+        <div class="flex items-center gap-sm">
+          <span class="px-md py-xs rounded-full bg-brand-soft text-brand-strong font-label text-label tabular-nums">
+            Seat <span id="selected-seat-display">12A</span>
+          </span>
+          <span data-design-text-token="caption" class="font-caption text-caption text-muted">Window · Hold on continue</span>
+        </div>
+        <span data-design-text-token="numeric" class="font-numeric text-numeric text-brand tabular-nums">KES 1,500</span>
+      </div>
+
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full min-h-[48px] px-2xl py-md rounded-full bg-brand text-brand-contrast font-label text-label inline-flex items-center justify-center gap-sm hover:bg-brand-strong active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast">
+        <span data-design-text-token="label">Continue</span>
+        <i data-lucide="chevron-right" class="w-5 h-5" aria-hidden="true"></i>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      const seatButtons = document.querySelectorAll('.seat-available');
+      const selectedDisplay = document.getElementById('selected-seat-display');
+
+      seatButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          seatButtons.forEach((s) => {
+            s.setAttribute('aria-pressed', 'false');
+            s.setAttribute('aria-label', `Seat ${s.dataset.seat}, Available`);
+            s.className = 'seat-available min-h-[48px] rounded-sm bg-surface border border-border text-text hover:border-brand flex flex-col items-center justify-center gap-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand transition-colors duration-fast ease-fast';
+            const icon = s.querySelector('svg, i');
+            if (icon) {
+              icon.setAttribute('data-lucide', 'armchair');
+              icon.classList.add('text-brand');
+            }
+          });
+
+          btn.setAttribute('aria-pressed', 'true');
+          btn.setAttribute('aria-label', `Seat ${btn.dataset.seat}, Selected`);
+          btn.className = 'seat-available seat-selected min-h-[48px] rounded-sm bg-brand text-brand-contrast flex flex-col items-center justify-center gap-xs shadow-[0_4px_16px_rgba(15,31,58,0.06)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand focus-visible:outline-offset-2 transition-colors duration-fast ease-fast';
+          const activeIcon = btn.querySelector('svg, i');
+          if (activeIcon) {
+            activeIcon.setAttribute('data-lucide', 'check');
+            activeIcon.classList.remove('text-brand');
+          }
+
+          if (selectedDisplay && btn.dataset.seat) {
+            selectedDisplay.textContent = btn.dataset.seat;
+          }
+
+          if (window.lucide) {
+            window.lucide.createIcons();
+          }
+        });
+      });
+    });
+  </script>
+
+
+</body></html>
