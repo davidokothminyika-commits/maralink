@@ -1,0 +1,24 @@
+// Maralink Prisma schema — Phase 1 foundation.
+// Business entities (identity, operators, fleet, routes, booking, payments, tickets,
+// boarding, ledger, audit) are added in later authorized phases. See docs/database.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Platform-wide configuration record. Values are managed administratively in later phases.
+/// No business-policy values are seeded here; unresolved decisions must not be invented.
+model SystemConfiguration {
+  key         String   @id
+  value       Json
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_configuration")
+}

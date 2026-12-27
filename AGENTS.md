@@ -44,6 +44,8 @@ When an agent starts any task in this project, start here and follow the links b
 | 11 | [`docs/animate.md`](./docs/animate.md) | Animation and interaction specification extending the design-system motion tokens. |
 | 12 | [`docs/testing.md`](./docs/testing.md) | Proposed test tooling, required coverage, UI checks and release gates. |
 | 13 | [`docs/deployment.md`](./docs/deployment.md) | Proposed deployment topology, environments, configuration and rollback controls. |
+| 14 | [`README.md`](./README.md) | Repository structure, local setup, development commands and environment conventions. |
+| 15 | [`docs/adr/0001-phase1-foundation.md`](./docs/adr/0001-phase1-foundation.md) | Phase 1 foundation decisions (monorepo, API conventions, database foundation, client shell). |
 
 **Task-to-file routing:**
 

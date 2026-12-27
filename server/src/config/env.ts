@@ -1,0 +1,54 @@
+import path from 'node:path';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+/** Load server/.env (package cwd) and root .env without printing values. */
+export function loadDotEnv(): void {
+  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+  dotenv.config({ path: path.resolve(process.cwd(), '..', '.env') });
+}
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  HOST: z.string().min(1).default('127.0.0.1'),
+  DATABASE_URL: z
+    .string()
+    .min(1, 'DATABASE_URL is required')
+    .refine((value) => value.startsWith('postgresql://') || value.startsWith('postgres://'), {
+      message: 'DATABASE_URL must be a PostgreSQL connection string',
+    }),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Comma-separated list of browser origins allowed to call the API.
+  CORS_ORIGINS: z.string().min(1).default('http://127.0.0.1:5173'),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/**
+ * Validate configuration at startup. Error messages name the invalid variables only;
+ * values are never included so secrets cannot leak into logs.
+ */
+export function parseEnv(raw: NodeJS.ProcessEnv): Env {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    const variables = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${variables}`);
+  }
+  return result.data;
+}
+
+export function loadEnv(): Env {
+  loadDotEnv();
+  return parseEnv(process.env);
+}
+
+/** Split the comma-separated CORS_ORIGINS value into a clean list of origins. */
+export function parseCorsOrigins(value: string): string[] {
+  return value
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+}

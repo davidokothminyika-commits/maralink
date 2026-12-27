@@ -4,7 +4,7 @@
 **Document:** Project progress register  
 **Version:** 1.1  
 **Last updated:** 27 December 2026  
-**Status:** Documentation baseline plus installed agent skills; application implementation not yet started
+**Status:** Documentation baseline, installed agent skills and Phase 1 engineering foundation implemented (in review); application business features not yet started
 
 ---
 
@@ -12,7 +12,8 @@
 
 Start with [`AGENTS.md`](./AGENTS.md) (auto-loaded agent entry point and authority order). Use this register to navigate the project:
 
-- Root: [`AGENTS.md`](./AGENTS.md) · [`progress.md`](./progress.md) · [`roadmap.md`](./roadmap.md) · [`skills-lock.json`](./skills-lock.json)
+- Root: [`AGENTS.md`](./AGENTS.md) · [`progress.md`](./progress.md) · [`roadmap.md`](./roadmap.md) · [`README.md`](./README.md) · [`skills-lock.json`](./skills-lock.json)
+- Decisions: [`docs/adr/0001-phase1-foundation.md`](./docs/adr/0001-phase1-foundation.md)
 - Requirements: [`docs/Maralink_PRD_v1.1.md`](./docs/Maralink_PRD_v1.1.md)
 - Design and architecture: [`docs/architecture.md`](./docs/architecture.md) · [`docs/design.md`](./docs/design.md) · [`docs/design-system.md`](./docs/design-system.md) · [`docs/database.md`](./docs/database.md) · [`docs/animate.md`](./docs/animate.md)
 - Security and compliance: [`docs/security.md`](./docs/security.md) · [`docs/legal-compliance-architecture.md`](./docs/legal-compliance-architecture.md)
@@ -63,10 +64,10 @@ A plan, prompt, task list, or passing isolated unit test is not by itself proof 
 | Agent operating instructions | `VERIFIED` | Root [`AGENTS.md`](./AGENTS.md) prepared as the project-wide agent instruction baseline, with a linked document map. |
 | Agent design/animation skills | `VERIFIED` | 17 skills from `emilkowalski/skills` installed under `.agents/skills/`, pinned in `skills-lock.json`, and documented in [`docs/agent-skills.md`](./docs/agent-skills.md). Skill installation only; no UI implementation. |
 | Delivery roadmap | `PLANNED` | This roadmap establishes ordered phases and gates; dates and estimates are not committed. |
-| Architecture and technical direction | `PLANNED` | Target stack and high-level boundaries are documented; detailed architecture decisions and implementation validation remain. |
-| Repository and development environment | `NOT STARTED` | No repository setup or implementation evidence is recorded in this progress baseline. |
-| Application implementation | `NOT STARTED` | No feature implementation is claimed as complete in this document. |
-| Automated testing | `NOT STARTED` | Test strategy is defined at a high level; project test infrastructure and test results are not yet evidenced. |
+| Architecture and technical direction | `IN REVIEW` | Target stack and boundaries documented; Phase 1 foundation decisions recorded in ADR 0001; later ADRs remain. |
+| Repository and development environment | `IN REVIEW` | Phase 1 monorepo, local PostgreSQL, Prisma migration workflow, API health/readiness and web shell built and verified locally; awaiting owner review. |
+| Application implementation | `NOT STARTED` | No business feature implementation is claimed. Only the Phase 1 application shell exists. |
+| Automated testing | `PARTIAL` | API foundation tests (health/readiness, env validation, log redaction) pass locally; business-module coverage not started. |
 | Integrations | `NOT STARTED` | Daraja, messaging, maps/routing and other external integrations require provider decisions, credentials and controlled validation. |
 | Deployment and operations | `NOT STARTED` | Hosting, monitoring, backup, recovery and production readiness have not been evidenced. |
 
@@ -135,7 +136,31 @@ Remaining:
 
 ### 6.2 Architecture and technical foundation
 
-**Status:** `PLANNED`
+**Status:** `IN REVIEW` (Phase 1 implementation complete and verified locally; awaiting owner review)
+
+Completed (27 Dec 2026):
+- npm workspaces monorepo: `client/`, `server/`, `shared/` (`@maralink/shared`), with `docs/` unchanged.
+- TypeScript strict configs, ESLint 9 flat config, Prettier config and root build/typecheck/lint/test scripts.
+- Server: Express API under `/api/v1`, Zod-validated startup configuration (values never echoed), Pino structured logs with secret redaction, request IDs, consistent success/error envelopes, Zod request validation middleware, central error handler, `GET /api/v1/health` (liveness) and `GET /api/v1/ready` (PostgreSQL readiness, `503 SERVICE_NOT_READY` on failure).
+- Database: PostgreSQL 18 local cluster (`.local/`, ignored), `maralink_dev` and `maralink_test` databases, Prisma schema with foundation `SystemConfiguration` table and initial migration `20261227175702_init` applied to both databases.
+- Client: React + Vite + TypeScript + Tailwind CSS application shell using `design-system.md` tokens, Lucide icon, EN/SW translation keys and language toggle, and an API health indicator. No business workflow implemented.
+- Shared contracts: API envelopes, error codes, locale types and health/readiness Zod schemas.
+- Documentation: `README.md` setup/commands, `docs/adr/0001-phase1-foundation.md`.
+
+Verification performed (27 Dec 2026, local, PostgreSQL 18.6 on port 55432):
+- `npm run typecheck` — passed (shared, server, client).
+- `npm run lint` — passed.
+- `npm test` — passed: 3 files, 11 tests (health/readiness including real PostgreSQL readiness, 503 on failure without leaking internals, env validation, logger redaction).
+- `npm run build` — passed (shared CJS build, server `tsc`, client Vite build).
+- Live API check: `GET /api/v1/health` 200, `GET /api/v1/ready` 200 (`database: ok`), unknown route 404 error envelope; server logs contain request IDs and no secrets.
+- Prisma migration applied to `maralink_dev` and `maralink_test` with `prisma migrate dev` / `prisma migrate deploy`.
+
+Not completed / deferred:
+- CI configuration (owner instructed to defer) and branch strategy/remote hosting decision.
+- Client UI was built but not visually reviewed in a browser by the agent; owner should view it.
+- No business modules, authentication, authorization or audit logging (Phase 2+).
+
+Remaining:
 
 Target direction:
 - React, Vite, TypeScript and Tailwind CSS for the client.
@@ -225,14 +250,13 @@ A decision is closed only when the owner-approved outcome is recorded in the app
 
 ## 9. Next actions
 
-The next work should follow the roadmap and be authorized as bounded phases.
+Phase 1 is implemented and verified locally; it awaits owner review before Phase 2 is authorized.
 
-1. Confirm the repository root and establish the approved monorepo structure.
-2. Create architecture decision records for security boundaries, authentication, booking/seat concurrency, payment lifecycle and offline boarding.
-3. Define local development and automated test environments.
-4. Implement the project foundation and verify it before proceeding to business modules.
-5. Resolve policy decisions only when required by the next implementation phase; do not block unrelated foundation work on every future commercial detail.
-6. Update this file with actual repository, test and review evidence after each completed phase.
+1. Owner review of the Phase 1 foundation and exit criteria evidence.
+2. Decide repository hosting/branch strategy and when CI may be configured.
+3. Authorize Phase 2 (identity, access and administration) separately.
+4. Create architecture decision records for security boundaries, authentication, booking/seat concurrency, payment lifecycle and offline boarding.
+5. Resolve policy decisions only when required by the next implementation phase.
 
 ## 10. Change log
 
@@ -240,6 +264,7 @@ The next work should follow the roadmap and be authorized as bounded phases.
 |---|---|---|
 | 1.0 | 27 Dec 2026 | Initial baseline created from the current SRS, PRD v1.1 and project agent instructions. |
 | 1.1 | 27 Dec 2026 | Linked root document map, corrected filename references, and recorded installation and documentation of project agent skills. No implementation started. |
+| 1.2 | 27 Dec 2026 | Recorded Phase 1 engineering foundation implementation and local verification evidence. CI and branch strategy remain deferred; Phase 2 not started. |
 
 ---
 

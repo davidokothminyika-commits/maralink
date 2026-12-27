@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.local
+.agents
+.freebuff
+docs/mockups
+package-lock.json
+skills-lock.json
+
+# Pre-existing baseline documents keep their original formatting.
+AGENTS.md
+roadmap.md
+progress.md
+docs/*.md
