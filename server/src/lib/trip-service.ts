@@ -13,6 +13,11 @@ export function createTripService(deps: { prisma: PrismaClient }) {
       } else if (ctx.role !== 'MARALINK_ADMIN') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       }
+      const company = await deps.prisma.company.findUnique({ where: { id: input.companyId } });
+      if (!company) throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
+      if (company.status !== 'APPROVED') {
+        throw new AppError(ERROR_CODES.INVALID_STATE, 'Company must be approved first', 422);
+      }
       // require approved route
       const route = await deps.prisma.route.findUnique({ where: { id: input.routeId } });
       if (!route) throw new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404);

@@ -1,9 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
+import { createTestPrisma } from '../../server/tests/test-database';
 
 const ADMIN_PHONE = '+254700000001';
 const ADMIN_SESSION_PHONE = '+254700000002';
 const OPERATOR_PHONE = '+254711111111';
+const APPLICANT_PHONE = '+254711111112';
 const COMPANY_NAME = 'E2E Operator Co';
+const APPLICANT_COMPANY = 'Pre Approval Co';
 
 async function getDevCode(page: Page, phone: string): Promise<string> {
   let code: string | null = null;
@@ -40,6 +43,17 @@ async function selectCompany(page: Page, name: string) {
   await expect(select).toBeVisible();
   await select.selectOption({ label: name });
 }
+
+test.beforeEach(async () => {
+  // Keep OTP rate-limit state isolated per browser test (test database only).
+  const prisma = createTestPrisma();
+  try {
+    await prisma.otpRequestLog.deleteMany();
+    await prisma.otpCooldown.deleteMany();
+  } finally {
+    await prisma.$disconnect();
+  }
+});
 
 test.describe('Full operator path', () => {
   test.beforeAll(async ({ request }) => {
@@ -202,6 +216,53 @@ test.describe('Full operator path', () => {
       await item.getByRole('button', { name: 'Publish' }).click();
       await expect(page.getByText('Trip published')).toBeVisible();
       await expect(item).toContainText('PUBLISHED');
+    });
+  });
+});
+
+test.describe('Applicant before company approval', () => {
+  test('stays limited before approval and keeps the role after logging in again', async ({ page }) => {
+    await test.step('register and apply', async () => {
+      await loginWithPhone(page, APPLICANT_PHONE);
+      await page.goto('/companies');
+      await page.getByPlaceholder('Company name').fill(APPLICANT_COMPANY);
+      await page.getByRole('button', { name: 'Create' }).click();
+      await expect(page.getByText('Company created')).toBeVisible();
+      await expect(page.locator('li', { hasText: APPLICANT_COMPANY })).toBeVisible();
+    });
+
+    await test.step('role survives logout and login', async () => {
+      await logout(page);
+      await loginWithPhone(page, APPLICANT_PHONE);
+      await page.goto('/companies');
+      await expect(page.locator('li', { hasText: APPLICANT_COMPANY })).toContainText('DRAFT');
+      await page.goto('/vehicles');
+      await expect(page.getByText(`Company: ${APPLICANT_COMPANY}`)).toBeVisible();
+    });
+
+    await test.step('cannot add a vehicle before approval', async () => {
+      await page.getByLabel('Reg number').fill('PRE 1');
+      await page.getByRole('button', { name: 'Add vehicle' }).click();
+      await expect(page.getByText('Company must be approved first')).toBeVisible();
+      await expect(page.getByText(/PRE 1 \(cap/)).toHaveCount(0);
+    });
+
+    await test.step('cannot add a route before approval', async () => {
+      await page.goto('/routes');
+      await expect(page.getByLabel('Origin').locator('option', { hasText: 'Nairobi' })).toHaveCount(1);
+      await page.getByLabel('Origin').selectOption({ label: 'Nairobi' });
+      await page.getByLabel('Destination').selectOption({ label: 'Kisumu' });
+      await page.getByRole('button', { name: 'Create route' }).click();
+      await expect(page.getByText('Company must be approved')).toBeVisible();
+      await expect(page.locator('li', { hasText: 'Nairobi → Kisumu' })).toHaveCount(0);
+    });
+
+    await test.step('cannot approve own company', async () => {
+      await page.goto('/companies');
+      const item = page.locator('li', { hasText: APPLICANT_COMPANY });
+      await item.getByRole('button', { name: 'Approve' }).click();
+      await expect(page.getByText('You do not have permission to perform this action')).toBeVisible();
+      await expect(item).toContainText('DRAFT');
     });
   });
 });

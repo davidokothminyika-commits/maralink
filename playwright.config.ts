@@ -1,6 +1,7 @@
 export default {
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
+  globalTeardown: './tests/e2e/global-teardown.ts',
   timeout: 180000,
   expect: { timeout: 15000 },
   fullyParallel: false,
