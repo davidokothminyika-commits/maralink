@@ -33,9 +33,16 @@ model Company {
   reference        String?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
-  offices          BookingOffice[]
-  companyDocuments CompanyDocument[]
-  staffAssignments StaffAssignment[]
+  offices            BookingOffice[]
+  companyDocuments   CompanyDocument[]
+  staffAssignments   StaffAssignment[]
+  requestedLocations Location[]     @relation("LocationRequestedBy")
+  vehicles           Vehicle[]
+  seatLayouts        SeatLayout[]
+  routes             Route[]
+  trips              Trip[]
+  tripTemplates      TripTemplate[]
+  fares              Fare[]
 
   @@index([name])
   @@index([status])
@@ -431,6 +438,241 @@ model AuditLog {
   @@index([companyId])
   @@index([occurredAt])
   @@map("audit_logs")
+}
+
+/// Admin-managed geographical location / stop.
+///
+/// Operators can request new locations; Maralink administrators approve them.
+/// The initial 13 locations are seeded as APPROVED without coordinates.
+model Location {
+  id                  String         @id @default(cuid())
+  name                String
+  code                String?        @unique
+  region              String?
+  country             String         @default("Kenya")
+  latitude            Float?
+  longitude           Float?
+  status              LocationStatus @default(PENDING)
+  requestedByCompanyId String?
+  requestedByCompany  Company?       @relation("LocationRequestedBy", fields: [requestedByCompanyId], references: [id])
+  routesOrigin        Route[]        @relation("RouteOrigin")
+  routesDestination   Route[]        @relation("RouteDestination")
+  routeStops          RouteStop[]
+  tripStops           TripStop[]
+  faresOrigin         Fare[]         @relation("FareOrigin")
+  faresDestination    Fare[]         @relation("FareDestination")
+  approvedBy          String?
+  approvedAt          DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  @@index([name])
+  @@index([status])
+  @@map("locations")
+}
+
+enum LocationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Vehicle {
+  id                 String        @id @default(cuid())
+  companyId          String
+  registrationNumber String
+  make               String?
+  model              String?
+  year               Int?
+  capacity           Int
+  status             VehicleStatus @default(ACTIVE)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  company            Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  seatLayouts        SeatLayout[]
+  trips              Trip[]
+  tripTemplates      TripTemplate[]
+
+  @@unique([companyId, registrationNumber])
+  @@index([companyId])
+  @@map("vehicles")
+}
+
+enum VehicleStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+model Route {
+  id                    String      @id @default(cuid())
+  companyId             String
+  originLocationId      String
+  destinationLocationId String
+  name                  String?
+  status                RouteStatus @default(DRAFT)
+  segmentSalesEnabled   Boolean     @default(false)
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+  company               Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  originLocation        Location    @relation("RouteOrigin", fields: [originLocationId], references: [id])
+  destinationLocation   Location    @relation("RouteDestination", fields: [destinationLocationId], references: [id])
+  stops                 RouteStop[]
+  trips                 Trip[]
+  tripTemplates         TripTemplate[]
+  fares                 Fare[]
+
+  @@index([companyId])
+  @@index([status])
+  @@map("routes")
+}
+
+enum RouteStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+model RouteStop {
+  id         String   @id @default(cuid())
+  routeId    String
+  locationId String
+  sequence   Int
+  stopType   StopType @default(INTERMEDIATE)
+  createdAt  DateTime @default(now())
+  route      Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  location   Location @relation(fields: [locationId], references: [id])
+
+  @@unique([routeId, sequence])
+  @@unique([routeId, locationId])
+  @@map("route_stops")
+}
+
+enum StopType {
+  ORIGIN
+  INTERMEDIATE
+  DESTINATION
+}
+
+model Trip {
+  id           String     @id @default(cuid())
+  companyId    String
+  routeId      String
+  vehicleId    String
+  seatLayoutId String
+  departureAt  DateTime
+  status       TripStatus @default(DRAFT)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  company      Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  route        Route      @relation(fields: [routeId], references: [id])
+  vehicle      Vehicle    @relation(fields: [vehicleId], references: [id])
+  seatLayout   SeatLayout @relation(fields: [seatLayoutId], references: [id])
+  stops        TripStop[]
+
+  @@unique([vehicleId, departureAt])
+  @@index([companyId])
+  @@index([routeId])
+  @@index([status])
+  @@map("trips")
+}
+
+model TripTemplate {
+  id           String   @id @default(cuid())
+  companyId    String
+  name         String
+  routeId      String
+  vehicleId    String
+  seatLayoutId String
+  departureTime String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  route        Route    @relation(fields: [routeId], references: [id])
+  vehicle      Vehicle  @relation(fields: [vehicleId], references: [id])
+  seatLayout   SeatLayout @relation(fields: [seatLayoutId], references: [id])
+
+  @@index([companyId])
+  @@map("trip_templates")
+}
+
+enum TripStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+model TripStop {
+  id                    String    @id @default(cuid())
+  tripId                String
+  locationId            String
+  sequence              Int
+  scheduledArrivalAt    DateTime?
+  scheduledDepartureAt  DateTime?
+  createdAt             DateTime  @default(now())
+  trip                  Trip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  location              Location  @relation(fields: [locationId], references: [id])
+
+  @@unique([tripId, sequence])
+  @@map("trip_stops")
+}
+
+model Fare {
+  id                    String     @id @default(cuid())
+  companyId             String
+  routeId               String
+  originLocationId      String
+  destinationLocationId String
+  amount                Decimal    @db.Decimal(12, 2)
+  currency              String     @default("KES")
+  status                FareStatus @default(DRAFT)
+  effectiveFrom         DateTime?
+  effectiveTo           DateTime?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  company               Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  route                 Route      @relation(fields: [routeId], references: [id])
+  originLocation        Location   @relation("FareOrigin", fields: [originLocationId], references: [id])
+  destinationLocation   Location   @relation("FareDestination", fields: [destinationLocationId], references: [id])
+
+  @@index([companyId])
+  @@index([routeId])
+  @@index([status])
+  @@map("fares")
+}
+
+enum FareStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model SeatLayout {
+  id        String   @id @default(cuid())
+  companyId String
+  vehicleId String?
+  name      String
+  version   Int      @default(1)
+  capacity  Int
+  layout    Json
+  locked    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id])
+  trips     Trip[]
+  tripTemplates TripTemplate[]
+
+  @@unique([companyId, name, version])
+  @@index([companyId])
+  @@index([vehicleId])
+  @@map("seat_layouts")
 }
 
 /// Platform-wide configuration record. Values are managed administratively in

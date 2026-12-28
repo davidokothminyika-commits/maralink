@@ -189,9 +189,9 @@ Completed (Phase 2 slices 1–4, verified locally 28 Dec 2026):
 Not completed:
 - Account recovery workflow (deferred — unresolved policy/decision).
 - Location and platform configuration management (deferred — unresolved policy/decision).
-- Fleet, vehicle seat layouts and capacity management (Phase 3+).
-- Locations, routes, intermediate stops and route approval (Phase 3+).
-- Schedules, fares and pricing rules (Phase 3+).
+- Fleet, vehicle seat layouts and capacity management: Phase 3 backend implemented (PARTIAL).
+- Locations, routes, intermediate stops and route approval: Phase 3 backend implemented (PARTIAL).
+- Schedules, fares and pricing rules: Phase 3 backend implemented (PARTIAL).
 - Search, booking, journey legs and seat inventory (Phase 4+).
 - Payment initiation, callback handling, reconciliation and refunds (Phase 5+).
 - Ticket generation and passenger notifications (Phase 6+).
@@ -208,6 +208,35 @@ Verification performed (28 Dec 2026, local, PostgreSQL 18.6 on port 55432, `mara
 Deferred (unresolved decisions, not implemented):
 - Account recovery: no approved policy or workflow for account recovery; marked `DEFERRED`.
 - Location and platform configuration management: no approved scope or data model; marked `DEFERRED`.
+
+### Phase 3 — Operator, fleet and transport configuration (PARTIAL, 28 Dec 2026)
+
+Completed (backend):
+- Locations: admin-managed Location model, 13 initial locations seeded as APPROVED without coordinates, operator request flow, approve/reject.
+- Fleet: Vehicle (approved companies only), SeatLayout (JSON, capacity must match seat count, locked flag).
+- Routes: Route + RouteStop, proposal/submit/review/approve/reject/publish flow, ordered stops.
+- Trips: Trip + TripStop, vehicle double-booking prevention, requires approved route + approved fare, publishes.
+- Fares: Fare with direct origin-destination amount in KES, proposal/submit/review/approve/reject. Fare precedence: direct fares only; platform pricing rules and fallback pricing deferred (PRD silent beyond configured fallback).
+- Dev tools (local only): bootstrap-admin, mock OTP exposure, seed-sample. Disabled in production (NODE_ENV !== production).
+- Migrations: phase3_slice1_locations, phase3_slice2_fleet, phase3_slice3_routes_trips_fares, plus fix_otp_index_names. Fresh DB migrate deploy verified.
+- Client: React app with routing and screens for auth/dev/companies/locations/vehicles/routes/fares/trips/admin users.
+- Audit: approval/rejection flows record via existing audit; company/office isolation tests exist for companies; new endpoints follow same patterns.
+
+Not completed / deferred:
+- Policy values (cancellation cutoffs, fees, materiality thresholds, manifest validity) — deferred, recorded in Open Decisions.
+- Map display — deferred, recorded in Open Decisions.
+- Screens still needed: passenger search/booking, operator manifests, boarding PWA, offline, reporting dashboards.
+- Tenant isolation tests added for Phase 3 endpoints (vehicles, seat layouts, routes, stops, fares, trips, location requests) in `server/tests/phase3-isolation.test.ts` (24 tests). Service hardening: `getRoute`, `listStops`, `getFare`, `getTrip`, `createTrip`, `publishTrip` now enforce company ownership for operators; `location-service.requestNew` verifies the operator owns the company. Admin-only actions (location create/approve/reject, route/fare review/approve/reject) return 403 for operators. Cross-tenant reads return 403.
+- Account recovery, location/platform configuration management — deferred.
+
+Verification performed:
+- `npm run typecheck` — passed (shared, server, client).
+- `npm run lint` — passed.
+- `npm test` — passed: 10 files, 119 tests (auth; companies; admin-users; phase3; phase3-isolation; dev-tools; health; env; cors; logger).
+- `migrate deploy` on fresh DB (maralink_fresh) — passed.
+- `migrate deploy` on test DB (maralink_test) — passed.
+- Dev server started; dev bootstrap-admin, OTP request, OTP exposure, seed-sample exercised via curl — passed.
+- Browser click-through of all screens — not performed by agent; reported as untested.
 
 OTP rate-limiting notes:
 - OTP limits are stored in `system_configuration` so they survive restarts.
@@ -288,6 +317,9 @@ Phase 1 is implemented and verified locally; it awaits owner review before Phase
 | 1.1 | 27 Dec 2026 | Linked root document map, corrected filename references, and recorded installation and documentation of project agent skills. No implementation started. |
 | 1.2 | 27 Dec 2026 | Recorded Phase 1 engineering foundation implementation and local verification evidence. CI and branch strategy remain deferred; Phase 2 not started. |
 | 1.3 | 28 Dec 2026 | Added OTP rate limiting persisted in the database (resend cooldown, per-phone cap, per-IP cap, wrong-attempt cap) with configurable unapproved defaults, migration `20261228100000_add_otp_limits`, and tests including concurrent attempts. Verified locally: type check, lint, and 74 tests pass; migration status on `maralink_dev` is clean; fresh-DB migrate deploy applied cleanly. No commit; not deployed. |
+| 1.4 | 28 Dec 2026 | Phase 3 tenant-isolation hardening: added `server/tests/phase3-isolation.test.ts` (24 tests) covering cross-company access for vehicles, seat layouts, routes, stops, fares, trips and location requests, plus admin-only action denial. Hardened `location-service`, `route-service`, `fare-service`, `trip-service` to enforce company ownership and scoping. Verified: type check, lint, and 119 tests pass. No commit; not deployed. |
+| 1.5 | 28 Dec 2026 | Phase 3 UI usability fixes: token refresh now preserves the session ID; login/session carries company scope; company creation promotes the applicant session to OPERATOR_ADMIN; operators use the company from their account while admins choose a company by name; forms show loading, success and error messages and reload lists. Added Playwright browser E2E tests (`tests/e2e/full-path.spec.ts`, `tests/e2e/global-setup.ts`, `playwright.config.ts`) using the `maralink_test` database only. Verified locally: client/server type check and lint pass; 122 unit tests pass; 3 Playwright tests pass (full path 12 steps and admin token refresh). No commit; not deployed. |
+| 1.6 | 28 Dec 2026 | Added pre-approval onboarding guard tests (applicant cannot add vehicles, layouts, routes, fares or trips; cannot approve own company; cannot see other companies; OPERATOR_ADMIN role survives logout/login) in unit and browser suites. Added explicit approved-company check for trip creation. Added shared test-database guard that refuses any database not named `maralink_test` even when `DATABASE_URL` is set. Unit and browser tests now reset and clean the test database so they pass in any order. Verified: type check and lint pass; 128 unit tests pass; 4 Playwright tests pass; unit tests also pass after browser tests; non-test `DATABASE_URL` runs refuse with exit code 1. No commit; not deployed. |
 
 ---
 

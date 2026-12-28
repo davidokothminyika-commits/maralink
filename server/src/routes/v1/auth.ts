@@ -248,27 +248,38 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         const user = await activateUserForPhone(normalized!);
 
         // Resolve the role and permissions to issue for this session.
-        // During initial onboarding, we default to a single role per user. The
-        // exact role assignment rules are resolved in later phases. For now we
-        // use the first configured role that exists in the database, falling back
-        // to a documented placeholder only in tests.
+        // Prefer an explicitly assigned staff role (e.g. MARALINK_ADMIN or
+        // OPERATOR_ADMIN) when the user has one; otherwise fall back to USER.
+        const assignment = await deps.prisma.staffAssignment.findFirst({
+          where: { userId: user.id, active: true },
+          include: { role: true },
+          orderBy: { createdAt: 'asc' },
+        });
+        const roleName = assignment?.role?.name ?? 'USER';
+
         let roleGrant;
         try {
-          roleGrant = await resolveRoleAndPermissions('USER');
+          roleGrant = await resolveRoleAndPermissions(roleName);
         } catch (error) {
           if (error instanceof AppError && error.code === ERROR_CODES.NOT_FOUND) {
-            // No USER role configured yet. This is a deployment/seed gap, not a
-            // user error. In production this should not happen because roles are
-            // seeded. We fail closed rather than guessing.
-            return next(
-              new AppError(
-                ERROR_CODES.SERVICE_NOT_READY,
-                'Authentication is not configured',
-                503,
-              ),
-            );
+            // The assigned role is missing; fall back to USER.
+            try {
+              roleGrant = await resolveRoleAndPermissions('USER');
+            } catch (fallbackError) {
+              if (fallbackError instanceof AppError && fallbackError.code === ERROR_CODES.NOT_FOUND) {
+                return next(
+                  new AppError(
+                    ERROR_CODES.SERVICE_NOT_READY,
+                    'Authentication is not configured',
+                    503,
+                  ),
+                );
+              }
+              throw fallbackError;
+            }
+          } else {
+            throw error;
           }
-          throw error;
         }
 
         const credentials = await authService.issueCredentialsForPhone(
@@ -277,6 +288,8 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
             phone: normalized!,
             code,
             requestId: req.requestId,
+            companyId: assignment?.companyId ?? undefined,
+            officeId: assignment?.officeId ?? undefined,
           },
           roleGrant,
           deps.authSecret,
@@ -300,9 +313,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
             user: {
               id: user.id,
               status: user.status,
+              companyId: assignment?.companyId ?? null,
+              officeId: assignment?.officeId ?? null,
             },
             role: roleGrant.role,
             permissions: roleGrant.permissions,
+            companyId: assignment?.companyId ?? null,
+            officeId: assignment?.officeId ?? null,
           },
         });
       } catch (error) {
@@ -402,6 +419,8 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
           userId: req.auth?.userId,
           role: req.auth?.role,
           permissions: req.auth?.permissions,
+          companyId: req.auth?.companyId ?? null,
+          officeId: req.auth?.officeId ?? null,
         },
       });
     },

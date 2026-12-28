@@ -6,9 +6,11 @@ import { checkDatabase, type DatabaseCheck, prisma } from './lib/prisma';
 import { requestContext } from './middleware/requestContext';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { createV1Router } from './routes/v1';
+import { createDevToolsRouter } from './routes/v1/dev-tools';
 import { createCorsMiddleware } from './middleware/cors';
 import { MockOtpProvider } from './lib/otp-provider';
 import { seedRolesAndPermissions } from './lib/seed-roles';
+import { seedInitialLocations } from './lib/seed-locations';
 
 export const APP_VERSION = '0.1.0';
 
@@ -42,16 +44,34 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createCorsMiddleware(options.allowedOrigins ?? DEFAULT_CORS_ORIGINS));
   app.use(express.json({ limit: '100kb' }));
 
-  app.use(
-    API_BASE_PATH,
-    createV1Router({
-      version: options.version ?? APP_VERSION,
-      checkDatabase: databaseCheck,
-      prisma,
-      authSecret: options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8'),
-      otpProvider: options.otpProvider ?? new MockOtpProvider(),
-    }),
-  );
+  const v1 = createV1Router({
+    version: options.version ?? APP_VERSION,
+    checkDatabase: databaseCheck,
+    prisma,
+    authSecret: options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8'),
+    otpProvider: options.otpProvider ?? new MockOtpProvider(),
+  });
+
+  const devToolsEnabled =
+    process.env.NODE_ENV === 'development' &&
+    process.env.ENABLE_DEV_TOOLS === 'true';
+
+  if (devToolsEnabled) {
+    v1.use('/dev', (req, res, next) => {
+      const ip = req.ip || req.socket.remoteAddress || '';
+      const isLocal =
+        ip === '127.0.0.1' ||
+        ip === '::1' ||
+        ip === '::ffff:127.0.0.1' ||
+        req.hostname === 'localhost';
+      if (!isLocal) {
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
+      }
+      next();
+    }, createDevToolsRouter({ prisma, authSecret: options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8') }));
+  }
+
+  app.use(API_BASE_PATH, v1);
 
   // Ensure the baseline roles and permissions exist.
   // This is idempotent and safe to run on every startup. In production, this
@@ -59,6 +79,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // seed here is a safety net for development and testing.
   seedRolesAndPermissions(prisma).catch((error) => {
     logger.warn({ err: error }, 'Failed to seed roles and permissions');
+  });
+  seedInitialLocations(prisma).catch((error) => {
+    logger.warn({ err: error }, 'Failed to seed initial locations');
   });
 
   app.use(notFoundHandler);

@@ -35,7 +35,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       ctx: SessionContext,
       input: { name: string; legalName?: string; contactEmail?: string; contactPhone?: string },
     ) {
-      if (ctx.role !== 'OPERATOR_ADMIN' && ctx.role !== 'MARALINK_ADMIN') {
+      if (ctx.role !== 'USER' && ctx.role !== 'OPERATOR_ADMIN' && ctx.role !== 'MARALINK_ADMIN') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only operator administrators or Maralink administrators can create companies',
@@ -44,7 +44,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       }
 
       // An operator administrator can only have one draft company.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATOR_ADMIN' || ctx.role === 'USER') {
         const existingDraft = await deps.prisma.company.findFirst({
           where: {
             status: 'DRAFT',
@@ -84,6 +84,15 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         },
         include: { staffAssignments: { include: { role: true } } },
       });
+
+      // The creator now owns a company. Reflect that in the current session so
+      // the user can continue onboarding without logging out and back in.
+      if (ctx.role === 'USER' || ctx.role === 'OPERATOR_ADMIN') {
+        await deps.prisma.session.update({
+          where: { id: ctx.sessionId },
+          data: { role: 'OPERATOR_ADMIN', companyId: company.id },
+        });
+      }
 
       return company;
     },
@@ -489,10 +498,10 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         );
       }
 
-      // Tenant isolation: OPERATOR_ADMIN can only access their own company.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      // Tenant isolation: non-admin users can only access their own company.
+      if (ctx.role !== 'MARALINK_ADMIN') {
         const isOwner = company.staffAssignments.some(
-          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+          (sa) => sa.userId === ctx.userId,
         );
         if (!isOwner) {
           throw new AppError(

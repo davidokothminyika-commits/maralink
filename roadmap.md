@@ -170,7 +170,7 @@ Establish secure identity, authentication, authorization and the administrative 
 
 ## 8. Phase 3 — Operator, fleet and transport configuration
 
-**Status:** `NOT STARTED`
+**Status:** `PARTIAL` (backend slices 1-3 implemented: locations, fleet/seat layouts, routes/stops, trips, fares; screens in progress)
 
 ### Objective
 Enable approved operators to configure the transport services from which passengers can book.

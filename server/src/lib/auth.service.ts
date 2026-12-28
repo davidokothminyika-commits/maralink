@@ -43,6 +43,8 @@ export interface LoginInput {
   phone: string;
   code: string;
   requestId?: string;
+  companyId?: string;
+  officeId?: string;
 }
 
 export interface LoginResult {
@@ -136,7 +138,12 @@ export interface SessionContext {
 export function createAuthService(sessionService: SessionService = createSessionService()): AuthService {
   return {
     async issueCredentialsForPhone(input, roleGrant, secret) {
-      const session = await sessionService.createSession(input.userId, roleGrant.role);
+      const session = await sessionService.createSession(
+        input.userId,
+        roleGrant.role,
+        input.companyId,
+        input.officeId,
+      );
 
       const credentials = await sessionService.rotateRefreshToken(session.id, secret);
 
@@ -198,6 +205,7 @@ export function createAuthService(sessionService: SessionService = createSession
       const accessToken = await signAccessToken(
         {
           sub: session.userId,
+          sid: session.id,
           role: session.role,
           companyId: session.companyId,
           officeId: session.officeId,

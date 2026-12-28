@@ -31,6 +31,8 @@ export interface OtpServiceOptions {
   policy?: OtpPolicy;
 }
 
+export const devOtpStore = new Map<string, string>();
+
 export function createOtpService(options: OtpServiceOptions) {
   const provider = options.provider;
   const policy = options.policy ?? { codeLength: 6, ttlMs: 10 * 60 * 1000 };
@@ -86,6 +88,10 @@ export function createOtpService(options: OtpServiceOptions) {
       }
 
       const code = generateCode(policy.codeLength);
+
+      if (process.env.NODE_ENV !== 'production') {
+        devOtpStore.set(input.phone, code);
+      }
       const reference = crypto.randomUUID();
       const codeHash = crypto.createHash('sha256').update(code).digest('hex');
 

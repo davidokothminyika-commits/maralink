@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app';
+import { createLogger } from '../src/lib/logger';
+import { prisma } from '../src/lib/prisma';
+import { MockOtpProvider } from '../src/lib/otp-provider';
+import { devOtpStore } from '../src/lib/otp.service';
+import { ERROR_CODES } from '@maralink/shared';
+
+const silentLogger = createLogger({ level: 'silent' });
+const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
+
+function testApp() {
+  return createApp({ logger: silentLogger, authSecret: TEST_AUTH_SECRET, otpProvider: new MockOtpProvider() });
+}
+
+async function loginWithOtp(app: ReturnType<typeof testApp>, phone: string) {
+  const otpRequest = await request(app).post('/api/v1/auth/otp/request').send({ phone });
+  expect(otpRequest.status).toBe(200);
+  const code = devOtpStore.get(phone);
+  expect(code).toBeTruthy();
+  const login = await request(app).post('/api/v1/auth/login').send({ phone, code });
+  expect(login.status).toBe(200);
+  return login.body.data as {
+    accessToken: string;
+    refreshToken: string;
+    role: string;
+    companyId: string | null;
+    user: { id: string; companyId: string | null };
+  };
+}
+
+describe.sequential('operator onboarding guard before approval', () => {
+  const APPLICANT_PHONE = '+254701000101';
+  const COMPANY_NAME = 'Guard Draft Co';
+  const app = testApp();
+
+  let applicantToken: string;
+  let applicantCompanyId: string;
+  let otherCompanyId: string;
+
+  it('a new user starts as USER, applies, and becomes OPERATOR_ADMIN for their own company', async () => {
+    const initialLogin = await loginWithOtp(app, APPLICANT_PHONE);
+    expect(initialLogin.role).toBe('USER');
+    expect(initialLogin.companyId).toBeNull();
+    applicantToken = initialLogin.accessToken;
+
+    const create = await request(app)
+      .post('/api/v1/companies')
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ name: COMPANY_NAME });
+
+    expect(create.status).toBe(201);
+    expect(create.body.data).toMatchObject({ name: COMPANY_NAME, status: 'DRAFT' });
+    applicantCompanyId = create.body.data.id;
+
+    const me = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${applicantToken}`);
+
+    expect(me.status).toBe(200);
+    expect(me.body.data.role).toBe('OPERATOR_ADMIN');
+    expect(me.body.data.companyId).toBe(applicantCompanyId);
+  });
+
+  it('before approval the applicant cannot add a vehicle or seat layout', async () => {
+    const vehicle = await request(app)
+      .post(`/api/v1/companies/${applicantCompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ registrationNumber: 'PRE 1', capacity: 4 });
+
+    expect(vehicle.status).toBe(422);
+    expect(vehicle.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+
+    const layout = await request(app)
+      .post(`/api/v1/companies/${applicantCompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ name: 'Pre Layout', capacity: 2, layout: { seats: [{ id: 's1', label: '1' }, { id: 's2', label: '2' }] } });
+
+    expect(layout.status).toBe(422);
+
+    const vehicleCount = await prisma.vehicle.count({ where: { companyId: applicantCompanyId } });
+    const layoutCount = await prisma.seatLayout.count({ where: { companyId: applicantCompanyId } });
+    expect(vehicleCount).toBe(0);
+    expect(layoutCount).toBe(0);
+  });
+
+  it('before approval the applicant cannot add routes, fares or trips', async () => {
+    const locations = await request(app)
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${applicantToken}`);
+    expect(locations.status).toBe(200);
+    const origin = locations.body.data[0].id;
+    const destination = locations.body.data[1].id;
+
+    const route = await request(app)
+      .post(`/api/v1/companies/${applicantCompanyId}/routes`)
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ originLocationId: origin, destinationLocationId: destination });
+
+    expect(route.status).toBe(422);
+    expect(route.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+
+    const fare = await request(app)
+      .post(`/api/v1/companies/${applicantCompanyId}/fares`)
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ routeId: 'missing-route', originLocationId: origin, destinationLocationId: destination, amount: 1000 });
+
+    expect(fare.status).toBe(422);
+    expect(fare.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+
+    const trip = await request(app)
+      .post(`/api/v1/companies/${applicantCompanyId}/trips`)
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .send({ routeId: 'missing-route', vehicleId: 'missing-vehicle', seatLayoutId: 'missing-layout', departureAt: new Date(Date.now() + 86400000).toISOString() });
+
+    expect(trip.status).toBe(422);
+    expect(trip.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+
+    expect(await prisma.route.count({ where: { companyId: applicantCompanyId } })).toBe(0);
+    expect(await prisma.fare.count({ where: { companyId: applicantCompanyId } })).toBe(0);
+    expect(await prisma.trip.count({ where: { companyId: applicantCompanyId } })).toBe(0);
+  });
+
+  it('the applicant cannot review, approve or reject their own company', async () => {
+    for (const action of ['review', 'approve', 'reject']) {
+      const res = await request(app)
+        .post(`/api/v1/companies/${applicantCompanyId}/${action}`)
+        .set('Authorization', `Bearer ${applicantToken}`);
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe(ERROR_CODES.FORBIDDEN);
+    }
+
+    const company = await prisma.company.findUniqueOrThrow({ where: { id: applicantCompanyId } });
+    expect(company.status).toBe('DRAFT');
+  });
+
+  it('the applicant cannot see other companies or their records', async () => {
+    const other = await prisma.company.create({
+      data: { name: 'Other Guard Co', status: 'APPROVED', isMaralink: false },
+    });
+    otherCompanyId = other.id;
+
+    const list = await request(app)
+      .get('/api/v1/companies')
+      .set('Authorization', `Bearer ${applicantToken}`);
+
+    expect(list.status).toBe(200);
+    expect(list.body.data.map((c: { id: string }) => c.id)).toEqual([applicantCompanyId]);
+    expect(list.body.data.some((c: { id: string }) => c.id === otherCompanyId)).toBe(false);
+
+    const getOther = await request(app)
+      .get(`/api/v1/companies/${otherCompanyId}`)
+      .set('Authorization', `Bearer ${applicantToken}`);
+    expect(getOther.status).toBe(403);
+
+    for (const path of [
+      `/api/v1/companies/${otherCompanyId}/vehicles`,
+      `/api/v1/companies/${otherCompanyId}/routes`,
+      `/api/v1/companies/${otherCompanyId}/fares`,
+      `/api/v1/companies/${otherCompanyId}/trips`,
+      `/api/v1/companies/${otherCompanyId}/documents`,
+    ]) {
+      const res = await request(app)
+        .get(path)
+        .set('Authorization', `Bearer ${applicantToken}`);
+      expect(res.status, `GET ${path}`).toBe(403);
+    }
+  });
+
+  it('the OPERATOR_ADMIN role and company survive logout and login', async () => {
+    const logout = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Authorization', `Bearer ${applicantToken}`);
+    expect(logout.status).toBe(204);
+
+    const oldToken = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${applicantToken}`);
+    expect(oldToken.status).toBe(401);
+
+    // Clear the short development resend cooldown so the test can sign in again.
+    await prisma.otpCooldown.deleteMany({ where: { phone: APPLICANT_PHONE } });
+
+    const secondLogin = await loginWithOtp(app, APPLICANT_PHONE);
+    expect(secondLogin.role).toBe('OPERATOR_ADMIN');
+    expect(secondLogin.companyId).toBe(applicantCompanyId);
+    expect(secondLogin.user.companyId).toBe(applicantCompanyId);
+
+    const me = await request(app)
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${secondLogin.accessToken}`);
+    expect(me.status).toBe(200);
+    expect(me.body.data.role).toBe('OPERATOR_ADMIN');
+    expect(me.body.data.companyId).toBe(applicantCompanyId);
+    expect(me.body.data.permissions).toContain('operator:read');
+  });
+});

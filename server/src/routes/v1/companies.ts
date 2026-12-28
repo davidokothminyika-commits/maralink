@@ -79,7 +79,6 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.post(
     '/',
     authMiddleware,
-    requirePermission('operator:write'),
     validate({ body: createCompanySchema }),
     async (req, res, next) => {
       try {
@@ -164,7 +163,6 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.post(
     '/:id/submit',
     authMiddleware,
-    requirePermission('operator:write'),
     async (req, res, next) => {
       try {
         const id = req.params.id;
