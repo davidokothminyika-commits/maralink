@@ -4,8 +4,13 @@ import { createAuthRouter, type AuthRouterDeps } from './auth';
 import { createCompaniesRouter, type CompaniesRouterDeps } from './companies';
 import { createCompanyDocumentsRouter, type CompanyDocumentsRouterDeps } from './company-documents';
 import { createAdminUsersRouter, type AdminUsersRouterDeps } from './admin-users';
+import { createLocationsRouter, type LocationsRouterDeps } from './locations';
+import { createVehiclesRouter, type VehiclesRouterDeps } from './vehicles';
+import { createRoutesRoutesRouter, type RoutesRoutesRouterDeps } from './routes-routes';
+import { createTripsRouter, type TripsRouterDeps } from './trips';
+import { createFaresRouter, type FaresRouterDeps } from './fares';
 
-export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps;
+export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps;
 
 /** All versioned API routes for /api/v1. Feature modules plug in here in later phases. */
 export function createV1Router(deps: V1RouterDeps): Router {
@@ -15,5 +20,10 @@ export function createV1Router(deps: V1RouterDeps): Router {
   router.use('/companies', createCompaniesRouter(deps));
   router.use('/companies', createCompanyDocumentsRouter(deps));
   router.use('/admin', createAdminUsersRouter(deps));
+  router.use('/locations', createLocationsRouter(deps));
+  router.use('', createVehiclesRouter(deps));
+  router.use('', createRoutesRoutesRouter(deps));
+  router.use('', createTripsRouter(deps));
+  router.use('', createFaresRouter(deps));
   return router;
 }

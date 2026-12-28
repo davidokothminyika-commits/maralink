@@ -68,6 +68,8 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
       'fare:approve',
       'user:read',
       'user:write',
+      'location:manage',
+      'stop:manage',
     ],
   },
 ] as const;
