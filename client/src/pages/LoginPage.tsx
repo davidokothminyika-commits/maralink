@@ -10,26 +10,42 @@ export default function LoginPage() {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'request' | 'verify'>('request');
+  const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState('');
+  const [ok, setOk] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
 
   async function requestOtp() {
+    setLoading(true);
+    setMsg('');
+    setOk('');
     try {
       await api('/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) });
       setStep('verify');
-      // fetch dev code
+      setOk('OTP sent');
+      // Fetch dev code when the local dev tool is available.
       try {
         const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
         setDevCode(d?.code ?? null);
-      } catch { /* ignore */ }
-    } catch (e: any) { setMsg(e.message); }
+      } catch { /* dev tools not available */ }
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function doLogin() {
+    setLoading(true);
+    setMsg('');
     try {
       await login(phone, code);
       nav('/');
-    } catch (e: any) { setMsg(e.message); }
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -38,17 +54,18 @@ export default function LoginPage() {
       {step === 'request' ? (
         <>
           <input className="w-full rounded border p-2" placeholder="Phone (+254...)" value={phone} onChange={e => setPhone(e.target.value)} />
-          <button onClick={requestOtp} className="w-full rounded bg-brand px-4 py-2 text-white">Request OTP</button>
+          <button onClick={requestOtp} disabled={loading} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{loading ? 'Sending...' : 'Request OTP'}</button>
         </>
       ) : (
         <>
           <p className="text-sm text-muted">Enter the code sent to {phone}</p>
           {devCode && <p className="text-sm text-accent">Dev OTP: {devCode}</p>}
           <input className="w-full rounded border p-2" placeholder="OTP code" value={code} onChange={e => setCode(e.target.value)} />
-          <button onClick={doLogin} className="w-full rounded bg-brand px-4 py-2 text-white">Login</button>
+          <button onClick={doLogin} disabled={loading} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{loading ? 'Signing in...' : 'Login'}</button>
         </>
       )}
-      {msg && <p className="text-red-600">{msg}</p>}
+      {ok && <p className="text-sm text-green-600">{ok}</p>}
+      {msg && <p className="text-sm text-red-600">{msg}</p>}
     </div>
   );
 }

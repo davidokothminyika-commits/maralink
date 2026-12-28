@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { api, setToken, getToken } from './api';
+import { api, setToken, getToken, setRefreshToken, clearAuth } from './api';
 
 interface AuthState {
   token: string | null;
@@ -22,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api('/auth/me');
       setUser(me);
     } catch {
-      setToken(null);
+      clearAuth();
       setTokenState(null);
       setUser(null);
     }
@@ -33,13 +33,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(phone: string, code: string) {
     const data = await api('/auth/login', { method: 'POST', body: JSON.stringify({ phone, code }) });
     setToken(data.accessToken);
+    setRefreshToken(data.refreshToken);
     setTokenState(data.accessToken);
-    setUser(data.user);
+    setUser({
+      ...data.user,
+      userId: data.user?.id,
+      role: data.role,
+      permissions: data.permissions,
+      companyId: data.companyId ?? data.user?.companyId ?? null,
+      officeId: data.officeId ?? data.user?.officeId ?? null,
+    });
   }
 
   function logout() {
     api('/auth/logout', { method: 'POST' }).catch(() => {});
-    setToken(null);
+    clearAuth();
     setTokenState(null);
     setUser(null);
   }

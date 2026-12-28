@@ -124,7 +124,7 @@ describe('companies and offices (Slice 4)', () => {
     companyId = response.body.data.id;
   });
 
-  it('POST /companies rejects a non-operator administrator', async () => {
+  it('POST /companies lets a registered user apply and promotes the session to operator administrator', async () => {
     // Create a regular USER role session.
     const user = await prisma.user.upsert({
       where: { phone: '+254799999999' },
@@ -147,10 +147,21 @@ describe('companies and offices (Slice 4)', () => {
     const response = await request(testApp())
       .post('/api/v1/companies')
       .set('Authorization', `Bearer ${credentials.accessToken}`)
-      .send({ name: 'Should Fail' });
+      .send({ name: 'New Operator Application' });
 
-    expect(response.status).toBe(403);
-    expect(response.body.error.code).toBe(ERROR_CODES.FORBIDDEN);
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      name: 'New Operator Application',
+      status: 'DRAFT',
+    });
+
+    const me = await request(testApp())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${credentials.accessToken}`);
+
+    expect(me.status).toBe(200);
+    expect(me.body.data.role).toBe('OPERATOR_ADMIN');
+    expect(me.body.data.companyId).toBe(response.body.data.id);
   });
 
   it('GET /companies lists the operator administrator\'s own company', async () => {

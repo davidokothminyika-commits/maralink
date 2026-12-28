@@ -1,41 +1,77 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { useCompanies } from '../useCompanies';
 
 export default function VehiclesPage() {
-  const [companyId, setCompanyId] = useState('');
+  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isAdmin, loading: cLoading, error: cError } = useCompanies();
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [layouts, setLayouts] = useState<any[]>([]);
   const [reg, setReg] = useState('');
   const [cap, setCap] = useState(4);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
 
   async function load() {
     if (!companyId) return;
-    setVehicles(await api(`/companies/${companyId}/vehicles`));
-    setLayouts(await api(`/companies/${companyId}/seat-layouts`));
+    setLoading(true);
+    setError('');
+    try {
+      setVehicles(await api(`/companies/${companyId}/vehicles`));
+      setLayouts(await api(`/companies/${companyId}/seat-layouts`));
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
   }
   useEffect(() => { load(); }, [companyId]);
 
   async function createVehicle() {
-    await api(`/companies/${companyId}/vehicles`, { method: 'POST', body: JSON.stringify({ registrationNumber: reg, capacity: cap }) });
-    setReg(''); load();
+    setSaving(true); setMsg(''); setError('');
+    try {
+      await api(`/companies/${companyId}/vehicles`, { method: 'POST', body: JSON.stringify({ registrationNumber: reg, capacity: cap }) });
+      setReg(''); setMsg('Vehicle added'); await load();
+    } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
   async function createLayout() {
-    const seats = Array.from({ length: cap }, (_, i) => ({ id: `s${i + 1}`, label: `${i + 1}` }));
-    await api(`/companies/${companyId}/seat-layouts`, { method: 'POST', body: JSON.stringify({ name: 'Layout', capacity: cap, layout: { seats } }) });
-    load();
+    setSaving(true); setMsg(''); setError('');
+    try {
+      const seats = Array.from({ length: cap }, (_, i) => ({ id: `s${i + 1}`, label: `${i + 1}` }));
+      await api(`/companies/${companyId}/seat-layouts`, { method: 'POST', body: JSON.stringify({ name: 'Layout', capacity: cap, layout: { seats } }) });
+      setMsg('Seat layout added'); await load();
+    } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Vehicles & Seat Layouts</h1>
-      <input className="rounded border p-2" placeholder="Company ID" value={companyId} onChange={e => setCompanyId(e.target.value)} />
-      <div className="flex gap-2">
-        <input className="rounded border p-2" placeholder="Reg number" value={reg} onChange={e => setReg(e.target.value)} />
-        <input type="number" className="rounded border p-2" value={cap} onChange={e => setCap(Number(e.target.value))} />
-        <button onClick={createVehicle} className="rounded bg-brand px-4 py-2 text-white">Add vehicle</button>
+      <div>
+        {isAdmin ? (
+          <>
+            <label className="text-sm" htmlFor="vehicles-company">Company</label>
+            <select id="vehicles-company" className="ml-2 rounded border p-2" value={companyId} onChange={e => setCompanyId(e.target.value)}>
+              <option value="">Select company</option>
+              {companies.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </>
+        ) : (
+          <p className="text-sm">Company: {selectedCompany?.name ?? (cLoading ? 'Loading...' : 'No company')}</p>
+        )}
+        {cLoading && <span className="ml-2 text-sm text-muted">Loading companies...</span>}
+        {cError && <p className="text-sm text-red-600">{cError}</p>}
       </div>
-      <button onClick={createLayout} className="rounded border px-4 py-2">Add seat layout</button>
+      <div className="flex gap-2">
+        <input className="rounded border p-2" aria-label="Reg number" placeholder="Reg number" value={reg} onChange={e => setReg(e.target.value)} />
+        <input type="number" className="rounded border p-2" aria-label="Capacity" value={cap} onChange={e => setCap(Number(e.target.value))} />
+        <button onClick={createVehicle} disabled={saving || !companyId || !reg.trim()} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{saving ? 'Saving...' : 'Add vehicle'}</button>
+      </div>
+      <button onClick={createLayout} disabled={saving || !companyId} className="rounded border px-4 py-2 disabled:opacity-50">Add seat layout</button>
+      {msg && <p className="text-sm text-green-600">{msg}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {loading && <p className="text-sm text-muted">Loading...</p>}
       <div>
         <h2 className="font-medium">Vehicles</h2>
         <ul>{vehicles.map((v: any) => <li key={v.id}>{v.registrationNumber} (cap {v.capacity})</li>)}</ul>

@@ -288,6 +288,8 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
             phone: normalized!,
             code,
             requestId: req.requestId,
+            companyId: assignment?.companyId ?? undefined,
+            officeId: assignment?.officeId ?? undefined,
           },
           roleGrant,
           deps.authSecret,
@@ -311,9 +313,13 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
             user: {
               id: user.id,
               status: user.status,
+              companyId: assignment?.companyId ?? null,
+              officeId: assignment?.officeId ?? null,
             },
             role: roleGrant.role,
             permissions: roleGrant.permissions,
+            companyId: assignment?.companyId ?? null,
+            officeId: assignment?.officeId ?? null,
           },
         });
       } catch (error) {
@@ -413,6 +419,8 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
           userId: req.auth?.userId,
           role: req.auth?.role,
           permissions: req.auth?.permissions,
+          companyId: req.auth?.companyId ?? null,
+          officeId: req.auth?.officeId ?? null,
         },
       });
     },

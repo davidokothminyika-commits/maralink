@@ -4,28 +4,24 @@ import { api } from '../api';
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState<any[]>([]);
-  const [role, setRole] = useState('USER');
-  async function load() { setUsers(await api('/admin/users')); }
-  useEffect(() => { load(); }, []);
-  async function create() {
-    const phone = prompt('Phone number?');
-    if (!phone) return;
-    await api('/admin/users', { method: 'POST', body: JSON.stringify({ phone, role }) });
-    load();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setError('');
+    try { setUsers(await api('/admin/users')); } catch (e: any) { setError(e.message); } finally { setLoading(false); }
   }
+  useEffect(() => { load(); }, []);
+
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Admin Users</h1>
-      <div className="flex gap-2">
-        <select className="rounded border p-2" value={role} onChange={e => setRole(e.target.value)}>
-          <option>USER</option>
-          <option>OPERATOR_ADMIN</option>
-          <option>MARALINK_ADMIN</option>
-        </select>
-        <button onClick={create} className="rounded bg-brand px-4 py-2 text-white">Create user</button>
-      </div>
+      <p className="text-sm text-muted">Users are created through registration and company onboarding.</p>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {loading && <p className="text-sm text-muted">Loading...</p>}
       <ul className="space-y-2">
-        {users.map((u: any) => <li key={u.id} className="rounded border p-2">{u.phone} — {u.status}</li>)}
+        {users.map((u: any) => <li key={u.id} className="rounded border p-2">{u.phone} — {u.status} {u.roles?.map((r: any) => r.role).join(', ')}</li>)}
       </ul>
     </div>
   );

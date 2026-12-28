@@ -6,6 +6,12 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:4000',
+        changeOrigin: true,
+      },
+    },
   },
   // @maralink/shared is a linked CommonJS workspace package; include it in the
   // CommonJS transform so Rollup can resolve its re-exports.

@@ -2,10 +2,17 @@ import { loadEnv, parseCorsOrigins } from './config/env';
 import { createApp } from './app';
 import { createLogger } from './lib/logger';
 import { prisma } from './lib/prisma';
+import { seedRolesAndPermissions } from './lib/seed-roles';
+import { seedInitialLocations } from './lib/seed-locations';
 
 async function main(): Promise<void> {
   const env = loadEnv();
   const logger = createLogger({ level: env.LOG_LEVEL });
+
+  // Make sure baseline roles, permissions and locations exist before serving.
+  await seedRolesAndPermissions(prisma);
+  await seedInitialLocations(prisma);
+
   const app = createApp({ logger, allowedOrigins: parseCorsOrigins(env.CORS_ORIGINS) });
 
   const server = app.listen(env.PORT, env.HOST, () => {

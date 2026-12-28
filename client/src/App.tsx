@@ -9,6 +9,7 @@ import VehiclesPage from './pages/VehiclesPage';
 import RoutesPage from './pages/RoutesPage';
 import FaresPage from './pages/FaresPage';
 import TripsPage from './pages/TripsPage';
+import DocumentsPage from './pages/DocumentsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
 
 function Home() {
@@ -25,6 +26,7 @@ function Home() {
           ['Routes', '/routes'],
           ['Fares', '/fares'],
           ['Trips', '/trips'],
+          ['Documents', '/documents'],
           ['Admin Users', '/admin/users'],
           ['Dev Tools', '/dev'],
         ].map(([label, to]) => (
@@ -49,6 +51,7 @@ export default function App() {
             <Route path="/routes" element={<RoutesPage />} />
             <Route path="/fares" element={<FaresPage />} />
             <Route path="/trips" element={<TripsPage />} />
+            <Route path="/documents" element={<DocumentsPage />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/dev" element={<DevPage />} />
             <Route path="*" element={<Navigate to="/" />} />

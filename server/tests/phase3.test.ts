@@ -269,4 +269,33 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
     expect(rej.status).toBe(200);
     expect(rej.body.data.status).toBe('REJECTED');
   });
+
+  it('seat layout preserves seat labels', async () => {
+    const v = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`).send({ registrationNumber: 'KCC 9', capacity: 2 });
+    const vehicleId = v.body.data.id;
+    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`).send({ name: 'Labelled', capacity: 2, layout: { seats: [{ id: 's1', label: '1A' }, { id: 's2', label: '1B' }] }, vehicleId });
+    expect(res.status).toBe(201);
+    const layouts = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`);
+    const created = layouts.body.data.find((l: { name: string }) => l.name === 'Labelled');
+    expect(created).toBeDefined();
+    expect(created.layout.seats[0].label).toBe('1A');
+    expect(created.layout.seats[1].label).toBe('1B');
+  });
+
+  it('route creation rejects origin equal to destination (400)', async () => {
+    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locId = locs.body.data[0].id;
+    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`).send({ originLocationId: locId, destinationLocationId: locId });
+    expect(res.status).toBe(400);
+  });
+
+  it('fare creation rejects non-positive amount (400)', async () => {
+    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const origin = locs.body.data[0].id;
+    const dest = locs.body.data[1].id;
+    const routes = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`);
+    const routeId = routes.body.data[0].id;
+    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op1Token}`).send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: -100 });
+    expect(res.status).toBe(400);
+  });
 });
