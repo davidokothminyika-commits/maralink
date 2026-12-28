@@ -49,6 +49,14 @@ Secrets and environment files are never committed.
    DATABASE_URL="postgresql://postgres@127.0.0.1:55432/maralink_dev?schema=public"
    ```
 
+   If your PostgreSQL instance runs on a different port or requires a password (for example the system service on port `5432`), change the port and credentials to match your instance, for example:
+
+   ```text
+   DATABASE_URL="postgresql://postgres:password@127.0.0.1:5432/maralink_dev?schema=public"
+   ```
+
+   The same `DATABASE_URL` value is used by the API, by `npm test` (which overrides it only to require the `maralink_test` database), and by Playwright when it is set in the shell. Never commit `server/.env`.
+
 3. Keep `VITE_API_BASE_URL` in `client/.env` pointing at the API, for example `http://127.0.0.1:4000/api/v1`. Variables prefixed `VITE_` are public in the browser; never put secrets there.
 
 4. Keep the web origin in `CORS_ORIGINS` in `server/.env` (comma-separated, default `http://127.0.0.1:5173`). The browser blocks API responses from origins that are not listed. The browser sends the exact address you opened, so list both `http://127.0.0.1:5173` and `http://localhost:5173` for local development.

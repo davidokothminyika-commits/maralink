@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { useLocale, t } from './i18n';
 import { AuthProvider, useAuth } from './auth';
 import Layout from './Layout';
 import LoginPage from './pages/LoginPage';
@@ -11,15 +12,22 @@ import FaresPage from './pages/FaresPage';
 import TripsPage from './pages/TripsPage';
 import DocumentsPage from './pages/DocumentsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
+import SearchPage from './pages/SearchPage';
+import BookPage from './pages/BookPage';
+import BookingsPage from './pages/BookingsPage';
+import BookingDetailPage from './pages/BookingDetailPage';
 
 function Home() {
   const { user } = useAuth();
+  const { locale } = useLocale();
   return (
     <div className="space-y-2">
       <h1 className="text-2xl font-semibold">Maralink</h1>
       <p className="text-muted">Welcome{user ? `, ${user.userId}` : ''}.</p>
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {[
+          [t(locale, 'search.title'), '/search'],
+          [t(locale, 'bookings.title'), '/bookings'],
           ['Companies', '/companies'],
           ['Locations', '/locations'],
           ['Vehicles', '/vehicles'],
@@ -45,6 +53,10 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/book" element={<BookPage />} />
+            <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/bookings/:id" element={<BookingDetailPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
             <Route path="/locations" element={<LocationsPage />} />
             <Route path="/vehicles" element={<VehiclesPage />} />

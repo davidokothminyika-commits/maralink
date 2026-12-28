@@ -34,7 +34,16 @@ export function useCompanies() {
     }
   }
 
-  useEffect(() => { load(); }, [user?.companyId, user?.role]);
+  useEffect(() => {
+    if (!user) {
+      setCompanies([]);
+      setSelectedId('');
+      setError(null);
+      setLoading(false);
+      return;
+    }
+    load();
+  }, [user?.id, user?.userId, user?.companyId, user?.role]);
 
   const selectedCompany = companies.find((c: any) => c.id === selectedId) ?? null;
 

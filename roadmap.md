@@ -56,7 +56,7 @@ Native Android and iOS applications are outside the current V1 scope. The instal
 | 1 | Repository and engineering foundation | Reproducible development environment and secure application skeleton | Phase 0 | `PLANNED` |
 | 2 | Identity, access and administration | Secure user, role, company and office foundation | Phase 1 | `NOT STARTED` |
 | 3 | Operator, fleet and transport configuration | Approved locations, vehicles, seat layouts, routes, schedules and fares | Phase 2 | `NOT STARTED` |
-| 4 | Booking and inventory engine | Search, holds, passenger details, booking legs and concurrency-safe seat allocation | Phases 2–3 | `NOT STARTED` |
+| 4 | Booking and inventory engine | Search, holds, passenger details, booking legs and concurrency-safe seat allocation | Phases 2–3 | `PARTIAL` |
 | 5 | Payments, ticketing and notifications | Payment lifecycle, ticket issuance and passenger communications | Phase 4 | `NOT STARTED` |
 | 6 | Boarding and offline operations | Manifest management, QR/manual verification and controlled offline synchronization | Phases 3–5 | `NOT STARTED` |
 | 7 | Financial management and reporting | Commission accounting, settlement visibility and financial reports | Phase 5; operational data from Phase 6 as needed | `NOT STARTED` |
@@ -207,7 +207,7 @@ The initial location set documented in the PRD includes Nairobi, Mombasa, Kakame
 
 ## 9. Phase 4 — Booking and inventory engine
 
-**Status:** `NOT STARTED`
+**Status:** `PARTIAL` (28 Dec 2026 — search, holds, seat map, one-way, multi-leg and return inventory implemented and verified; payment confirmation, cancellation/rescheduling and guest booking deferred)
 
 ### Objective
 Implement the core passenger journey: search, select a trip and seat, provide passenger details, reserve inventory and confirm a booking.
@@ -243,6 +243,11 @@ Implement the core passenger journey: search, select a trip and seat, provide pa
 - Fare/policy snapshots remain stable after confirmation.
 - Booking cancellation and rescheduling transitions are guarded by explicit policy.
 - No unresolved inventory race is accepted as a known production limitation.
+
+### Current status notes (28 Dec 2026)
+- Implemented and verified: work packages 1–8, 11 and 12 (search, operator/schedule/fare/seat results, one-way/return selection, multi-leg bookings, cross-operator linked returns, seat map, temporary holds, passenger details/references, segment-aware allocation, transactional concurrency controls).
+- Deferred: work package 9 booking confirmation (bookings stay `PENDING_PAYMENT` until Phase 5 payments; fare snapshots are already saved) and work package 10 independent return-leg rescheduling (depends on unresolved cancellation/rescheduling policy).
+- Guest booking is deferred; signed-in verified users only. Cancellation and rescheduling are deferred. See `progress.md` Phase 4 section for details and evidence.
 
 ## 10. Phase 5 — Payments, ticketing and notifications
 

@@ -92,7 +92,10 @@ export async function api(path: string, options: RequestInit = {}) {
     if (res.status === 401) {
       redirectToLogin();
     }
-    throw new Error(err);
+    const error = new Error(err) as Error & { status?: number; code?: string };
+    error.status = res.status;
+    error.code = (body as any)?.error?.code;
+    throw error;
   }
   return (body as any)?.data;
 }

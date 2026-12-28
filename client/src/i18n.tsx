@@ -1,7 +1,8 @@
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { DEFAULT_LOCALE, type Locale } from '@maralink/shared';
+import { passengerMessages } from './passenger-i18n';
 
-/** Minimal localization foundation. English and Kiswahili are required at launch. */
-const messages = {
+const foundation = {
   en: {
     'app.title': 'Maralink',
     'app.tagline': 'Safari Nywee',
@@ -34,12 +35,44 @@ const messages = {
   },
 } as const;
 
+const messages = {
+  en: { ...foundation.en, ...passengerMessages.en },
+  sw: { ...foundation.sw, ...passengerMessages.sw },
+} as const;
+
 export type MessageKey = keyof (typeof messages)['en'];
 
-export function translate(locale: Locale, key: MessageKey): string {
-  return messages[locale][key];
+export function translate(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
+  let text: string = (messages[locale] as Record<string, string>)[key] ?? (messages.en as Record<string, string>)[key] ?? String(key);
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      text = text.split(`{${k}}`).join(String(v));
+    }
+  }
+  return text;
 }
 
 export function nextLocale(locale: Locale): Locale {
   return locale === DEFAULT_LOCALE ? 'sw' : 'en';
+}
+
+interface LocaleContextValue {
+  locale: Locale;
+  setLocale: (l: Locale) => void;
+}
+const LocaleContext = createContext<LocaleContextValue | null>(null);
+
+export function LocaleProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocale] = useState<Locale>(DEFAULT_LOCALE);
+  return <LocaleContext.Provider value={{ locale, setLocale }}>{children}</LocaleContext.Provider>;
+}
+
+export function useLocale(): LocaleContextValue {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) throw new Error('useLocale must be used within LocaleProvider');
+  return ctx;
+}
+
+export function t(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
+  return translate(locale, key, params);
 }

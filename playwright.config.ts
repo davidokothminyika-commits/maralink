@@ -10,13 +10,13 @@ export default {
   reporter: [['list']],
   webServer: [
     {
-      command: 'npm run dev',
+      command: 'node ../node_modules/typescript/bin/tsc -p tsconfig.build.json && node dist/server.js',
       cwd: './server',
       url: 'http://127.0.0.1:4000/api/v1/health',
       reuseExistingServer: false,
       timeout: 120000,
       env: {
-        DATABASE_URL: 'postgresql://postgres@127.0.0.1:55432/maralink_test?schema=public',
+        DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://postgres@127.0.0.1:55432/maralink_test?schema=public',
         NODE_ENV: 'development',
         PORT: '4000',
         HOST: '127.0.0.1',
@@ -26,7 +26,7 @@ export default {
       },
     },
     {
-      command: 'npm run dev',
+      command: 'node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173',
       cwd: './client',
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: false,

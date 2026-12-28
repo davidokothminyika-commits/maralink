@@ -9,8 +9,9 @@ import { createVehiclesRouter, type VehiclesRouterDeps } from './vehicles';
 import { createRoutesRoutesRouter, type RoutesRoutesRouterDeps } from './routes-routes';
 import { createTripsRouter, type TripsRouterDeps } from './trips';
 import { createFaresRouter, type FaresRouterDeps } from './fares';
+import { createBookingsRouter, type BookingsRouterDeps } from './bookings';
 
-export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps;
+export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps & BookingsRouterDeps;
 
 /** All versioned API routes for /api/v1. Feature modules plug in here in later phases. */
 export function createV1Router(deps: V1RouterDeps): Router {
@@ -25,5 +26,6 @@ export function createV1Router(deps: V1RouterDeps): Router {
   router.use('', createRoutesRoutesRouter(deps));
   router.use('', createTripsRouter(deps));
   router.use('', createFaresRouter(deps));
+  router.use('', createBookingsRouter(deps));
   return router;
 }

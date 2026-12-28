@@ -178,7 +178,7 @@ Remaining:
 
 ### 6.3 Core platform modules
 
-**Status:** `PARTIAL` (Phase 2 in progress; slices 1–4 verified, slice 5 partial, OTP rate-limiting added, deferrals recorded)
+**Status:** `PARTIAL` (Phase 2 slices 1–5 partial; Phase 3 PARTIAL; Phase 4 PARTIAL with deferrals recorded)
 
 Completed (Phase 2 slices 1–4, verified locally 28 Dec 2026):
 - Authentication, identity verification and role-based access (slices 1–3): OTP request/verify, login, sessions, logout, refresh tokens with rotation and family revocation, role/permission enforcement.
@@ -192,7 +192,7 @@ Not completed:
 - Fleet, vehicle seat layouts and capacity management: Phase 3 backend implemented (PARTIAL).
 - Locations, routes, intermediate stops and route approval: Phase 3 backend implemented (PARTIAL).
 - Schedules, fares and pricing rules: Phase 3 backend implemented (PARTIAL).
-- Search, booking, journey legs and seat inventory (Phase 4+).
+- Search, booking, journey legs and seat inventory: Phase 4 PARTIAL implemented (see Phase 4 section below).
 - Payment initiation, callback handling, reconciliation and refunds (Phase 5+).
 - Ticket generation and passenger notifications (Phase 6+).
 - Boarding manifests, QR scanning and offline synchronization (Phase 7+).
@@ -243,6 +243,39 @@ OTP rate-limiting notes:
 - Default caps used in tests: 5 requests per phone per 10-minute window, 10 requests per IP per 10-minute window, 5 wrong attempts per code, 30-second resend cooldown.
 - Values are configurable and required in production; defaults are marked as unapproved.
 - Tests clear cooldown between requests in per-phone and per-IP cap tests so the caps are tested in isolation from the resend cooldown.
+
+### Phase 4 — Booking and inventory engine (PARTIAL, 28 Dec 2026)
+
+- Status: PARTIAL
+- Scope: passenger search, seat inventory and hold engine, seat map, one-way, return and multi-leg bookings, owner-only booking retrieval and seat change. Branch `phase4-booking-inventory`; no commit.
+- Completed:
+  - Schema and migrations: `Booking`, `BookingLink`, `BookingLeg`, `BookingPassenger`, `SeatAllocation` models and enums; migrations `20261228130000_phase4_booking_inventory` (tables, FKs, generated `journey_range int4range`, `btree_gist` exclusion constraint `seat_allocations_no_active_overlap`, default configuration seeds) and `20261228130500_phase4_passenger_allocations` (allows multiple legs per passenger). Applied to `maralink_test` and `maralink_dev`.
+  - Search and availability: public `GET /api/v1/search/locations`, `GET /api/v1/search` and `GET /api/v1/trips/:tripId/availability`; approved locations, published trips and exact approved fares only; server-calculated fares; availability follows chosen boarding and alighting stops; segment-based resale follows trip configuration, with segment sales disabled only allowing origin-to-destination whole-trip blocking.
+  - Holds and booking creation: authenticated `POST /api/v1/bookings`, `GET /api/v1/bookings`, `GET /api/v1/bookings/:id`, `PATCH /api/v1/bookings/:id/seats`. Bookings stay `PENDING_PAYMENT`; no paid or confirmed state path; no “confirmed”/“paid” UI wording. Hold duration is configurable (default 600 seconds) and active holds per user are configurable (default 2). Hold expiry is enforced by server time and lazy expiry updates.
+  - Idempotency and hold loyalty: per-user idempotency key returns the original booking on retry/double-click; seat changes keep the original `holdExpiresAt`; expired/invalid requests roll back.
+  - All-or-nothing and locking: multiple seats, multiple legs in one booking, and linked return bookings (including cross-operator returns) are transactional; advisory locks use a fixed order (idempotency, user hold quota, sorted seat keys; seat change locks booking then sorted seat keys); overlap is also enforced by the database exclusion constraint.
+  - Owner-only access: users only list, read or change their own bookings; other users receive 403/404 without booking data.
+  - Client screens: search (`/search`), booking and seat selection (`/book`), bookings list (`/bookings`), booking detail (`/bookings/:id`), hold countdown and helper formatting. Seat map is own CSS/SVG drawn from the saved vehicle seat layout and labels: top view with rounded body, driver/steering wheel at front right, door area, central aisle with two seats each side, driver and crew seats grey and non-selectable; green available, orange selected, blue unavailable; icons/patterns, legend, ARIA labels and keyboard-operable tap targets; horizontal on desktop and vertical on phones with driver at top. Selected seats, server fare total and hold countdown show below the map; conflicts show a clear message and refresh availability.
+  - Browser tests and screenshots: `tests/e2e/phase4.spec.ts` uses phone and desktop sizes and saves `docs/screenshots/phase4-seatmap-desktop.png`, `docs/screenshots/phase4-seatmap-phone.png` and `docs/screenshots/phase4-booking-held-desktop.png`. Playwright `webServer` commands use direct Node invocations (server build + `node dist/server.js`, Vite via `node ../node_modules/vite/bin/vite.js`) to avoid Windows `.cmd` shim crashes.
+- Not completed / deferred:
+  - Booking confirmation and payment: deferred to Phase 5. Phase 4 bookings remain `PENDING_PAYMENT`; there is no payment provider, paid state or confirmation flow. Fare snapshots are saved at hold creation.
+  - Guest booking: deferred by decision. Only signed-in, verified active users can book; no guest checkout path.
+  - Cancellation and rescheduling: deferred (owner policies D-01/D-02 unresolved), including independent rescheduling of an eligible return leg. Booking/leg/link schema supports later policy work.
+  - Scheduled background hold-expiry worker: not added. Expiry is enforced by server time in queries and stale holds are expired transactionally before new holds; expired seats are released on access.
+  - Operator/administrator booking views and booking management: deferred; owner-only booking access implemented per decision.
+  - Localization of new passenger screens: new screens use English labels only; Kiswahili translation not completed for these screens.
+- Verification performed (28 Dec 2026, local):
+  - Server TypeScript check: passed (`tsc -p server/tsconfig.json --noEmit`).
+  - Client TypeScript check: passed (`tsc -p client/tsconfig.json --noEmit`).
+  - ESLint: passed on changed client auth/company/seat-map files (`client/src/useCompanies.ts`, `client/src/SeatMap.tsx`, `client/src/auth.tsx`).
+  - Unit/integration suite (`vitest run`, `maralink_test`, prior session): 12 files, 146 tests passed, including `server/tests/phase4.test.ts` (18 tests with real PostgreSQL and parallel HTTP requests for overlapping seat conflicts, adjacent non-overlap resale, DB constraint rejection, expired hold release, server price snapshot, double-click/retry idempotency, hold limit, configurable hold duration, seat change without extension, all-or-nothing multi-seat/legs/return, owner-only access and stop-based availability). Not rerun after the client-only `useCompanies.ts` / legend edits.
+  - Browser suite (Playwright, `maralink_test`): 12 tests passed across two runs after fixing a logout race in `client/src/useCompanies.ts` (unauthenticated `GET /api/v1/companies` causing a 401 redirect storm during logout) and aligning the seat-map legend swatch icon/stripe with the seat buttons — `tests/e2e/full-path.spec.ts` (3/3 passed, 1.2m) and `tests/e2e/phase4.spec.ts` + `tests/e2e/smoke.spec.ts` (9/9 passed, 56.3s), with `docs/screenshots/phase4-seatmap-desktop.png`, `docs/screenshots/phase4-seatmap-phone.png` and `docs/screenshots/phase4-booking-held-desktop.png` saved and inspected.
+  - Note: a single combined 12-test Playwright invocation stalled after test 1 with `--reporter=list` and was canceled; the two split invocations above completed cleanly.
+- Evidence: `server/tests/phase4.test.ts`, `tests/e2e/phase4.spec.ts`, `docs/screenshots/phase4-seatmap-desktop.png`, `docs/screenshots/phase4-seatmap-phone.png`, `docs/screenshots/phase4-booking-held-desktop.png`, migrations above.
+- Risks or blockers: Phase 4 remains PARTIAL until payment confirmation and cancellation/rescheduling policy are implemented; hold expiry without a background worker relies on request-time cleanup, which is safe for new holds but leaves stale rows until next access. Browser automation on this machine needs explicit `DATABASE_URL` set to the test database and direct Node server commands.
+- Owner decisions required: Phase 5 payment provider/flow; cancellation/rescheduling policy; whether guest booking is ever required.
+- Next authorized action: owner review of Phase 4 screens, screenshots and PARTIAL status; then authorize Phase 5 payments/ticketing/notifications or resolve deferred policies separately.
+- Commit / PR: not created.
 
 ### 6.4 Quality, security and compliance
 

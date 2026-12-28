@@ -17,11 +17,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<any>(null);
 
   async function refreshMe() {
-    if (!getToken()) { setUser(null); return; }
+    const currentToken = getToken();
+    if (!currentToken) { setUser(null); return; }
     try {
       const me = await api('/auth/me');
+      if (getToken() !== currentToken) return;
       setUser(me);
     } catch {
+      if (getToken() !== currentToken) return;
       clearAuth();
       setTokenState(null);
       setUser(null);
