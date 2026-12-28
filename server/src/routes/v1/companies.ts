@@ -1,0 +1,336 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { AppError } from '../../lib/errors';
+import { ERROR_CODES } from '@maralink/shared';
+import { validate } from '../../middleware/validate';
+import { createAuthMiddleware } from '../../middleware/auth';
+import { requirePermission } from '../../middleware/authorization';
+import { createCompanyService } from '../../lib/company-service';
+import type { PrismaClient } from '@prisma/client';
+/**
+ * Company and office management routes.
+ *
+ * Slice 4: Company + BookingOffice CRUD with tenant isolation.
+ *
+ * Endpoints:
+ * - POST   /companies              Create a draft company (OPERATOR_ADMIN or MARALINK_ADMIN)
+ * - GET    /companies              List companies visible to the principal
+ * - GET    /companies/:id          Get a company by ID
+ * - PATCH  /companies/:id          Update company details (operator admin)
+ * - POST   /companies/:id/submit   Submit a draft company for review
+ * - POST   /companies/:id/review   Move to UNDER_REVIEW (MARALINK_ADMIN)
+ * - POST   /companies/:id/approve  Approve a company (MARALINK_ADMIN)
+ * - POST   /companies/:id/reject   Reject a company (MARALINK_ADMIN)
+ * - POST   /companies/:id/offices  Create a booking office
+ * - GET    /companies/:id/offices  List booking offices
+ * - PATCH  /companies/:id/offices/:officeId  Update a booking office
+ * - DELETE /companies/:id/offices/:officeId  Delete a booking office
+ *
+ * Tenant isolation:
+ * - OPERATOR_ADMIN can only manage their own company and its offices.
+ * - MARALINK_ADMIN can manage all companies and approve/reject them.
+ */
+
+export interface CompaniesRouterDeps {
+  prisma: PrismaClient;
+  authSecret: Buffer;
+}
+
+const createCompanySchema = z.object({
+  name: z.string().min(1, 'Company name is required').max(256),
+  legalName: z.string().max(256).optional(),
+  contactEmail: z.string().email('Invalid email').max(256).optional(),
+  contactPhone: z.string().max(32).optional(),
+});
+
+const updateCompanySchema = z.object({
+  name: z.string().min(1, 'Company name is required').max(256).optional(),
+  legalName: z.string().max(256).optional(),
+  contactEmail: z.string().email('Invalid email').max(256).optional(),
+  contactPhone: z.string().max(32).optional(),
+});
+
+const createOfficeSchema = z.object({
+  name: z.string().min(1, 'Office name is required').max(256),
+  location: z.string().max(512).optional(),
+  contactPhone: z.string().max(32).optional(),
+  contactEmail: z.string().email('Invalid email').max(256).optional(),
+});
+
+const updateOfficeSchema = z.object({
+  name: z.string().min(1, 'Office name is required').max(256).optional(),
+  location: z.string().max(512).optional(),
+  contactPhone: z.string().max(32).optional(),
+  contactEmail: z.string().email('Invalid email').max(256).optional(),
+  active: z.boolean().optional(),
+});
+
+export function createCompaniesRouter(deps: CompaniesRouterDeps) {
+  const router = Router();
+  const companyService = createCompanyService({ prisma: deps.prisma });
+  const authMiddleware = createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret });
+
+  /**
+   * Create a draft company.
+   *
+   * The authenticated operator administrator becomes the company's admin.
+   * Only one draft company per operator administrator is allowed.
+   */
+  router.post(
+    '/',
+    authMiddleware,
+    requirePermission('operator:write'),
+    validate({ body: createCompanySchema }),
+    async (req, res, next) => {
+      try {
+        const body = req.validated.body as z.infer<typeof createCompanySchema>;
+        const company = await companyService.createCompany(req.auth!, body);
+        return res.status(201).json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * List companies visible to the authenticated principal.
+   */
+  router.get(
+    '/',
+    authMiddleware,
+    requirePermission('operator:read'),
+    async (req, res, next) => {
+      try {
+        const companies = await companyService.listCompanies(req.auth!);
+        return res.json({ data: companies });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Get a company by ID.
+   */
+  router.get(
+    '/:id',
+    authMiddleware,
+    requirePermission('operator:read'),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const company = await companyService.getCompany(req.auth!, id);
+        return res.json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Update company details.
+   *
+   * Only the company's operator administrator can update.
+   * Updates are allowed while the company is in DRAFT or SUBMITTED state.
+   */
+  router.patch(
+    '/:id',
+    authMiddleware,
+    requirePermission('operator:write'),
+    validate({ body: updateCompanySchema }),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const body = req.validated.body as z.infer<typeof updateCompanySchema>;
+        const company = await companyService.updateCompany(req.auth!, id, body);
+        return res.json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Submit a draft company for review.
+   *
+   * Transitions the company from DRAFT to SUBMITTED.
+   */
+  router.post(
+    '/:id/submit',
+    authMiddleware,
+    requirePermission('operator:write'),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const company = await companyService.submitCompany(req.auth!, id);
+        return res.json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Admin: move a company to UNDER_REVIEW.
+   */
+  router.post(
+    '/:id/review',
+    authMiddleware,
+    requirePermission('route:approve'),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const company = await companyService.startReview(req.auth!, id);
+        return res.json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Admin: approve a company.
+   */
+  router.post(
+    '/:id/approve',
+    authMiddleware,
+    requirePermission('operator:approve'),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const company = await companyService.approveCompany(req.auth!, id);
+        return res.json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Admin: reject a company.
+   */
+  router.post(
+    '/:id/reject',
+    authMiddleware,
+    requirePermission('operator:approve'),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const company = await companyService.rejectCompany(req.auth!, id);
+        return res.json({ data: company });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Create a booking office for a company.
+   */
+  router.post(
+    '/:id/offices',
+    authMiddleware,
+    requirePermission('operator:write'),
+    validate({ body: createOfficeSchema }),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const body = req.validated.body as z.infer<typeof createOfficeSchema>;
+        const office = await companyService.createOffice(req.auth!, id, body);
+        return res.status(201).json({ data: office });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * List booking offices for a company.
+   */
+  router.get(
+    '/:id/offices',
+    authMiddleware,
+    requirePermission('operator:read'),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
+        }
+        const offices = await companyService.listOffices(req.auth!, id);
+        return res.json({ data: offices });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Update a booking office.
+   */
+  router.patch(
+    '/:id/offices/:officeId',
+    authMiddleware,
+    requirePermission('operator:write'),
+    validate({ body: updateOfficeSchema }),
+    async (req, res, next) => {
+      try {
+        const companyId = req.params.id;
+        const officeId = req.params.officeId;
+        if (!companyId || !officeId) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Office not found', 404));
+        }
+        const body = req.validated.body as z.infer<typeof updateOfficeSchema>;
+        const office = await companyService.updateOffice(req.auth!, companyId, officeId, body);
+        return res.json({ data: office });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Delete a booking office.
+   */
+  router.delete(
+    '/:id/offices/:officeId',
+    authMiddleware,
+    requirePermission('operator:write'),
+    async (req, res, next) => {
+      try {
+        const companyId = req.params.id;
+        const officeId = req.params.officeId;
+        if (!companyId || !officeId) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Office not found', 404));
+        }
+        await companyService.deleteOffice(req.auth!, companyId, officeId);
+        return res.status(204).send();
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  return router;
+}

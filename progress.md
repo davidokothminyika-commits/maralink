@@ -178,20 +178,42 @@ Remaining:
 
 ### 6.3 Core platform modules
 
-**Status:** `NOT STARTED`
+**Status:** `PARTIAL` (Phase 2 in progress; slices 1–4 verified, slice 5 partial, OTP rate-limiting added, deferrals recorded)
 
-No implementation completion is claimed for:
-- Authentication, identity verification and role-based access.
-- Operator/company and booking-office management.
-- Fleet, vehicle seat layouts and capacity management.
-- Locations, routes, intermediate stops and route approval.
-- Schedules, fares and pricing rules.
-- Search, booking, journey legs and seat inventory.
-- Payment initiation, callback handling, reconciliation and refunds.
-- Ticket generation and passenger notifications.
-- Boarding manifests, QR scanning and offline synchronization.
-- Commission, settlement records and financial reporting.
-- Administration, audit and operational support tooling.
+Completed (Phase 2 slices 1–4, verified locally 28 Dec 2026):
+- Authentication, identity verification and role-based access (slices 1–3): OTP request/verify, login, sessions, logout, refresh tokens with rotation and family revocation, role/permission enforcement.
+- Operator/company and booking-office management (slice 4): company CRUD, submit/review/approve/reject state machine, booking office CRUD with tenant isolation.
+- Company documents and audit (slice 5, partial): document upload/review/verify/reject endpoints and audit event recording implemented; admin user management endpoints implemented; admin user management tests added.
+- OTP rate limiting persisted in the database (added 28 Dec 2026): resend cooldown, per-phone request cap, per-IP request cap, and maximum wrong attempts per code before the code is invalidated. Limits are read from `system_configuration` and enforced in `otp.service.ts`; migration `20261228100000_add_otp_limits` seeds unapproved default values.
+
+Not completed:
+- Account recovery workflow (deferred — unresolved policy/decision).
+- Location and platform configuration management (deferred — unresolved policy/decision).
+- Fleet, vehicle seat layouts and capacity management (Phase 3+).
+- Locations, routes, intermediate stops and route approval (Phase 3+).
+- Schedules, fares and pricing rules (Phase 3+).
+- Search, booking, journey legs and seat inventory (Phase 4+).
+- Payment initiation, callback handling, reconciliation and refunds (Phase 5+).
+- Ticket generation and passenger notifications (Phase 6+).
+- Boarding manifests, QR scanning and offline synchronization (Phase 7+).
+- Commission, settlement records and financial reporting (Phase 8+).
+
+Verification performed (28 Dec 2026, local, PostgreSQL 18.6 on port 55432, `maralink_dev`):
+- `npm run typecheck` — passed.
+- `npm run lint` — passed.
+- `npm test` — passed: 7 files, 74 tests (auth with OTP rate-limit tests for resend cooldown, per-phone cap, per-IP cap, wrong-attempt cap and concurrent wrong attempts; companies; admin-users; health; env; cors; logger).
+- Migration status on `maralink_dev`: clean after `prisma migrate reset` and reapply.
+- Fresh-DB migration deploy test: `prisma migrate deploy` applied cleanly to `maralink_migrate_test`; schema matched `schema.prisma`; all checks passed.
+
+Deferred (unresolved decisions, not implemented):
+- Account recovery: no approved policy or workflow for account recovery; marked `DEFERRED`.
+- Location and platform configuration management: no approved scope or data model; marked `DEFERRED`.
+
+OTP rate-limiting notes:
+- OTP limits are stored in `system_configuration` so they survive restarts.
+- Default caps used in tests: 5 requests per phone per 10-minute window, 10 requests per IP per 10-minute window, 5 wrong attempts per code, 30-second resend cooldown.
+- Values are configurable and required in production; defaults are marked as unapproved.
+- Tests clear cooldown between requests in per-phone and per-IP cap tests so the caps are tested in isolation from the resend cooldown.
 
 ### 6.4 Quality, security and compliance
 
@@ -265,6 +287,7 @@ Phase 1 is implemented and verified locally; it awaits owner review before Phase
 | 1.0 | 27 Dec 2026 | Initial baseline created from the current SRS, PRD v1.1 and project agent instructions. |
 | 1.1 | 27 Dec 2026 | Linked root document map, corrected filename references, and recorded installation and documentation of project agent skills. No implementation started. |
 | 1.2 | 27 Dec 2026 | Recorded Phase 1 engineering foundation implementation and local verification evidence. CI and branch strategy remain deferred; Phase 2 not started. |
+| 1.3 | 28 Dec 2026 | Added OTP rate limiting persisted in the database (resend cooldown, per-phone cap, per-IP cap, wrong-attempt cap) with configurable unapproved defaults, migration `20261228100000_add_otp_limits`, and tests including concurrent attempts. Verified locally: type check, lint, and 74 tests pass; migration status on `maralink_dev` is clean; fresh-DB migrate deploy applied cleanly. No commit; not deployed. |
 
 ---
 

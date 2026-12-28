@@ -1,7 +1,3 @@
-// Maralink Prisma schema — Phase 1 foundation.
-// Business entities (identity, operators, fleet, routes, booking, payments, tickets,
-// boarding, ledger, audit) are added in later authorized phases. See docs/database.md.
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -11,8 +7,435 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// Platform-wide configuration record. Values are managed administratively in later phases.
-/// No business-policy values are seeded here; unresolved decisions must not be invented.
+/// A Maralink operating company or an independently registered bus company.
+/// Maralink itself is represented as a company inside the platform so it can
+/// own offices, staff, bookings and financial records just like other tenants.
+model Company {
+  id               String            @id @default(cuid())
+  /// Human-readable company name.
+  name             String
+  /// For Maralink, this is flagged so global/platform operations can be
+  /// attributed correctly. For operator companies it is false.
+  isMaralink       Boolean           @default(false)
+  /// Operator/company lifecycle state.
+  status           CompanyStatus     @default(DRAFT)
+  /// *
+  ///    * Legal or registered business name, when different from the trading name.
+  legalName        String?
+  /// *
+  ///    * Business contact email, where applicable.
+  contactEmail     String?
+  /// *
+  ///    * Business contact phone, where applicable.
+  contactPhone     String?
+  /// *
+  ///    * Short reference for administrative search.
+  reference        String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  offices          BookingOffice[]
+  companyDocuments CompanyDocument[]
+  staffAssignments StaffAssignment[]
+
+  @@index([name])
+  @@index([status])
+  @@index([isMaralink])
+  @@map("companies")
+}
+
+/// A physical or logical booking office owned by a company.
+///
+/// Offices are the unit of staff assignment and office-level attribution for
+/// bookings, cash collection records and office-level reporting.
+model BookingOffice {
+  id               String            @id @default(cuid())
+  companyId        String
+  name             String
+  /// *
+  ///    * Descriptive location or address.
+  location         String?
+  /// *
+  ///    * Contact phone for the office.
+  contactPhone     String?
+  /// *
+  ///    * Contact email for the office.
+  contactEmail     String?
+  /// *
+  ///    * Whether the office is currently active for bookings/staff.
+  active           Boolean           @default(true)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  staffAssignments StaffAssignment[]
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("booking_offices")
+}
+
+/// Assignment of a user to a company (and optionally an office) with a role.
+///
+/// Users may have multiple assignments, but a given session is issued with one
+/// primary role/tenant scope. Tenant isolation is enforced through these
+/// assignments plus backend authorization checks.
+model StaffAssignment {
+  id        String         @id @default(cuid())
+  userId    String
+  companyId String
+  officeId  String?
+  roleId    String
+  /// *
+  ///    * Whether this assignment is currently active.
+  active    Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  office    BookingOffice? @relation(fields: [officeId], references: [id])
+  role      Role           @relation(fields: [roleId], references: [id])
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId, roleId, officeId])
+  @@index([userId])
+  @@index([companyId])
+  @@index([officeId])
+  @@index([roleId])
+  @@map("staff_assignments")
+}
+
+/// Platform user account.
+///
+/// Account creation does not reveal whether a phone number already has an account;
+/// the same generic response is returned until required verification is complete.
+model User {
+  id                String            @id @default(cuid())
+  /// Normalized E.164 phone number, where applicable.
+  phone             String?           @unique
+  /// Email address, where applicable.
+  email             String?           @unique
+  /// *
+  ///    * Hashed password, where applicable.
+  passwordHash      String?
+  /// *
+  ///    * Password hashing algorithm used for this record.
+  passwordAlgorithm String?
+  /// *
+  ///    * Salt or algorithm-specific material embedded for verification.
+  passwordMaterial  String?
+  /// *
+  ///    * Account lifecycle state.
+  status            UserStatus        @default(PENDING)
+  /// *
+  ///    * Optional display name.
+  displayName       String?
+  /// *
+  ///    * When the account was created.
+  createdAt         DateTime          @default(now())
+  /// *
+  ///    * When the account was last updated.
+  updatedAt         DateTime          @updatedAt
+  /// *
+  ///    * When the account was last signed in, if ever.
+  lastSignedInAt    DateTime?
+  otpVerifications  OtpVerification[]
+  refreshTokens     RefreshToken[]
+  sessions          Session[]
+  staffAssignments  StaffAssignment[]
+
+  @@index([phone])
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+/// Named platform role.
+///
+/// Role names are authoritative and edited only by authorized administrators.
+/// Handlers should not hardcode role names in business logic where a permission
+/// check is more appropriate.
+model Role {
+  id               String            @id @default(cuid())
+  /// Stable, human-readable role identifier (for example SYSTEM_ADMINISTRATOR).
+  name             String            @unique
+  /// *
+  ///    * Human-readable label.
+  label            String?
+  /// *
+  ///    * Whether this role is system-managed and should not be deleted.
+  system           Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  permissions      RolePermission[]
+  staffAssignments StaffAssignment[]
+
+  @@index([name])
+  @@map("roles")
+}
+
+/// Granular permission granted to a role.
+///
+/// Permission strings are the primary authorization primitive. Roles grant a set
+/// of permissions, and protected operations check for the relevant permission
+/// rather than hardcoding role names throughout the application.
+///
+/// Examples (not exhaustive):
+/// - user:create
+/// - user:read
+/// - user:delete
+/// - company:read
+/// - company:manage
+/// - office:manage
+/// - staff:assign
+/// - operator_approval:review
+/// - audit:read
+/// - session:revoke
+/// - operator_proposal:reject
+model Permission {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+/// Active session issued to an authenticated user.
+///
+/// Sessions are scoped by role and optional tenant assignments. A session may be
+/// revoked independently of the account, for example during logout or security
+/// events.
+model Session {
+  id            String         @id @default(cuid())
+  userId        String
+  role          String
+  companyId     String?
+  officeId      String?
+  tripId        String?
+  /// Whether this session is currently revoked.
+  revoked       Boolean        @default(false)
+  /// *
+  ///    * When this session expires (UTC ISO).
+  expiresAt     DateTime
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  refreshTokens RefreshToken[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([revoked])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// Rotating refresh token, hashed and stored server-side.
+///
+/// Refresh tokens are hashed on creation and verified by hash. Revocation of a
+/// session or user invalidates associated refresh tokens.
+model RefreshToken {
+  id          String   @id @default(cuid())
+  userId      String
+  sessionId   String
+  /// *
+  ///    * Hashed refresh token value.
+  hashedToken String   @unique
+  /// *
+  ///    * When the refresh token expires (UTC ISO).
+  expiresAt   DateTime
+  /// *
+  ///    * Whether the token/session has been revoked.
+  revoked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  familyId    String?
+  session     Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
+  @@index([revoked])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+/// OTP verification attempts and outcomes for phone/account verification and
+/// account recovery.
+///
+/// IMPORTANT:
+/// - OTPs are stored as hashes, never in plain text.
+/// - Exact TTL/attempt/lockout values are deferred and must not be invented here.
+/// - This table does not reveal whether a phone number has an account; responses
+/// are generic until the required verification step is complete.
+model OtpVerification {
+  id              String    @id @default(cuid())
+  /// *
+  ///    * Normalized phone number this OTP relates to.
+  phone           String
+  /// *
+  ///    * Hash of the OTP code.
+  codeHash        String
+  /// *
+  ///    * Provider-specific reference, if applicable.
+  providerRef     String?   @map("provider_ref")
+  /// *
+  ///    * Whether this OTP has been used/consumed.
+  used            Boolean   @default(false)
+  /// *
+  ///    * When the OTP expires (UTC ISO).
+  expiresAt       DateTime
+  /// *
+  ///    * When the OTP was issued (UTC ISO).
+  issuedAt        DateTime  @default(now())
+  /// *
+  ///    * When the OTP was verified, if ever.
+  verifiedAt      DateTime?
+  /// *
+  ///    * Request identifier for audit/replay analysis.
+  requestId       String?
+  userId          String?
+  wrongAttemptCount Int @default(0) @map("wrong_attempt_count")
+  maxWrongAttempts Int @default(5) @map("max_wrong_attempts")
+  user            User?     @relation(fields: [userId], references: [id])
+
+  @@index([phone])
+  @@index([providerRef])
+  @@index([used])
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("otp_verifications")
+}
+
+/// Log of OTP request attempts for rate limiting per phone and per IP.
+///
+/// Used to enforce resend cooldown, per-phone request caps, and per-IP request
+/// caps. Entries can be purged by background jobs once they fall outside the
+/// relevant windows.
+model OtpRequestLog {
+  id        String   @id @default(cuid())
+  phone     String
+  ip        String
+  requestId String   @map("request_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([phone, createdAt])
+  @@index([ip, createdAt])
+  @@map("otp_request_log")
+}
+
+/// Resend cooldown state per phone.
+///
+/// A phone may not request a new OTP while a cooldown is active.
+model OtpCooldown {
+  phone         String   @id @map("phone")
+  cooldownUntil DateTime @map("cooldown_until")
+
+  @@map("otp_cooldown")
+}
+
+/// Business/transport document submitted for operator onboarding/verification.
+///
+/// Exact document types and review rules are unresolved; this table records
+/// generic document metadata and review state. Do not hard-code Kenya-specific
+/// document types here.
+model CompanyDocument {
+  id         String         @id @default(cuid())
+  companyId  String
+  /// *
+  ///    * Generic document type label.
+  type       String
+  /// *
+  ///    * Document reference or storage metadata (never a secret).
+  reference  String?
+  /// *
+  ///    * Reviewer notes or verification summary.
+  notes      String?
+  /// *
+  ///    * Current review state.
+  status     DocumentStatus @default(PENDING)
+  /// *
+  ///    * Who reviewed/approved/rejected the document.
+  reviewedBy String?
+  /// *
+  ///    * When the document was reviewed, if ever.
+  reviewedAt DateTime?
+  /// *
+  ///    * Expiry timestamp for time-limited documents, where applicable.
+  expiresAt  DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("company_documents")
+}
+
+/// Protected audit record for sensitive administrative, authentication and
+/// financial-attribution events.
+///
+/// Audit records must not contain secrets, OTPs, passwords or unnecessary personal
+/// data. They are append-only from an application perspective; corrections use
+/// compensating entries in later financial tables rather than destructive edits
+/// here.
+model AuditLog {
+  id           String   @id @default(cuid())
+  /// *
+  ///    * Actor user id, where applicable.
+  actorUserId  String?
+  /// *
+  ///    * Actor role at the time of the action.
+  actorRole    String?
+  /// *
+  ///    * Action being recorded.
+  action       String
+  /// *
+  ///    * High-level category for the action.
+  category     String
+  /// *
+  ///    * Affected resource type, where applicable.
+  resourceType String?
+  /// *
+  ///    * Affected resource id, where applicable.
+  resourceId   String?
+  /// *
+  ///    * Company id the action applies to, where applicable.
+  companyId    String?
+  /// *
+  ///    * Office id the action applies to, where applicable.
+  officeId     String?
+  /// *
+  ///    * Optional concise change summary.
+  summary      String?
+  /// *
+  ///    * Request id for correlation.
+  requestId    String?
+  /// *
+  ///    * When the action occurred (UTC ISO).
+  occurredAt   DateTime @default(now())
+
+  @@index([actorUserId])
+  @@index([action])
+  @@index([category])
+  @@index([resourceType, resourceId])
+  @@index([companyId])
+  @@index([occurredAt])
+  @@map("audit_logs")
+}
+
+/// Platform-wide configuration record. Values are managed administratively in
+/// later phases. No business-policy values are seeded here; unresolved decisions
+/// must not be invented.
 model SystemConfiguration {
   key         String   @id
   value       Json
@@ -21,4 +444,29 @@ model SystemConfiguration {
   updatedAt   DateTime @updatedAt
 
   @@map("system_configuration")
+}
+
+enum CompanyStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum DocumentStatus {
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
 }

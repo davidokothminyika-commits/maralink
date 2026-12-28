@@ -129,35 +129,44 @@ Do not begin business-module implementation until the foundation is reviewed and
 
 ## 7. Phase 2 — Identity, access and administration
 
-**Status:** `NOT STARTED`
+**Status:** `PARTIAL` (slices 1–4 verified; slice 5 partial; deferrals: account recovery, location/platform configuration)
 
 ### Objective
 Establish secure identity, authentication, authorization and the administrative operating structure.
 
 ### Work packages
-1. User identity and phone-number verification.
-2. Authentication, session/token lifecycle and account recovery.
-3. Role-based access control for passenger, operator staff, conductor and Maralink administrators.
-4. Company and office ownership relationships.
-5. Company/office/trip-level authorization checks in backend services.
-6. Operator application and approval workflow.
-7. Licence/document submission and verification controls.
-8. Administrative user management and audit events.
-9. Initial location and platform configuration management.
+1. User identity and phone-number verification. ✅ Implemented (slice 1).
+2. Authentication, session/token lifecycle. ✅ Implemented (slices 1–2). Account recovery: `DEFERRED`.
+3. Role-based access control for passenger, operator staff, conductor and Maralink administrators. ✅ Implemented (slice 3).
+4. Company and office ownership relationships. ✅ Implemented (slice 4).
+5. Company/office/trip-level authorization checks in backend services. ✅ Implemented (slice 4).
+6. Operator application and approval workflow. ✅ Implemented (slice 4).
+7. Licence/document submission and verification controls. ✅ Implemented (slice 5, partial).
+8. Administrative user management and audit events. ✅ Implemented (slice 5, partial).
+9. Initial location and platform configuration management. `DEFERRED`.
 
 ### Key requirements
-- Do not reveal whether a phone number has an account before the required verification step.
-- Do not create shared default passwords for automatically created passenger accounts.
-- Enforce authorization in the backend; frontend route hiding is not an access-control mechanism.
-- Scope operator data by company and office, and trip data by authorized operational assignment.
-- Record sensitive administrative actions in an audit trail.
+- Do not reveal whether a phone number has an account before the required verification step. ✅ Verified.
+- Do not create shared default passwords for automatically created passenger accounts. ✅ Verified.
+- Enforce authorization in the backend; frontend route hiding is not an access-control mechanism. ✅ Verified.
+- Scope operator data by company and office, and trip data by authorized operational assignment. ✅ Verified.
+- Record sensitive administrative actions in an audit trail. ✅ Verified (partial — admin user management and document actions).
 
 ### Exit criteria
-- Authentication and recovery flows pass automated tests.
-- Unauthorized cross-company and cross-office access is denied and tested.
-- Role permissions are documented and tested.
-- Operator approval and document access are auditable.
-- Security review of the identity/access foundation is complete.
+- Authentication and recovery flows pass automated tests. ✅ Auth tests pass; recovery deferred.
+- Unauthorized cross-company and cross-office access is denied and tested. ✅ Verified.
+- Role permissions are documented and tested. ✅ Verified.
+- Operator approval and document access are auditable. ✅ Verified (partial).
+- Security review of the identity/access foundation is complete. Not yet performed.
+
+### Verification performed (28 Dec 2026, local, PostgreSQL 18.6 on port 55432):
+- `npm run typecheck` — passed.
+- `npm run lint` — passed.
+- `npm test` — passed: 7 files, 64 tests (auth, companies, admin-users, health, env, cors, logger).
+
+### Deferrals
+- Account recovery: no approved policy or workflow; marked `DEFERRED`.
+- Location and platform configuration management: no approved scope or data model; marked `DEFERRED`.
 
 ## 8. Phase 3 — Operator, fleet and transport configuration
 

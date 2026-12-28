@@ -1,0 +1,360 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { AppError } from '../../lib/errors';
+import { ERROR_CODES } from '@maralink/shared';
+import { validate } from '../../middleware/validate';
+import { createAuthMiddleware } from '../../middleware/auth';
+import { requirePermission } from '../../middleware/authorization';
+import { createAuditService } from '../../lib/audit-service';
+import type { PrismaClient } from '@prisma/client';
+
+/**
+ * Administrative user management routes.
+ *
+ * These endpoints allow authorized Maralink administrators to manage user accounts.
+ * All actions are audited.
+ *
+ * Endpoints:
+ * - GET    /admin/users              List users (admin only)
+ * - GET    /admin/users/:id          Get a user by ID (admin only)
+ * - PATCH  /admin/users/:id          Update a user (admin only)
+ * - POST   /admin/users/:id/suspend  Suspend a user (admin only)
+ * - POST   /admin/users/:id/activate Activate a suspended user (admin only)
+ */
+
+export interface AdminUsersRouterDeps {
+  prisma: PrismaClient;
+  authSecret: Buffer;
+}
+
+const updateUserSchema = z.object({
+  displayName: z.string().max(256).optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'DEACTIVATED']).optional(),
+});
+
+export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
+  const router = Router();
+  const authMiddleware = createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret });
+  const auditService = createAuditService(deps.prisma);
+
+  // All routes require MARALINK_ADMIN permission
+  const adminOnly = requirePermission('system:write');
+
+  /**
+   * List users.
+   */
+  router.get(
+    '/users',
+    authMiddleware,
+    adminOnly,
+    async (req, res, next) => {
+      try {
+        const users = await deps.prisma.user.findMany({
+          select: {
+            id: true,
+            phone: true,
+            email: true,
+            status: true,
+            displayName: true,
+            createdAt: true,
+            lastSignedInAt: true,
+            staffAssignments: {
+              include: {
+                role: true,
+                company: true,
+              },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        // Transform to remove sensitive data and add role/company info
+        const transformed = users.map((user) => ({
+          id: user.id,
+          phone: user.phone,
+          email: user.email,
+          status: user.status,
+          displayName: user.displayName,
+          createdAt: user.createdAt,
+          lastSignedInAt: user.lastSignedInAt,
+          roles: user.staffAssignments
+            .filter((sa) => sa.active)
+            .map((sa) => ({
+              role: sa.role.name,
+              companyId: sa.companyId,
+              companyName: sa.company?.name,
+            })),
+        }));
+
+        await auditService.record({
+          action: 'user_list',
+          category: 'admin',
+          actorUserId: req.auth!.userId,
+          actorRole: req.auth!.role,
+          summary: `Listed all users`,
+        });
+
+        return res.json({ data: transformed });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Get a user by ID.
+   */
+  router.get(
+    '/users/:id',
+    authMiddleware,
+    adminOnly,
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        const user = await deps.prisma.user.findUnique({
+          where: { id },
+          include: {
+            otpVerifications: {
+              orderBy: { issuedAt: 'desc' },
+              take: 1,
+            },
+            sessions: {
+              where: { revoked: false },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
+            staffAssignments: {
+              include: {
+                role: true,
+                company: true,
+              },
+            },
+          },
+        });
+
+        if (!user) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        await auditService.record({
+          action: 'user_view',
+          category: 'admin',
+          actorUserId: req.auth!.userId,
+          actorRole: req.auth!.role,
+          resourceType: 'User',
+          resourceId: id,
+          summary: `Viewed user ${id}`,
+        });
+
+        return res.json({
+          data: {
+            id: user.id,
+            phone: user.phone,
+            email: user.email,
+            status: user.status,
+            displayName: user.displayName,
+            createdAt: user.createdAt,
+            lastSignedInAt: user.lastSignedInAt,
+            hasPendingOtp: user.otpVerifications.some((ov) => !ov.used && ov.expiresAt > new Date()),
+            hasActiveSession: user.sessions.length > 0,
+            roles: user.staffAssignments
+              .filter((sa) => sa.active)
+              .map((sa) => ({
+                role: sa.role.name,
+                companyId: sa.companyId,
+                companyName: sa.company?.name,
+              })),
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Update a user.
+   */
+  router.patch(
+    '/users/:id',
+    authMiddleware,
+    adminOnly,
+    validate({ body: updateUserSchema }),
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        const body = req.validated.body as z.infer<typeof updateUserSchema>;
+
+        // Cannot update own account via admin endpoint (use profile endpoint instead)
+        if (id === req.auth!.userId) {
+          return next(new AppError(ERROR_CODES.FORBIDDEN, 'Use the profile endpoint to update your own account', 403));
+        }
+
+        const user = await deps.prisma.user.findUnique({ where: { id } });
+        if (!user) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        const updateData: Record<string, unknown> = {};
+        if (body.displayName !== undefined) {
+          updateData.displayName = body.displayName;
+        }
+        if (body.status !== undefined) {
+          updateData.status = body.status;
+        }
+
+        const updated = await deps.prisma.user.update({
+          where: { id },
+          data: updateData,
+          select: {
+            id: true,
+            phone: true,
+            email: true,
+            status: true,
+            displayName: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        });
+
+        await auditService.record({
+          action: 'user_update',
+          category: 'admin',
+          actorUserId: req.auth!.userId,
+          actorRole: req.auth!.role,
+          resourceType: 'User',
+          resourceId: id,
+          summary: `Updated user ${id}: ${Object.keys(updateData).join(', ')}`,
+        });
+
+        return res.json({ data: updated });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Suspend a user.
+   */
+  router.post(
+    '/users/:id/suspend',
+    authMiddleware,
+    adminOnly,
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        if (id === req.auth!.userId) {
+          return next(new AppError(ERROR_CODES.FORBIDDEN, 'Cannot suspend your own account via admin endpoint', 403));
+        }
+
+        const user = await deps.prisma.user.findUnique({ where: { id } });
+        if (!user) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        if (user.status === 'SUSPENDED') {
+          return next(new AppError(ERROR_CODES.CONFLICT, 'User is already suspended', 409));
+        }
+
+        const updated = await deps.prisma.user.update({
+          where: { id },
+          data: { status: 'SUSPENDED' },
+          select: {
+            id: true,
+            status: true,
+            updatedAt: true,
+          },
+        });
+
+        // Revoke all sessions and refresh tokens for the suspended user
+        await deps.prisma.session.updateMany({
+          where: { userId: id },
+          data: { revoked: true },
+        });
+        await deps.prisma.refreshToken.updateMany({
+          where: { userId: id },
+          data: { revoked: true },
+        });
+
+        await auditService.record({
+          action: 'user_suspend',
+          category: 'admin',
+          actorUserId: req.auth!.userId,
+          actorRole: req.auth!.role,
+          resourceType: 'User',
+          resourceId: id,
+          summary: `Suspended user ${id}`,
+        });
+
+        return res.json({ data: updated });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  /**
+   * Activate a suspended user.
+   */
+  router.post(
+    '/users/:id/activate',
+    authMiddleware,
+    adminOnly,
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        if (!id) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        const user = await deps.prisma.user.findUnique({ where: { id } });
+        if (!user) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+
+        if (user.status !== 'SUSPENDED') {
+          return next(new AppError(ERROR_CODES.CONFLICT, 'User is not suspended', 409));
+        }
+
+        const updated = await deps.prisma.user.update({
+          where: { id },
+          data: { status: 'ACTIVE' },
+          select: {
+            id: true,
+            status: true,
+            updatedAt: true,
+          },
+        });
+
+        await auditService.record({
+          action: 'user_activate',
+          category: 'admin',
+          actorUserId: req.auth!.userId,
+          actorRole: req.auth!.role,
+          resourceType: 'User',
+          resourceId: id,
+          summary: `Activated user ${id}`,
+        });
+
+        return res.json({ data: updated });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  return router;
+}
