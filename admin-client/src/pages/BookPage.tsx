@@ -371,7 +371,7 @@ export default function BookPage() {
   );
 
   return (
-    <div className="space-y-6 pb-[max(8rem,env(safe-area-inset-bottom))]">
+    <div className="space-y-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <ProgressSteps current="seats" loggedIn={!!user} />
       <div className="flex items-center gap-3">
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand">
@@ -720,7 +720,7 @@ export default function BookPage() {
           )}
         </div>
 
-        <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-5xl -translate-x-1/2 border-t border-border bg-surface px-4 py-3 shadow-float backdrop-blur" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
           <button
             type="button"
             onClick={holdSeats}

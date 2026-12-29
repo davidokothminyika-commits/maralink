@@ -16,6 +16,7 @@ const PRIVACY_OTHER_PHONE = '+254788000008';
 const DESIGN_PHONE = '+254788000009';
 const SEGMENT_PHONE = '+254788000010';
 const MARKER_PHONE = '+254788000099';
+const ORIENTATION_PHONE = '+254788000011';
 const SEARCH_DATE = '2027-02-10';
 const RETURN_DATE = '2027-02-12';
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
@@ -111,6 +112,8 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await prisma.bookingPassenger.deleteMany();
     await prisma.bookingLeg.deleteMany();
     await prisma.booking.deleteMany();
+    // Remove fixtures from earlier runs so repeated runs cannot duplicate search results.
+    await prisma.company.deleteMany({ where: { name: { startsWith: 'Phase4 E2E ' } } });
 
     const locations = await prisma.location.findMany();
     const loc = (name: string) => {
@@ -324,7 +327,7 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await expect(page.getByText('KES 1,500.00').first()).toBeVisible();
 
     const desktopDirection = await page.locator('.bus-shell').evaluate((el) => getComputedStyle(el).flexDirection);
-    expect(desktopDirection).toBe('row-reverse');
+    expect(desktopDirection).toBe('row');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'phase4-seatmap-desktop.png'), fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -335,6 +338,81 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     expect(seatBox?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(seatBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'phase4-seatmap-phone.png'), fullPage: true });
+  });
+
+  test('seat map rotates between phone and desktop with driver and seats on the correct sides', async ({ page }) => {
+    async function box(locator: any) {
+      const b = await locator.boundingBox();
+      expect(b).not.toBeNull();
+      return b as { x: number; y: number; width: number; height: number };
+    }
+    const center = (b: { x: number; y: number; width: number; height: number }) => ({
+      x: b.x + b.width / 2,
+      y: b.y + b.height / 2,
+    });
+
+    await loginWithPhone(page, ORIENTATION_PHONE);
+
+    // Desktop: the phone drawing is rotated counter-clockwise, front on the left.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(bookUrl());
+    await expect(page.getByRole('group', { name: 'Bus top view seat map' })).toBeVisible();
+
+    const dShell = await box(page.locator('.bus-shell'));
+    const dFront = await box(page.locator('.bus-front'));
+    const dDriver = await box(page.getByRole('button', { name: 'Driver, driver seat, not selectable' }));
+    const dDoor = await box(page.locator('.bus-front-door'));
+    const d1A = await box(page.locator('[data-seat-label="1A"]'));
+    const d1B = await box(page.locator('[data-seat-label="1B"]'));
+    const d2A = await box(page.locator('[data-seat-label="2A"]'));
+    const d2B = await box(page.locator('[data-seat-label="2B"]'));
+    const d3A = await box(page.locator('[data-seat-label="3A"]'));
+
+    // Front on the left; driver at the top left (bus right side); door below at the left.
+    expect(center(dFront).x).toBeLessThan(center(dShell).x);
+    expect(center(dDriver).x).toBeLessThan(center(dShell).x);
+    expect(center(dDriver).y).toBeLessThan(center(dShell).y);
+    expect(center(dDriver).y).toBeLessThan(center(dDoor).y);
+    expect(center(dDoor).x).toBeLessThan(center(dShell).x);
+    expect(center(dDoor).y).toBeGreaterThan(center(dShell).y);
+    // Bus right side (seats 2A/2B) is on top; bus left side (1A/1B) is at the bottom.
+    expect(center(d2B).y).toBeLessThan(center(d2A).y);
+    expect(center(d2A).y).toBeLessThan(center(dShell).y);
+    expect(center(d1A).y).toBeGreaterThan(center(dShell).y);
+    expect(center(d1B).y).toBeLessThan(center(d1A).y);
+    // Rows run from the front (left) towards the back (right).
+    expect(center(d1A).x).toBeLessThan(center(d3A).x);
+
+    // Phone: front at the top, driver at the top right, door on the left.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(200);
+
+    const pShell = await box(page.locator('.bus-shell'));
+    const pFront = await box(page.locator('.bus-front'));
+    const pDriver = await box(page.getByRole('button', { name: 'Driver, driver seat, not selectable' }));
+    const pDoor = await box(page.locator('.bus-front-door'));
+    const p1A = await box(page.locator('[data-seat-label="1A"]'));
+    const p1B = await box(page.locator('[data-seat-label="1B"]'));
+    const p2A = await box(page.locator('[data-seat-label="2A"]'));
+    const p2B = await box(page.locator('[data-seat-label="2B"]'));
+    const p3A = await box(page.locator('[data-seat-label="3A"]'));
+
+    expect(center(pFront).y).toBeLessThan(center(pShell).y);
+    expect(center(pDriver).x).toBeGreaterThan(center(pShell).x);
+    expect(center(pDriver).y).toBeLessThan(center(pShell).y);
+    expect(center(pDoor).x).toBeLessThan(center(pDriver).x);
+    expect(center(pDoor).x).toBeLessThan(center(pShell).x);
+    // Left side (1A/1B) is left of the aisle; right side (2A/2B) is right of it.
+    expect(center(p1A).x).toBeLessThan(center(p1B).x);
+    expect(center(p1B).x).toBeLessThan(center(pShell).x);
+    expect(center(p2A).x).toBeGreaterThan(center(pShell).x);
+    expect(center(p2A).x).toBeLessThan(center(p2B).x);
+    // Rows run from the front (top) towards the back (bottom).
+    expect(center(p1A).y).toBeLessThan(center(p3A).y);
+
+    // Rotation, not mirroring: seat 2A is right of 1A on phone and above it on desktop.
+    expect(center(p2A).x).toBeGreaterThan(center(p1A).x);
+    expect(center(d2A).y).toBeLessThan(center(d1A).y);
   });
 
   test('availability follows the chosen boarding and alighting stops', async ({ page }) => {

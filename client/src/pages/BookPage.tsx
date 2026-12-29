@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Calendar, Plus, RefreshCw, Users } from 'lucide-react';
+import { ArrowRight, Calendar, CircleCheck, Plus, RefreshCw, Users } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { dateInputValue, formatDateTime, formatMoney } from '../format';
@@ -9,6 +9,17 @@ import HoldCountdown from '../HoldCountdown';
 import { useLocale, t } from '../i18n';
 import SeatMap, { normalizeLayoutSeats } from '../SeatMap';
 import ProgressSteps from '../ProgressSteps';
+import {
+  Alert,
+  Button,
+  buttonClass,
+  Card,
+  EmptyState,
+  Field,
+  inputClass,
+  PageHeader,
+  selectClass,
+} from '../components/ui';
 
 type LegKind = 'outbound' | 'return' | 'connection';
 
@@ -347,14 +358,17 @@ export default function BookPage() {
 
   if (legs.length === 0) {
     return (
-      <div className="rounded-large border border-border bg-surface p-6 shadow-card">
-        <h1 className="text-heading font-semibold text-text">{t(locale, 'book.chooseTripFirst.title')}</h1>
-        <p className="mt-2 text-sm text-muted">{t(locale, 'book.chooseTripFirst.body')}</p>
-        <Link to="/search" className="mt-4 inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm text-white">
-          {t(locale, 'book.searchTrips')}
-          <ArrowRight size={15} aria-hidden="true" />
-        </Link>
-      </div>
+      <EmptyState
+        icon={Calendar}
+        title={t(locale, 'book.chooseTripFirst.title')}
+        description={t(locale, 'book.chooseTripFirst.body')}
+        action={
+          <Link to="/search" className={buttonClass('primary')}>
+            {t(locale, 'book.searchTrips')}
+            <ArrowRight size={15} aria-hidden="true" />
+          </Link>
+        }
+      />
     );
   }
 
@@ -371,30 +385,18 @@ export default function BookPage() {
   );
 
   return (
-    <div className="space-y-6 pb-[max(8rem,env(safe-area-inset-bottom))]">
+    <div className="space-y-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <ProgressSteps current="seats" loggedIn={!!user} />
-      <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand">
-          <Users size={22} aria-hidden="true" />
-        </span>
-        <div>
-          <h1 className="font-display text-display text-text">{t(locale, 'book.chooseSeats.title')}</h1>
-          <p className="font-body text-body text-muted">
-            {passengerCount} passenger{passengerCount === 1 ? '' : 's'} · select one seat per passenger on each leg.
-          </p>
-        </div>
-      </div>
+      <PageHeader
+        title={t(locale, 'book.chooseSeats.title')}
+        subtitle={t(locale, 'book.chooseSeats.subtitle', {
+          count: passengerCount,
+          plural: passengerCount === 1 ? '' : 's',
+        })}
+      />
 
-      {notice && (
-        <p role="status" className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong">
-          {notice}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong">
-          {error}
-        </p>
-      )}
+      {notice && <Alert tone="warning">{notice}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
 
       {legs.map((leg) => {
         const avail = availabilities[leg.id];
@@ -414,53 +416,43 @@ export default function BookPage() {
         const legFare = avail ? Number(avail.fare.amount) * chosenIds.length : 0;
 
         return (
-          <section
-            key={leg.id}
-            className="rounded-large border border-transparent bg-surface p-5 shadow-card sm:p-6 hover:border-brand"
-            aria-label={`${leg.label} leg`}
-          >
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <Card key={leg.id} ariaLabel={`${leg.label} leg`} className="space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-heading font-semibold text-text">{leg.label}</h2>
+                <h2 className="font-heading text-heading text-text">{leg.label}</h2>
                 {avail ? (
                   <>
-                    <p className="text-sm text-muted">
+                    <p className="mt-1 font-body text-label text-muted">
                       {avail.trip.company.name} · {formatDateTime(avail.trip.departureAt)}
                     </p>
-                    <p className="flex items-center gap-1.5 text-sm text-muted">
+                    <p className="mt-1 flex items-center gap-1.5 font-caption text-caption text-muted">
                       <Calendar size={14} aria-hidden="true" />
                       Boarding and alighting determine which seats are available.
                     </p>
                   </>
                 ) : (
-                  <p className="text-sm text-muted">
+                  <p className="mt-1 font-body text-label text-muted">
                     {legLoading[leg.id] ? t(locale, 'book.leg.loading') : t(locale, 'book.leg.waiting')}
                   </p>
                 )}
               </div>
               {avail && (
-                <p className="text-sm font-medium text-brand-strong">
-                  {formatMoney(avail.fare.amount, avail.fare.currency)} per seat
+                <p className="font-numeric text-numeric text-brand-strong">
+                  {formatMoney(avail.fare.amount, avail.fare.currency)}{' '}
+                  <span className="font-body text-caption text-muted">{t(locale, 'book.perSeat')}</span>
                 </p>
               )}
             </div>
 
-            {legErrors[leg.id] && (
-              <p role="alert" className="mb-3 rounded-medium border border-accent bg-accent-soft px-3 py-2 text-sm text-accent-strong">
-                {legErrors[leg.id]}
-              </p>
-            )}
+            {legErrors[leg.id] && <Alert tone="error">{legErrors[leg.id]}</Alert>}
 
             {stops.length > 0 && (
-              <div className="mb-4 grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label htmlFor={`${leg.id}-boarding`} className="mb-1 block text-label text-text">
-                    {leg.label} boarding stop
-                  </label>
+              <div className="grid gap-3 rounded-medium bg-background p-3 sm:grid-cols-2">
+                <Field label={`${leg.label} boarding stop`} htmlFor={`${leg.id}-boarding`}>
                   <select
                     id={`${leg.id}-boarding`}
                     aria-label={`${leg.label} boarding stop`}
-                    className="w-full rounded-medium border border-border p-2.5"
+                    className={selectClass}
                     value={leg.boardingLocationId}
                     disabled={!!bookingResult}
                     onChange={(e) => changeBoarding(leg, e.target.value)}
@@ -471,15 +463,12 @@ export default function BookPage() {
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label htmlFor={`${leg.id}-alighting`} className="mb-1 block text-label text-text">
-                    {leg.label} alighting stop
-                  </label>
+                </Field>
+                <Field label={`${leg.label} alighting stop`} htmlFor={`${leg.id}-alighting`}>
                   <select
                     id={`${leg.id}-alighting`}
                     aria-label={`${leg.label} alighting stop`}
-                    className="w-full rounded-medium border border-border p-2.5"
+                    className={selectClass}
                     value={leg.alightingLocationId}
                     disabled={!!bookingResult}
                     onChange={(e) => updateLeg(leg.id, { alightingLocationId: e.target.value })}
@@ -490,7 +479,7 @@ export default function BookPage() {
                       </option>
                     ))}
                   </select>
-                </div>
+                </Field>
               </div>
             )}
 
@@ -504,7 +493,7 @@ export default function BookPage() {
                   maxSelected={passengerCount}
                   busy={saving || !!bookingResult}
                 />
-                <div className="mt-4 rounded-medium bg-background p-3 text-sm" aria-label={`${leg.label} fare summary`}>
+                <div className="rounded-medium bg-background p-3 font-body text-label" aria-label={`${leg.label} fare summary`}>
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="text-muted">{t(locale, 'book.leg.selectedSeats')}</span>
                     <span className="font-medium text-text" data-testid={`selected-seats-${leg.id}`}>
@@ -515,42 +504,42 @@ export default function BookPage() {
                     <span className="text-muted">{t(locale, 'book.leg.legTotal')}</span>
                     <span className="font-medium text-brand-strong">{formatMoney(legFare, avail.fare.currency)}</span>
                   </div>
-                  <p className="mt-1 text-caption text-muted">
+                  <p className="mt-1 font-caption text-caption text-muted">
                     {t(locale, 'book.leg.holdTime', { min: Math.round((avail.holdDurationSeconds ?? 600) / 60) })}
                   </p>
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted">                    {legLoading[leg.id] ? t(locale, 'book.leg.loadingSeats') : t(locale, 'book.leg.seatMapUnavailable')}</p>
+              <p className="font-body text-label text-muted">
+                {legLoading[leg.id] ? t(locale, 'book.leg.loadingSeats') : t(locale, 'book.leg.seatMapUnavailable')}
+              </p>
             )}
-          </section>
+          </Card>
         );
       })}
 
       {legs.some((l) => l.kind !== 'return') && (
         <div>
           {!showConnection ? (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={openConnectionForm}
               disabled={!!bookingResult}
-              className="inline-flex items-center gap-2 rounded-pill border border-brand px-4 py-2 text-sm font-medium text-brand-strong disabled:opacity-50"
+              icon={<Plus size={16} aria-hidden="true" />}
             >
-              <Plus size={16} aria-hidden="true" />
               {t(locale, 'book.connection.add')}
-            </button>
+            </Button>
           ) : (
-            <section className="rounded-large border border-border bg-surface p-4 shadow-card" aria-label="Add connecting leg">
-              <h2 className="text-heading font-semibold text-text">{t(locale, 'book.connection.title')}</h2>
-              <p className="text-sm text-muted">{t(locale, 'book.connection.subtitle')}</p>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="connection-origin" className="mb-1 block text-label text-text">
-                    {t(locale, 'book.connection.origin')}
-                  </label>
+            <Card ariaLabel="Add connecting leg" className="space-y-3">
+              <div>
+                <h2 className="font-heading text-heading text-text">{t(locale, 'book.connection.title')}</h2>
+                <p className="mt-1 font-body text-label text-muted">{t(locale, 'book.connection.subtitle')}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label={t(locale, 'book.connection.origin')} htmlFor="connection-origin">
                   <select
                     id="connection-origin"
-                    className="w-full rounded-medium border border-border p-2.5"
+                    className={selectClass}
                     value={connOrigin}
                     onChange={(e) => setConnOrigin(e.target.value)}
                   >
@@ -561,14 +550,11 @@ export default function BookPage() {
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label htmlFor="connection-destination" className="mb-1 block text-label text-text">
-                    {t(locale, 'book.connection.destination')}
-                  </label>
+                </Field>
+                <Field label={t(locale, 'book.connection.destination')} htmlFor="connection-destination">
                   <select
                     id="connection-destination"
-                    className="w-full rounded-medium border border-border p-2.5"
+                    className={selectClass}
                     value={connDestination}
                     onChange={(e) => setConnDestination(e.target.value)}
                   >
@@ -581,41 +567,30 @@ export default function BookPage() {
                         </option>
                       ))}
                   </select>
-                </div>
-                <div>
-                  <label htmlFor="connection-date" className="mb-1 block text-label text-text">
-                    {t(locale, 'book.connection.date')}
-                  </label>
+                </Field>
+                <Field label={t(locale, 'book.connection.date')} htmlFor="connection-date">
                   <input
                     id="connection-date"
                     type="date"
-                    className="w-full rounded-medium border border-border p-2.5"
+                    className={inputClass}
                     value={connDate}
                     onChange={(e) => setConnDate(e.target.value)}
                   />
-                </div>
+                </Field>
               </div>
-              {connError && (
-                <p role="alert" className="mt-2 text-sm text-accent-strong">
-                  {connError}
-                </p>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
+              {connError && <Alert tone="error">{connError}</Alert>}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
                   onClick={searchConnection}
                   disabled={connSearching}
-                  className="rounded-pill bg-brand px-4 py-2 text-sm text-white disabled:opacity-50"
+                  loading={connSearching}
                 >
                   {connSearching ? t(locale, 'book.connection.searching') : t(locale, 'book.connection.search')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowConnection(false)}
-                  className="rounded-pill border border-border px-4 py-2 text-sm"
-                >
+                </Button>
+                <Button variant="tertiary" onClick={() => setShowConnection(false)}>
                   {t(locale, 'book.connection.cancel')}
-                </button>
+                </Button>
               </div>
               {connResults !== null && (
                 <div className="mt-3 space-y-2">
@@ -633,44 +608,41 @@ export default function BookPage() {
                               {formatDateTime(trip.departureAt)} · {formatMoney(trip.fare.amount, trip.fare.currency)}
                             </p>
                           </div>
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => addConnection(trip)}
-                            className="rounded-pill bg-brand px-3 py-1.5 text-sm text-white"
                           >
                             {t(locale, 'book.connection.addLeg')}
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
               )}
-            </section>
+            </Card>
           )}
         </div>
       )}
 
-      <section className="rounded-large border border-border bg-surface p-4 shadow-card sm:p-6" aria-label="Passenger details">
-        <h2 className="text-heading font-semibold text-text">{t(locale, 'book.passenger.title')}</h2>
+      <Card ariaLabel="Passenger details" className="space-y-4">
+        <h2 className="font-heading text-heading text-text">{t(locale, 'book.passenger.title')}</h2>
         {!user && (
-          <p className="mt-2 rounded-medium bg-accent-soft p-3 text-sm text-accent-strong">
+          <Alert tone="warning">
             <Link to="/login" className="font-medium underline">
               {t(locale, 'book.passenger.signInLink')}
             </Link>{' '}
             to hold seats and keep your bookings.
-          </p>
+          </Alert>
         )}
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           {passengers.map((passenger, index) => (
             <div key={index} className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor={`passenger-name-${index}`} className="mb-1 block text-label text-text">
-                  {t(locale, 'book.passenger.name', { n: index + 1 })}
-                </label>
+              <Field label={t(locale, 'book.passenger.name', { n: index + 1 })} htmlFor={`passenger-name-${index}`}>
                 <input
                   id={`passenger-name-${index}`}
-                  className="w-full rounded-medium border border-border p-2.5"
+                  className={inputClass}
                   value={passenger.fullName}
                   disabled={!!bookingResult}
                   onChange={(e) =>
@@ -679,14 +651,11 @@ export default function BookPage() {
                     )
                   }
                 />
-              </div>
-              <div>
-                <label htmlFor={`passenger-phone-${index}`} className="mb-1 block text-label text-text">
-                  {t(locale, 'book.passenger.phone', { n: index + 1 })}
-                </label>
+              </Field>
+              <Field label={t(locale, 'book.passenger.phone', { n: index + 1 })} htmlFor={`passenger-phone-${index}`}>
                 <input
                   id={`passenger-phone-${index}`}
-                  className="w-full rounded-medium border border-border p-2.5"
+                  className={inputClass}
                   value={passenger.phone}
                   disabled={!!bookingResult}
                   onChange={(e) =>
@@ -695,80 +664,84 @@ export default function BookPage() {
                     )
                   }
                 />
-              </div>
+              </Field>
             </div>
           ))}
         </div>
 
-        <div className="mt-5 rounded-medium bg-background p-4">
+        <div className="rounded-medium bg-background p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 text-sm text-muted">
+            <span className="flex items-center gap-1.5 font-body text-label text-muted">
               <Users size={15} aria-hidden="true" />
               {t(locale, 'book.totals.label')}
             </span>
-            <strong className="text-numeric font-medium text-brand-strong">
+            <strong className="font-numeric text-numeric text-brand-strong">
               {formatMoney(bookingResult ? combinedTotal : estimatedTotal.total, bookingResult ? combinedCurrency : estimatedTotal.currency)}
             </strong>
           </div>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 font-body text-label text-muted">
             {legs
               .map((leg) => `${leg.label}: ${selectedLabels(leg.id) || t(locale, 'book.leg.noneYet')}`)
               .join(' · ')}
           </p>
           {!estimatedTotal.complete && !bookingResult && (
-            <p className="mt-1 text-caption text-muted">{t(locale, 'book.fareUpdates')}</p>
+            <p className="mt-1 font-caption text-caption text-muted">{t(locale, 'book.fareUpdates')}</p>
           )}
         </div>
+      </Card>
 
-        <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-5xl -translate-x-1/2 border-t border-border bg-surface px-4 py-3 shadow-float backdrop-blur" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-          <button
-            type="button"
-            onClick={holdSeats}
-            disabled={!canHold}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-pill bg-brand px-5 py-3 font-medium text-white disabled:opacity-50 sm:w-auto"
-          >
-            {saving ? t(locale, 'book.holding') : t(locale, 'book.holdSeats')}
-            <ArrowRight size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => loadAvailabilityForLegs(legs)}
-            disabled={saving || !!bookingResult}
-            className="ml-2 inline-flex items-center gap-1.5 rounded-pill border border-border px-4 py-3 text-sm disabled:opacity-50"
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            {t(locale, 'book.refreshSeats')}
-          </button>
-        </div>
-      </section>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <Button
+          onClick={holdSeats}
+          disabled={!canHold}
+          loading={saving}
+          icon={<ArrowRight size={16} aria-hidden="true" />}
+          className="w-full sm:w-auto"
+        >
+          {saving ? t(locale, 'book.holding') : t(locale, 'book.holdSeats')}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => loadAvailabilityForLegs(legs)}
+          disabled={saving || !!bookingResult}
+          aria-label={t(locale, 'book.refreshSeats')}
+          icon={<RefreshCw size={15} aria-hidden="true" />}
+        />
+      </div>
 
       {bookingResult && (
         <section
           data-testid="booking-held-panel"
-          className="rounded-large border-2 border-accent bg-accent-soft p-5 shadow-card"
+          className="rounded-large border border-success bg-success-soft p-5 shadow-card"
           aria-label="Seat hold result"
         >
-          <h2 className="text-heading font-semibold text-text">{t(locale, 'book.held.title')}</h2>
-          <p className="mt-1 text-sm text-text">
-            {t(locale, 'book.held.body', { refs: allBookings.map((b: any) => b.reference).join(' and ') })}
-          </p>
-          <p className="mt-2 text-sm text-text">
-            {t(locale, 'book.held.seats')}: <strong>{combinedSeats.join(', ')}</strong>
-          </p>
-          <p className="mt-1 text-sm text-text">
-            {t(locale, 'book.held.total')}:{' '}
-            <strong>{formatMoney(combinedTotal, combinedCurrency)}</strong>
-          </p>
-          <p className="mt-2 text-sm text-text">
-            <HoldCountdown expiresAt={bookingResult.holdExpiresAt} label={t(locale, 'hold.label')} className="font-medium" />
-          </p>
-          <Link
-            to={`/bookings/${bookingResult.id}`}
-            className="mt-4 inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm font-medium text-white"
-          >
-            {t(locale, 'book.held.view')}
-            <ArrowRight size={15} aria-hidden="true" />
-          </Link>
+          <div className="flex items-start gap-3">
+            <CircleCheck size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />
+            <div className="min-w-0">
+              <h2 className="font-heading text-heading text-text">{t(locale, 'book.held.title')}</h2>
+              <p className="mt-1 font-body text-label text-text">
+                {t(locale, 'book.held.body', { refs: allBookings.map((b: any) => b.reference).join(' and ') })}
+              </p>
+              <p className="mt-2 font-body text-label text-text">
+                {t(locale, 'book.held.seats')}: <strong>{combinedSeats.join(', ')}</strong>
+              </p>
+              <p className="mt-1 font-body text-label text-text">
+                {t(locale, 'book.held.total')}:{' '}
+                <strong>{formatMoney(combinedTotal, combinedCurrency)}</strong>
+              </p>
+              <p className="mt-2 font-body text-label text-text">
+                <HoldCountdown expiresAt={bookingResult.holdExpiresAt} label={t(locale, 'hold.label')} className="font-medium" />
+              </p>
+              <Link
+                to={`/bookings/${bookingResult.id}`}
+                className={`${buttonClass('primary')} mt-4`}
+              >
+                {t(locale, 'book.held.view')}
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
         </section>
       )}
     </div>

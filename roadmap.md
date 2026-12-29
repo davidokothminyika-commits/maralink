@@ -413,6 +413,7 @@ Demonstrate that the complete V1 product is secure, reliable, supportable and re
 12. Accessibility, localization and device/browser compatibility testing.
 13. User acceptance testing with authorized stakeholders.
 14. Release checklist and go/no-go review.
+15. Review query performance and indexes, then add caching for public reference data only if measurements show it is needed. Never cache availability, bookings, payments, sessions or permissions.
 
 ### Provisional targets
 The PRD records provisional availability, latency, RPO and RTO targets. They must be validated and approved before being treated as contractual release criteria. Do not silently relax or claim achievement of a target without measurements.

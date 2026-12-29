@@ -39,7 +39,7 @@ export default function Layout() {
         style={{
           paddingLeft: 'max(1rem, env(safe-area-inset-left))',
           paddingRight: 'max(1rem, env(safe-area-inset-right))',
-          paddingBottom: showBottomNav ? 'max(5.5rem, env(safe-area-inset-bottom))' : 'max(1.5rem, env(safe-area-inset-bottom))',
+          paddingBottom: showBottomNav ? 'max(6.5rem, env(safe-area-inset-bottom))' : 'max(1.5rem, env(safe-area-inset-bottom))',
         }}
       >
         <Outlet />
