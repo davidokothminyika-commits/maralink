@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useLocale, t } from './i18n';
 import { AuthProvider, useAuth } from './auth';
 import Layout from './Layout';
@@ -11,11 +11,11 @@ import RoutesPage from './pages/RoutesPage';
 import FaresPage from './pages/FaresPage';
 import TripsPage from './pages/TripsPage';
 import DocumentsPage from './pages/DocumentsPage';
-import AdminUsersPage from './pages/AdminUsersPage';
 import SearchPage from './pages/SearchPage';
 import BookPage from './pages/BookPage';
 import BookingsPage from './pages/BookingsPage';
 import BookingDetailPage from './pages/BookingDetailPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function Home() {
   const { user } = useAuth();
@@ -35,7 +35,6 @@ function Home() {
           ['Fares', '/fares'],
           ['Trips', '/trips'],
           ['Documents', '/documents'],
-          ['Admin Users', '/admin/users'],
           ['Dev Tools', '/dev'],
         ].map(([label, to]) => (
           <a key={to} href={to} className="rounded border p-3 text-center hover:bg-brand-soft">{label}</a>
@@ -64,9 +63,8 @@ export default function App() {
             <Route path="/fares" element={<FaresPage />} />
             <Route path="/trips" element={<TripsPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
-            <Route path="/admin/users" element={<AdminUsersPage />} />
             <Route path="/dev" element={<DevPage />} />
-            <Route path="*" element={<Navigate to="/" />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

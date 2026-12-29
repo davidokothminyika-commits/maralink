@@ -10,7 +10,7 @@ export function useCompanies() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isAdmin = user?.role === 'MARALINK_ADMIN';
+  const isPlatform = false;
 
   async function load() {
     setLoading(true);
@@ -47,5 +47,5 @@ export function useCompanies() {
 
   const selectedCompany = companies.find((c: any) => c.id === selectedId) ?? null;
 
-  return { companies, selectedId, setSelectedId, selectedCompany, isAdmin, loading, error, reload: load };
+  return { companies, selectedId, setSelectedId, selectedCompany, isPlatform, loading, error, reload: load };
 }

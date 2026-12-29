@@ -106,7 +106,7 @@ export interface AuthService {
    * returns the session record plus credentials. The refresh token value is returned
    * once and must be stored by the client; we store only its hash.
    */
-  issueCredentialsForPhone(input: LoginInput, roleGrant: RoleGrant, secret: Buffer): Promise<IssuedAuthCredentials>;
+  issueCredentialsForPhone(input: LoginInput, roleGrant: RoleGrant, secret: Buffer, options?: { isAdmin?: boolean; accessTokenLifetime?: string }): Promise<IssuedAuthCredentials>;
 
   /**
    * Verify an access token and return the session/role/permission context.
@@ -132,17 +132,20 @@ export interface SessionContext {
   officeId?: string;
   tripId?: string;
   revoked: boolean;
+  isAdmin: boolean;
   permissions: readonly string[];
 }
 
 export function createAuthService(sessionService: SessionService = createSessionService()): AuthService {
   return {
-    async issueCredentialsForPhone(input, roleGrant, secret) {
+    async issueCredentialsForPhone(input, roleGrant, secret, options = {}) {
       const session = await sessionService.createSession(
         input.userId,
         roleGrant.role,
         input.companyId,
         input.officeId,
+        undefined,
+        options.isAdmin ?? false,
       );
 
       const credentials = await sessionService.rotateRefreshToken(session.id, secret);
@@ -157,7 +160,7 @@ export function createAuthService(sessionService: SessionService = createSession
           tripId: session.tripId,
         },
         secret,
-        '15m',
+        options.accessTokenLifetime ?? '15m',
       );
 
       return {
@@ -190,6 +193,7 @@ export function createAuthService(sessionService: SessionService = createSession
         officeId: session.officeId,
         tripId: session.tripId,
         revoked: session.revoked,
+        isAdmin: session.isAdmin,
         permissions,
       };
     },
@@ -212,7 +216,7 @@ export function createAuthService(sessionService: SessionService = createSession
           tripId: session.tripId,
         },
         secret,
-        '15m',
+        session.isAdmin ? '5m' : '15m',
       );
 
       return {

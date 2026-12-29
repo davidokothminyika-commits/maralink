@@ -7,7 +7,8 @@ This repository contains the Phase 1 engineering foundation. Read [`AGENTS.md`](
 ## Repository structure
 
 ```text
-client/        React + Vite + TypeScript + Tailwind CSS web application shell
+client/        React + Vite + TypeScript + Tailwind CSS public web application (port 5173)
+admin-client/  Separate React + Vite + TypeScript + Tailwind CSS admin application (port 5174)
 server/        Express + TypeScript API under /api/v1, Prisma schema and migrations
 shared/        Shared TypeScript API contracts, error codes, locale types and Zod schemas
 docs/          Architecture, design, database, security, testing and deployment documents
@@ -59,7 +60,9 @@ Secrets and environment files are never committed.
 
 3. Keep `VITE_API_BASE_URL` in `client/.env` pointing at the API, for example `http://127.0.0.1:4000/api/v1`. Variables prefixed `VITE_` are public in the browser; never put secrets there.
 
-4. Keep the web origin in `CORS_ORIGINS` in `server/.env` (comma-separated, default `http://127.0.0.1:5173`). The browser blocks API responses from origins that are not listed. The browser sends the exact address you opened, so list both `http://127.0.0.1:5173` and `http://localhost:5173` for local development.
+4. Keep the web origin in `CORS_ORIGINS` in `server/.env` (comma-separated, default `http://127.0.0.1:5173`). The browser blocks API responses from origins that are not listed. The browser sends the exact address you opened, so list both `http://127.0.0.1:5173` and `http://localhost:5173` for local development, and `http://127.0.0.1:5174` / `http://localhost:5174` for the admin app.
+
+5. Set `TOTP_ENCRYPTION_KEY` in `server/.env` to a random secret of at least 32 characters. This key encrypts admin authenticator secrets. It is required and must not reuse `AUTH_SECRET`.
 
 Configuration is validated at server startup. Error messages name invalid variables only and never echo values.
 
@@ -134,6 +137,17 @@ npm test               # API tests (Vitest + Supertest, real PostgreSQL readines
 ```
 
 Run the test database migration (section 4) before `npm test`. Tests use the `maralink_test` database configured in `server/vitest.config.ts` and never use production data.
+
+## 6.1 Admin scripts
+
+```bash
+# Create or promote the first Maralink admin
+npm run first-admin -w server -- +2547XXXXXXXX
+
+# Reset an admin's authenticator if they lose their phone and recovery codes
+# (records an admin_totp_reset audit entry; the admin must re-enrol on next login)
+npm run reset-admin-totp -w server -- +2547XXXXXXXX
+```
 
 ## 7. API conventions (foundation)
 

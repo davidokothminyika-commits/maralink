@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useCompanies } from '../useCompanies';
 
 export default function VehiclesPage() {
-  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isAdmin, loading: cLoading, error: cError } = useCompanies();
+  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isPlatform, loading: cLoading, error: cError } = useCompanies();
   const [vehicles, setVehicles] = useState<any[]>([]);
   const [layouts, setLayouts] = useState<any[]>([]);
   const [reg, setReg] = useState('');
@@ -49,7 +49,7 @@ export default function VehiclesPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Vehicles & Seat Layouts</h1>
       <div>
-        {isAdmin ? (
+        {isPlatform ? (
           <>
             <label className="text-sm" htmlFor="vehicles-company">Company</label>
             <select id="vehicles-company" className="ml-2 rounded border p-2" value={companyId} onChange={e => setCompanyId(e.target.value)}>

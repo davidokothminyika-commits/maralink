@@ -1,4 +1,5 @@
 import path from 'node:path';
+import crypto from 'node:crypto';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -21,6 +22,11 @@ const envSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Comma-separated list of browser origins allowed to call the API.
   CORS_ORIGINS: z.string().min(1).default('http://127.0.0.1:5173'),
+  // Separate key used to encrypt TOTP secrets at rest. Required and must not
+  // reuse AUTH_SECRET.
+  TOTP_ENCRYPTION_KEY: z
+    .string()
+    .min(32, 'TOTP_ENCRYPTION_KEY must be at least 32 characters'),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -43,6 +49,11 @@ export function parseEnv(raw: NodeJS.ProcessEnv): Env {
 export function loadEnv(): Env {
   loadDotEnv();
   return parseEnv(process.env);
+}
+
+/** Derive a fixed 32-byte AES-256 key from the separate TOTP_ENCRYPTION_KEY value. */
+export function deriveTotpEncryptionKey(value: string): Buffer {
+  return crypto.createHash('sha256').update(value, 'utf8').digest();
 }
 
 /** Split the comma-separated CORS_ORIGINS value into a clean list of origins. */

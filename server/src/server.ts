@@ -1,4 +1,4 @@
-import { loadEnv, parseCorsOrigins } from './config/env';
+import { deriveTotpEncryptionKey, loadEnv, parseCorsOrigins } from './config/env';
 import { createApp } from './app';
 import { createLogger } from './lib/logger';
 import { prisma } from './lib/prisma';
@@ -13,7 +13,8 @@ async function main(): Promise<void> {
   await seedRolesAndPermissions(prisma);
   await seedInitialLocations(prisma);
 
-  const app = createApp({ logger, allowedOrigins: parseCorsOrigins(env.CORS_ORIGINS) });
+  const totpKey = deriveTotpEncryptionKey(env.TOTP_ENCRYPTION_KEY);
+  const app = createApp({ logger, allowedOrigins: parseCorsOrigins(env.CORS_ORIGINS), totpEncryptionKey: totpKey });
 
   const server = app.listen(env.PORT, env.HOST, () => {
     logger.info(

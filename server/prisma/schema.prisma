@@ -144,6 +144,16 @@ model User {
   /// *
   ///    * When the account was last signed in, if ever.
   lastSignedInAt    DateTime?
+  /// Encrypted TOTP secret (base64 of AES-256-GCM ciphertext).
+  totpSecretEncrypted   String?
+  /// Whether TOTP (authenticator app) is enabled for this account.
+  totpEnabled          Boolean  @default(false)
+  /// Hashed single-use recovery codes (SHA-256 hex).
+  totpRecoveryCodeHashes String[] @default([])
+  /// Consecutive failed TOTP verification attempts.
+  totpFailedAttempts   Int      @default(0)
+  /// TOTP verification is locked until this time after too many failures.
+  totpLockedUntil      DateTime?
   otpVerifications  OtpVerification[]
   refreshTokens     RefreshToken[]
   sessions          Session[]
@@ -233,6 +243,10 @@ model Session {
   tripId        String?
   /// Whether this session is currently revoked.
   revoked       Boolean        @default(false)
+  /// Whether this session is an admin session (created through the admin
+  /// login flow, which requires the second login step). Admin sessions are
+  /// separate from public sessions and use a shorter access-token lifetime.
+  isAdmin       Boolean        @default(false)
   /// *
   ///    * When this session expires (UTC ISO).
   expiresAt     DateTime

@@ -1,0 +1,197 @@
+import { test, expect } from '@playwright/test';
+import { createTestPrisma } from '../../server/tests/test-database';
+import {
+  ADMIN_BASE,
+  attemptAdminTotpLogin,
+  clearOtpRateLimits,
+  generateTotp,
+  loginAdminWithRecoveryCode,
+  loginAdminWithTotpSetup,
+  logout,
+} from './admin-helpers';
+
+const APPROVAL_ADMIN_PHONE = '+254700000010';
+const RECOVERY_ADMIN_PHONE = '+254700000011';
+const LOCKOUT_ADMIN_PHONE = '+254700000012';
+const APPROVAL_COMPANY = 'Admin Browser Approvals Co';
+const APPROVAL_LOCATION = 'Admin Test Stop';
+
+test.beforeEach(async () => {
+  await clearOtpRateLimits();
+});
+
+test.describe('Admin app approvals', () => {
+  test('admin approves company, document, route, fare and location screens', async ({ page, request }) => {
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: APPROVAL_ADMIN_PHONE } });
+    expect(bootstrap.ok()).toBeTruthy();
+
+    const prisma = createTestPrisma();
+    try {
+      const nairobi = await prisma.location.findFirstOrThrow({ where: { name: 'Nairobi' } });
+      const kisumu = await prisma.location.findFirstOrThrow({ where: { name: 'Kisumu' } });
+      const company = await prisma.company.create({
+        data: { name: APPROVAL_COMPANY, status: 'SUBMITTED', isMaralink: false },
+      });
+      await prisma.companyDocument.create({
+        data: {
+          companyId: company.id,
+          type: 'registration_certificate',
+          reference: 'ADMIN-REF-1',
+          status: 'PENDING',
+        },
+      });
+      const route = await prisma.route.create({
+        data: {
+          companyId: company.id,
+          originLocationId: nairobi.id,
+          destinationLocationId: kisumu.id,
+          name: 'Admin Approval Route',
+          status: 'SUBMITTED',
+        },
+      });
+      await prisma.routeStop.createMany({
+        data: [
+          { routeId: route.id, locationId: nairobi.id, sequence: 1, stopType: 'ORIGIN' },
+          { routeId: route.id, locationId: kisumu.id, sequence: 2, stopType: 'DESTINATION' },
+        ],
+      });
+      await prisma.fare.create({
+        data: {
+          companyId: company.id,
+          routeId: route.id,
+          originLocationId: nairobi.id,
+          destinationLocationId: kisumu.id,
+          amount: 1200,
+          currency: 'KES',
+          status: 'SUBMITTED',
+        },
+      });
+      await prisma.location.create({
+        data: { name: APPROVAL_LOCATION, status: 'PENDING' },
+      });
+    } finally {
+      await prisma.$disconnect();
+    }
+
+    await loginAdminWithTotpSetup(page, APPROVAL_ADMIN_PHONE);
+
+    await test.step('approve company', async () => {
+      await page.goto(`${ADMIN_BASE}/companies`);
+      const item = page.locator('li', { hasText: APPROVAL_COMPANY });
+      await expect(item).toContainText('SUBMITTED');
+      await item.getByRole('button', { name: 'Review' }).click();
+      await expect(page.getByText('Company review done')).toBeVisible();
+      await expect(item).toContainText('UNDER_REVIEW');
+      await item.getByRole('button', { name: 'Approve' }).click();
+      await expect(page.getByText('Company approve done')).toBeVisible();
+      await expect(item).toContainText('APPROVED');
+    });
+
+    await test.step('verify document', async () => {
+      await page.goto(`${ADMIN_BASE}/documents`);
+      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
+      const item = page.locator('li', { hasText: 'registration_certificate' }).first();
+      await expect(item).toContainText('ADMIN-REF-1');
+      await item.getByRole('button', { name: 'Review' }).click();
+      await expect(page.getByText('Document review done')).toBeVisible();
+      await expect(item).toContainText('UNDER_REVIEW');
+      await item.getByRole('button', { name: 'Verify' }).click();
+      await expect(page.getByText('Document verify done')).toBeVisible();
+      await expect(item).toContainText('VERIFIED');
+    });
+
+    await test.step('approve route', async () => {
+      await page.goto(`${ADMIN_BASE}/routes`);
+      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
+      const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).first();
+      await expect(item).toContainText('SUBMITTED');
+      await item.getByRole('button', { name: 'Review' }).click();
+      await expect(page.getByText('Route review done')).toBeVisible();
+      await expect(item).toContainText('UNDER_REVIEW');
+      await item.getByRole('button', { name: 'Approve' }).click();
+      await expect(page.getByText('Route approve done')).toBeVisible();
+      await expect(item).toContainText('APPROVED');
+    });
+
+    await test.step('approve fare', async () => {
+      await page.goto(`${ADMIN_BASE}/fares`);
+      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
+      const item = page.locator('li', { hasText: 'KES 1200' }).first();
+      await expect(item).toContainText('SUBMITTED');
+      await item.getByRole('button', { name: 'Review' }).click();
+      await expect(page.getByText('Fare review done')).toBeVisible();
+      await expect(item).toContainText('UNDER_REVIEW');
+      await item.getByRole('button', { name: 'Approve' }).click();
+      await expect(page.getByText('Fare approve done')).toBeVisible();
+      await expect(item).toContainText('APPROVED');
+    });
+
+    await test.step('approve location', async () => {
+      await page.goto(`${ADMIN_BASE}/locations`);
+      const item = page.locator('li', { hasText: APPROVAL_LOCATION });
+      await expect(item).toContainText('PENDING');
+      await item.getByRole('button', { name: 'Approve' }).click();
+      await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+      await expect(item).toContainText('APPROVED');
+    });
+  });
+});
+
+test.describe('Admin authenticator recovery codes', () => {
+  test('a recovery code logs in once and cannot be reused', async ({ page, request }) => {
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: RECOVERY_ADMIN_PHONE } });
+    expect(bootstrap.ok()).toBeTruthy();
+
+    const { recoveryCodes } = await loginAdminWithTotpSetup(page, RECOVERY_ADMIN_PHONE);
+    expect(recoveryCodes).toHaveLength(10);
+
+    await logout(page);
+
+    await test.step('log in with a recovery code', async () => {
+      await loginAdminWithRecoveryCode(page, RECOVERY_ADMIN_PHONE, recoveryCodes[0]!);
+      await expect(page).toHaveURL(`${ADMIN_BASE}/admin/users`);
+      await expect(page.getByRole('heading', { name: 'Admin Users' })).toBeVisible();
+    });
+
+    await logout(page);
+
+    await test.step('the used recovery code is rejected', async () => {
+      await loginAdminWithRecoveryCode(page, RECOVERY_ADMIN_PHONE, recoveryCodes[0]!);
+      await expect(page.getByText('Invalid TOTP code')).toBeVisible();
+      await expect(page).toHaveURL(`${ADMIN_BASE}/login`);
+    });
+  });
+});
+
+test.describe('Admin authenticator lockout', () => {
+  test('five failed TOTP attempts lock further TOTP login', async ({ page, request }) => {
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: LOCKOUT_ADMIN_PHONE } });
+    expect(bootstrap.ok()).toBeTruthy();
+
+    const { secret } = await loginAdminWithTotpSetup(page, LOCKOUT_ADMIN_PHONE);
+    await logout(page);
+
+    const correct = generateTotp(secret);
+    const wrong = correct === '000000' ? '111111' : '000000';
+
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await attemptAdminTotpLogin(page, LOCKOUT_ADMIN_PHONE, wrong);
+      await expect(page.getByText('Invalid TOTP code')).toBeVisible();
+    }
+
+    const prisma = createTestPrisma();
+    try {
+      const user = await prisma.user.findUniqueOrThrow({ where: { phone: LOCKOUT_ADMIN_PHONE } });
+      expect(user.totpFailedAttempts).toBe(5);
+      expect(user.totpLockedUntil).not.toBeNull();
+    } finally {
+      await prisma.$disconnect();
+    }
+
+    await test.step('locked account rejects even a valid TOTP code', async () => {
+      await attemptAdminTotpLogin(page, LOCKOUT_ADMIN_PHONE, generateTotp(secret));
+      await expect(page.getByText('TOTP verification is temporarily locked')).toBeVisible();
+      await expect(page).toHaveURL(`${ADMIN_BASE}/login`);
+    });
+  });
+});

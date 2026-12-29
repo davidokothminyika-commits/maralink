@@ -20,6 +20,7 @@ export interface SessionService {
     companyId?: string,
     officeId?: string,
     tripId?: string,
+    isAdmin?: boolean,
   ): Promise<SessionRecord>;
 
   /**
@@ -66,6 +67,7 @@ export interface SessionRecord {
   officeId?: string;
   tripId?: string;
   revoked: boolean;
+  isAdmin: boolean;
   expiresAt: Date;
   createdAt: Date;
 }
@@ -85,6 +87,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
       companyId,
       officeId,
       tripId,
+      isAdmin = false,
     ) {
       const now = new Date();
       // Session expiry is a configuration decision. We set a placeholder
@@ -99,6 +102,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
           companyId,
           officeId,
           tripId,
+          isAdmin,
           expiresAt,
         },
       });
@@ -111,6 +115,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         officeId: session.officeId ?? undefined,
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
+        isAdmin: session.isAdmin,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
@@ -136,6 +141,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         officeId: session.officeId ?? undefined,
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
+        isAdmin: session.isAdmin,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
@@ -161,6 +167,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         officeId: session.officeId ?? undefined,
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
+        isAdmin: session.isAdmin,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };

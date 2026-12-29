@@ -355,8 +355,8 @@ test.describe('Phase 4 passenger booking and seat map', () => {
   test('search, seat selection, double click hold, pending payment and booking detail', async ({ page }) => {
     await loginWithPhone(page, OUTBOUND_PHONE);
     await page.goto('/search');
-    await page.getByLabel('Origin').selectOption({ label: 'Nairobi' });
-    await page.getByLabel('Destination').selectOption({ label: 'Kisumu' });
+    await page.getByLabel('Origin', { exact: true }).selectOption({ label: 'Nairobi' });
+    await page.getByLabel('Destination', { exact: true }).selectOption({ label: 'Kisumu' });
     await page.getByLabel('Travel date').fill(SEARCH_DATE);
     await page.getByRole('button', { name: 'Search trips' }).click();
     const result = page.locator('li', { hasText: 'Phase4 E2E Outbound Co' });
@@ -463,8 +463,8 @@ test.describe('Phase 4 passenger booking and seat map', () => {
   test('return journey creates two linked bookings with different operators', async ({ page }) => {
     await loginWithPhone(page, RETURN_PHONE);
     await page.goto('/search');
-    await page.getByLabel('Origin').selectOption({ label: 'Nairobi' });
-    await page.getByLabel('Destination').selectOption({ label: 'Kisumu' });
+    await page.getByLabel('Origin', { exact: true }).selectOption({ label: 'Nairobi' });
+    await page.getByLabel('Destination', { exact: true }).selectOption({ label: 'Kisumu' });
     await page.getByLabel('Travel date').fill(SEARCH_DATE);
     await page.getByLabel('Journey type').selectOption('RETURN');
     await page.getByLabel('Return date').fill(RETURN_DATE);

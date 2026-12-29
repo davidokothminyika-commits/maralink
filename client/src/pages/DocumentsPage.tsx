@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useCompanies } from '../useCompanies';
 
 export default function DocumentsPage() {
-  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isAdmin, loading: cLoading, error: cError } = useCompanies();
+  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isPlatform, loading: cLoading, error: cError } = useCompanies();
   const [docs, setDocs] = useState<any[]>([]);
   const [type, setType] = useState('registration_certificate');
   const [reference, setReference] = useState('');
@@ -42,7 +42,7 @@ export default function DocumentsPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Company Documents</h1>
       <div>
-        {isAdmin ? (
+        {isPlatform ? (
           <>
             <label className="text-sm" htmlFor="documents-company">Company</label>
             <select id="documents-company" className="ml-2 rounded border p-2" value={companyId} onChange={e => setCompanyId(e.target.value)}>

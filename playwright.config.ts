@@ -21,14 +21,25 @@ export default {
         PORT: '4000',
         HOST: '127.0.0.1',
         LOG_LEVEL: 'warn',
-        CORS_ORIGINS: 'http://127.0.0.1:5173,http://localhost:5173',
+        CORS_ORIGINS: 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174',
         ENABLE_DEV_TOOLS: 'true',
+        TOTP_ENCRYPTION_KEY: 'playwright-e2e-totp-encryption-key-not-for-production',
       },
     },
     {
       command: 'node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173',
       cwd: './client',
       url: 'http://127.0.0.1:5173',
+      reuseExistingServer: false,
+      timeout: 120000,
+      env: {
+        VITE_API_BASE_URL: '/api/v1',
+      },
+    },
+    {
+      command: 'node ../node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174',
+      cwd: './admin-client',
+      url: 'http://127.0.0.1:5174',
       reuseExistingServer: false,
       timeout: 120000,
       env: {

@@ -85,6 +85,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps) {
       officeId: session.officeId,
       tripId: session.tripId,
       revoked: session.revoked,
+      isAdmin: session.isAdmin,
       permissions,
     };
 
@@ -97,4 +98,34 @@ declare module 'express-serve-static-core' {
   interface Request {
     auth?: SessionContext;
   }
+}
+
+/**
+ * Middleware that requires an admin session.
+ *
+ * It first runs the normal authentication check (token verification + active
+ * session lookup), then requires that the session was created through the admin
+ * login flow (isAdmin === true). Passengers and operators therefore cannot
+ * reach admin endpoints even if their token carries other permissions.
+ */
+export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
+  const auth = createAuthMiddleware(deps);
+  return (req: Request, res: Response, next: NextFunction) => {
+    auth(req, res, (err?: unknown) => {
+      if (err) {
+        return next(err);
+      }
+      const context = req.auth;
+      if (!context || !context.isAdmin) {
+        return next(
+          new AppError(
+            ERROR_CODES.FORBIDDEN,
+            'Admin access requires an admin session',
+            403,
+          ),
+        );
+      }
+      next();
+    });
+  };
 }

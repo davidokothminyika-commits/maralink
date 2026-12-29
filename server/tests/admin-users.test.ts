@@ -75,6 +75,7 @@ describe('admin user management', () => {
       { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
       { role: 'MARALINK_ADMIN', permissions: [] },
       TEST_AUTH_SECRET,
+      { isAdmin: true },
     );
     adminAccessToken = adminCredentials.accessToken;
   });

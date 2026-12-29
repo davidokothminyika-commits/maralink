@@ -356,5 +356,47 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
     },
   );
 
+  // Promote an existing user to Maralink admin (admin only, audited).
+  router.post(
+    '/users/:id/make-admin',
+    authMiddleware,
+    adminOnly,
+    async (req, res, next) => {
+      try {
+        const id = req.params.id;
+        const user = await deps.prisma.user.findUnique({ where: { id } });
+        if (!user) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
+        }
+        let company = await deps.prisma.company.findFirst({ where: { isMaralink: true } });
+        if (!company) {
+          company = await deps.prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' } });
+        }
+        const role = await deps.prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
+        let assignment = await deps.prisma.staffAssignment.findFirst({ where: { userId: user.id, roleId: role.id } });
+        if (!assignment) {
+          assignment = await deps.prisma.staffAssignment.create({
+            data: { userId: user.id, companyId: company.id, roleId: role.id, active: true },
+          });
+        } else {
+          await deps.prisma.staffAssignment.update({ where: { id: assignment.id }, data: { active: true } });
+        }
+        await auditService.record({
+          action: 'admin_created',
+          category: 'admin',
+          actorUserId: req.auth!.userId,
+          actorRole: req.auth!.role,
+          resourceType: 'User',
+          resourceId: user.id,
+          companyId: company.id,
+          summary: 'Promoted user ' + id + ' to MARALINK_ADMIN',
+        });
+        return res.json({ data: { userId: user.id, role: 'MARALINK_ADMIN' } });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   return router;
 }

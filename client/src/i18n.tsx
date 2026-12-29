@@ -8,7 +8,7 @@ const foundation = {
     'app.tagline': 'Safari Nywee',
     'shell.heading': 'Maralink foundation',
     'shell.description':
-      'The web application shell is running. Passenger, operator, admin and boarding features arrive in later phases.',
+      'The web application shell is running. Passenger, operator and boarding features arrive in later phases.',
     'language.toggle': 'Switch language',
     'language.current': 'Language: English',
     'api.heading': 'API status',

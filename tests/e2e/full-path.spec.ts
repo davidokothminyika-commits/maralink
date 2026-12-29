@@ -1,5 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
+import {
+  ADMIN_BASE,
+  loginAdminWithTotp,
+  loginAdminWithTotpSetup,
+} from './admin-helpers';
 
 const ADMIN_PHONE = '+254700000001';
 const ADMIN_SESSION_PHONE = '+254700000002';
@@ -21,15 +26,15 @@ async function getDevCode(page: Page, phone: string): Promise<string> {
   return code as unknown as string;
 }
 
-async function loginWithPhone(page: Page, phone: string) {
-  await page.goto('/login');
+async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.1:5173') {
+  await page.goto(base + '/login');
   await page.getByPlaceholder('Phone (+254...)').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await getDevCode(page, phone);
   await page.getByPlaceholder('OTP code').fill(code);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
+  await expect(page).toHaveURL(base + '/');
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
@@ -62,6 +67,7 @@ test.describe('Full operator path', () => {
   });
 
   test('register operator, apply, upload document, approve, vehicle, route, fare, trip', async ({ page }) => {
+    let adminSecret = '';
     await test.step('1. register operator', async () => {
       await loginWithPhone(page, OPERATOR_PHONE);
     });
@@ -83,8 +89,9 @@ test.describe('Full operator path', () => {
 
     await test.step('4. admin reviews and approves company', async () => {
       await logout(page);
-      await loginWithPhone(page, ADMIN_PHONE);
-      await page.goto('/companies');
+      const setup = await loginAdminWithTotpSetup(page, ADMIN_PHONE);
+      adminSecret = setup.secret;
+      await page.goto(`${ADMIN_BASE}/companies`);
       const item = page.locator('li', { hasText: COMPANY_NAME });
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Company review done')).toBeVisible();
@@ -107,8 +114,8 @@ test.describe('Full operator path', () => {
 
     await test.step('6. admin verifies document', async () => {
       await logout(page);
-      await loginWithPhone(page, ADMIN_PHONE);
-      await page.goto('/documents');
+      await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
+      await page.goto(`${ADMIN_BASE}/documents`);
       await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'registration_certificate' }).first();
       await expect(item).toContainText('REF123');
@@ -151,8 +158,8 @@ test.describe('Full operator path', () => {
 
     await test.step('9. admin reviews and approves route', async () => {
       await logout(page);
-      await loginWithPhone(page, ADMIN_PHONE);
-      await page.goto('/routes');
+      await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
+      await page.goto(`${ADMIN_BASE}/routes`);
       await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).first();
       await expect(item).toBeVisible();
@@ -184,8 +191,8 @@ test.describe('Full operator path', () => {
 
     await test.step('11. admin reviews and approves fare', async () => {
       await logout(page);
-      await loginWithPhone(page, ADMIN_PHONE);
-      await page.goto('/fares');
+      await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
+      await page.goto(`${ADMIN_BASE}/fares`);
       await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'KES 1500' }).first();
       await expect(item).toBeVisible();
@@ -207,8 +214,9 @@ test.describe('Full operator path', () => {
       await page.getByLabel('Seat layout').selectOption({ label: 'Layout' });
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      tomorrow.setHours(8, 0, 0, 0);
-      await page.getByLabel('Departure').fill(tomorrow.toISOString());
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const departureLocal = `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T08:00`;
+      await page.getByLabel('Departure').fill(departureLocal);
       await page.getByRole('button', { name: 'Create trip' }).click();
       await expect(page.getByText('Trip created')).toBeVisible();
       const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).first();
@@ -274,10 +282,10 @@ test.describe('Admin session and token refresh', () => {
   });
 
   test('admin users page loads with token and survives an expired access token', async ({ page }) => {
-    await loginWithPhone(page, ADMIN_SESSION_PHONE);
+    const { secret } = await loginAdminWithTotpSetup(page, ADMIN_SESSION_PHONE);
 
     await test.step('admin users list loads', async () => {
-      await page.goto('/admin/users');
+      await page.goto(`${ADMIN_BASE}/admin/users`);
       await expect(page.getByRole('heading', { name: 'Admin Users' })).toBeVisible();
       await expect(page.locator('li', { hasText: ADMIN_SESSION_PHONE })).toBeVisible();
       await expect(page.getByText('Session expired')).toHaveCount(0);
@@ -288,7 +296,10 @@ test.describe('Admin session and token refresh', () => {
       await page.reload();
       await expect(page.getByRole('heading', { name: 'Admin Users' })).toBeVisible();
       await expect(page.locator('li', { hasText: ADMIN_SESSION_PHONE })).toBeVisible();
-      await expect(page).toHaveURL('http://127.0.0.1:5173/admin/users');
+      await expect(page).toHaveURL(`${ADMIN_BASE}/admin/users`);
+      // The admin can still log in again with the same authenticator secret.
+      await logout(page);
+      await loginAdminWithTotp(page, ADMIN_SESSION_PHONE, secret);
     });
   });
 });

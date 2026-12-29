@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useCompanies } from '../useCompanies';
 
 export default function TripsPage() {
-  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isAdmin, loading: cLoading, error: cError } = useCompanies();
+  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isPlatform, loading: cLoading, error: cError } = useCompanies();
   const [trips, setTrips] = useState<any[]>([]);
   const [routes, setRoutes] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
@@ -39,7 +39,8 @@ export default function TripsPage() {
   async function create() {
     setSaving(true); setMsg(''); setError('');
     try {
-      await api(`/companies/${companyId}/trips`, { method: 'POST', body: JSON.stringify({ routeId, vehicleId, seatLayoutId: layoutId, departureAt: departure }) });
+      const departureAt = new Date(departure).toISOString();
+      await api(`/companies/${companyId}/trips`, { method: 'POST', body: JSON.stringify({ routeId, vehicleId, seatLayoutId: layoutId, departureAt }) });
       setMsg('Trip created');
       await load();
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
@@ -57,7 +58,7 @@ export default function TripsPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Trips</h1>
       <div>
-        {isAdmin ? (
+        {isPlatform ? (
           <>
             <label className="text-sm" htmlFor="trips-company">Company</label>
             <select id="trips-company" className="ml-2 rounded border p-2" value={companyId} onChange={e => setCompanyId(e.target.value)}>
@@ -84,7 +85,10 @@ export default function TripsPage() {
           <option value="">Seat layout</option>
           {layouts.map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </select>
-        <input className="rounded border p-2" aria-label="Departure" placeholder="Departure ISO" value={departure} onChange={e => setDeparture(e.target.value)} />
+        <label className="flex items-center gap-2 text-sm">
+          Departure
+          <input type="datetime-local" className="rounded border p-2" aria-label="Departure date and time" value={departure} onChange={e => setDeparture(e.target.value)} />
+        </label>
         <button onClick={create} disabled={saving || !companyId || !routeId || !vehicleId || !layoutId || !departure} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{saving ? 'Saving...' : 'Create trip'}</button>
       </div>
       {msg && <p className="text-sm text-green-600">{msg}</p>}

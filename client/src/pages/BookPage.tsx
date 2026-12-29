@@ -8,6 +8,7 @@ import { dateInputValue, formatDateTime, formatMoney } from '../format';
 import HoldCountdown from '../HoldCountdown';
 import { useLocale, t } from '../i18n';
 import SeatMap, { normalizeLayoutSeats } from '../SeatMap';
+import ProgressSteps from '../ProgressSteps';
 
 type LegKind = 'outbound' | 'return' | 'connection';
 
@@ -370,12 +371,18 @@ export default function BookPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-display font-semibold text-text">{t(locale, 'book.chooseSeats.title')}</h1>
-        <p className="text-sm text-muted">
-          {passengerCount} passenger{passengerCount === 1 ? '' : 's'} · select one seat per passenger on each leg.
-        </p>
+    <div className="space-y-6 pb-[max(8rem,env(safe-area-inset-bottom))]">
+      <ProgressSteps current="seats" loggedIn={!!user} />
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand">
+          <Users size={22} aria-hidden="true" />
+        </span>
+        <div>
+          <h1 className="font-display text-display text-text">{t(locale, 'book.chooseSeats.title')}</h1>
+          <p className="font-body text-body text-muted">
+            {passengerCount} passenger{passengerCount === 1 ? '' : 's'} · select one seat per passenger on each leg.
+          </p>
+        </div>
       </div>
 
       {notice && (
@@ -409,7 +416,7 @@ export default function BookPage() {
         return (
           <section
             key={leg.id}
-            className="rounded-large border border-border bg-surface p-4 shadow-card sm:p-6"
+            className="rounded-large border border-transparent bg-surface p-5 shadow-card sm:p-6 hover:border-brand"
             aria-label={`${leg.label} leg`}
           >
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -713,7 +720,7 @@ export default function BookPage() {
           )}
         </div>
 
-        <div className="mt-4">
+        <div className="fixed bottom-0 left-1/2 z-20 w-full max-w-5xl -translate-x-1/2 border-t border-border bg-surface px-4 py-3 shadow-float backdrop-blur" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
           <button
             type="button"
             onClick={holdSeats}

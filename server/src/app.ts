@@ -1,4 +1,5 @@
 import express, { type Express } from 'express';
+import crypto from 'node:crypto';
 import { API_BASE_PATH } from '@maralink/shared';
 import type pino from 'pino';
 import { createLogger } from './lib/logger';
@@ -28,6 +29,9 @@ export interface CreateAppOptions {
   /** OTP provider to use for delivery. A mock provider is used in development
    * only; production must refuse to start with it. */
   otpProvider?: import('./lib/otp-provider').OtpProviderAdapter;
+  /** Separate 32-byte key used to encrypt TOTP secrets at rest. Must come from
+   * TOTP_ENCRYPTION_KEY, never from AUTH_SECRET. Required in production. */
+  totpEncryptionKey?: Buffer;
   /** When true, the app has already asserted that it is safe to start. This is
    * used by the production start gate so the gate can be run once at bootstrap
    * and the app can be created many times in tests without re-checking. */
@@ -44,12 +48,20 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createCorsMiddleware(options.allowedOrigins ?? DEFAULT_CORS_ORIGINS));
   app.use(express.json({ limit: '100kb' }));
 
+  const authSecret = options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8');
+  const devTotpKey = crypto.createHash('sha256').update('dev-totp-key-do-not-use-in-production', 'utf8').digest();
+  const totpEncryptionKey = options.totpEncryptionKey ?? (process.env.NODE_ENV === 'production' ? undefined : devTotpKey);
+  if (!totpEncryptionKey) {
+    throw new Error('TOTP_ENCRYPTION_KEY is required in production');
+  }
+
   const v1 = createV1Router({
     version: options.version ?? APP_VERSION,
     checkDatabase: databaseCheck,
     prisma,
-    authSecret: options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8'),
+    authSecret,
     otpProvider: options.otpProvider ?? new MockOtpProvider(),
+    totpEncryptionKey,
   });
 
   const devToolsEnabled =
@@ -105,6 +117,7 @@ export function assertStartupSafe(options: {
   nodeEnv?: string;
   otpProvider?: import('./lib/otp-provider').OtpProviderAdapter;
   authSecret?: Buffer;
+  totpEncryptionKey?: Buffer;
 }): void {
   if (options.nodeEnv === 'production') {
     if (options.otpProvider instanceof MockOtpProvider) {
@@ -116,6 +129,12 @@ export function assertStartupSafe(options: {
     if (!options.authSecret || options.authSecret.length < 32) {
       throw new Error(
         'Production startup refused: AUTH_SECRET must be set to a secure value of at least 32 bytes.',
+      );
+    }
+
+    if (!options.totpEncryptionKey || options.totpEncryptionKey.length < 32) {
+      throw new Error(
+        'Production startup refused: TOTP_ENCRYPTION_KEY must be set to a secure value of at least 32 bytes.',
       );
     }
   }

@@ -14,7 +14,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "first-admin": "tsx src/scripts/create-first-admin.ts",
+    "reset-admin-totp": "tsx src/scripts/reset-admin-totp.ts"
   },
   "dependencies": {
     "@maralink/shared": "*",

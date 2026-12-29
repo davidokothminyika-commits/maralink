@@ -32,7 +32,7 @@ export default function LocationsPage() {
       <h1 className="text-2xl font-semibold">Locations</h1>
       <div className="flex gap-2">
         <input className="rounded border p-2" placeholder="New location" value={name} onChange={e => setName(e.target.value)} />
-        <button onClick={create} disabled={saving} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{saving ? 'Saving...' : 'Create (admin)'}</button>
+        <button onClick={create} disabled={saving} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{saving ? 'Saving...' : 'Create'}</button>
       </div>
       {msg && <p className="text-sm text-green-600">{msg}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}

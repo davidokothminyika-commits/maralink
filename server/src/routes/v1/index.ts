@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { createHealthRouter, type HealthRouterDeps } from './health';
 import { createAuthRouter, type AuthRouterDeps } from './auth';
+import { createAdminSessionMiddleware } from '../../middleware/auth';
 import { createCompaniesRouter, type CompaniesRouterDeps } from './companies';
 import { createCompanyDocumentsRouter, type CompanyDocumentsRouterDeps } from './company-documents';
 import { createAdminUsersRouter, type AdminUsersRouterDeps } from './admin-users';
+import { createAdminAuthRouter, type AdminAuthRouterDeps } from './admin-auth';
 import { createLocationsRouter, type LocationsRouterDeps } from './locations';
 import { createVehiclesRouter, type VehiclesRouterDeps } from './vehicles';
 import { createRoutesRoutesRouter, type RoutesRoutesRouterDeps } from './routes-routes';
@@ -11,7 +13,7 @@ import { createTripsRouter, type TripsRouterDeps } from './trips';
 import { createFaresRouter, type FaresRouterDeps } from './fares';
 import { createBookingsRouter, type BookingsRouterDeps } from './bookings';
 
-export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps & BookingsRouterDeps;
+export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps & BookingsRouterDeps & { totpEncryptionKey: Buffer };
 
 /** All versioned API routes for /api/v1. Feature modules plug in here in later phases. */
 export function createV1Router(deps: V1RouterDeps): Router {
@@ -20,7 +22,8 @@ export function createV1Router(deps: V1RouterDeps): Router {
   router.use('/auth', createAuthRouter(deps));
   router.use('/companies', createCompaniesRouter(deps));
   router.use('/companies', createCompanyDocumentsRouter(deps));
-  router.use('/admin', createAdminUsersRouter(deps));
+  router.use('/admin/auth', createAdminAuthRouter({ ...(deps as AdminAuthRouterDeps), totpEncryptionKey: deps.totpEncryptionKey }));
+  router.use('/admin', createAdminSessionMiddleware(deps), createAdminUsersRouter(deps));
   router.use('/locations', createLocationsRouter(deps));
   router.use('', createVehiclesRouter(deps));
   router.use('', createRoutesRoutesRouter(deps));

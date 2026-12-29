@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useCompanies } from '../useCompanies';
 
 export default function FaresPage() {
-  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isAdmin, loading: cLoading, error: cError } = useCompanies();
+  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isPlatform, loading: cLoading, error: cError } = useCompanies();
   const [fares, setFares] = useState<any[]>([]);
   const [routes, setRoutes] = useState<any[]>([]);
   const [routeId, setRouteId] = useState('');
@@ -61,7 +61,7 @@ export default function FaresPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Fares</h1>
       <div>
-        {isAdmin ? (
+        {isPlatform ? (
           <>
             <label className="text-sm" htmlFor="fares-company">Company</label>
             <select id="fares-company" className="ml-2 rounded border p-2" value={companyId} onChange={e => setCompanyId(e.target.value)}>
