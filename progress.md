@@ -156,7 +156,7 @@ Verification performed (27 Dec 2026, local, PostgreSQL 18.6 on port 55432):
 - Prisma migration applied to `maralink_dev` and `maralink_test` with `prisma migrate dev` / `prisma migrate deploy`.
 
 Not completed / deferred:
-- CI configuration (owner instructed to defer) and branch strategy/remote hosting decision.
+- CI configuration added on branch `ci/github-actions` (GitHub Actions; not yet executed in GitHub Actions; no commit). Branch strategy and remote hosting decision still open.
 - Client UI was built but not visually reviewed in a browser by the agent; owner should view it.
 - No business modules, authentication, authorization or audit logging (Phase 2+).
 
@@ -355,6 +355,7 @@ Phase 1 is implemented and verified locally; it awaits owner review before Phase
 | 1.6 | 28 Dec 2026 | Added pre-approval onboarding guard tests (applicant cannot add vehicles, layouts, routes, fares or trips; cannot approve own company; cannot see other companies; OPERATOR_ADMIN role survives logout/login) in unit and browser suites. Added explicit approved-company check for trip creation. Added shared test-database guard that refuses any database not named `maralink_test` even when `DATABASE_URL` is set. Unit and browser tests now reset and clean the test database so they pass in any order. Verified: type check and lint pass; 128 unit tests pass; 4 Playwright tests pass; unit tests also pass after browser tests; non-test `DATABASE_URL` runs refuse with exit code 1. No commit; not deployed. |
 | 1.7 | 29 Dec 2026 | Added separate admin app (`admin-client/`) with TOTP setup/login, recovery codes, lockout, and screens for companies, documents, locations, routes, fares and admin users; required separate `TOTP_ENCRYPTION_KEY` with legacy AUTH_SECRET-key fallback and re-encryption; added `reset-admin-totp` server script with `admin_totp_reset` audit entry; added browser tests for admin approvals, recovery codes and lockout; added unit tests for legacy key fallback and reset. Verified locally: type check, lint, 158 unit tests and 15 browser tests pass. No commit; not deployed. |
 | 1.8 | 29 Dec 2026 | Added Phase 9 work package 15 in `roadmap.md`: review query performance and indexes, then add caching for public reference data only if measurements show it is needed. Never cache availability, bookings, payments, sessions or permissions. Documentation only; no code changes, no commit. |
+| 1.9 | 29 Dec 2026 | Added GitHub Actions CI workflow on branch `ci/github-actions` (`.github/workflows/ci.yml`): runs on pull requests and pushes to main; install, typecheck, lint, build, migrate deploy on an empty PostgreSQL database, unit tests, browser tests; test-only values generated in CI; browser report uploaded on failure; no deployment. Updated `playwright.config.ts` to emit an HTML report in CI. Not committed; not executed in GitHub Actions. |
 
 ---
 

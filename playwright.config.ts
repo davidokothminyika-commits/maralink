@@ -7,21 +7,25 @@ export default {
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list']],
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
   webServer: [
     {
-      command: 'node ../node_modules/typescript/bin/tsc -p tsconfig.build.json && node dist/server.js',
+      command:
+        'node ../node_modules/typescript/bin/tsc -p tsconfig.build.json && node dist/server.js',
       cwd: './server',
       url: 'http://127.0.0.1:4000/api/v1/health',
       reuseExistingServer: false,
       timeout: 120000,
       env: {
-        DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://postgres@127.0.0.1:55432/maralink_test?schema=public',
+        DATABASE_URL:
+          process.env.DATABASE_URL ??
+          'postgresql://postgres@127.0.0.1:55432/maralink_test?schema=public',
         NODE_ENV: 'development',
         PORT: '4000',
         HOST: '127.0.0.1',
         LOG_LEVEL: 'warn',
-        CORS_ORIGINS: 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174',
+        CORS_ORIGINS:
+          'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174',
         ENABLE_DEV_TOOLS: 'true',
         TOTP_ENCRYPTION_KEY: 'playwright-e2e-totp-encryption-key-not-for-production',
       },
