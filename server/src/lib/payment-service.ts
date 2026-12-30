@@ -108,6 +108,13 @@ export async function applyProviderResult(
   const payment = await prisma.payment.findUnique({ where: { id: paymentId }, include: { booking: true } });
   if (!payment) throw new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404);
 
+  if (providerResult.indeterminate) {
+    // The provider could not determine the status (for example the STK push
+    // is still processing and the status query found no transaction). Do not
+    // mark the payment failed or confirmed from an indeterminate result.
+    return prisma.payment.findUnique({ where: { id: payment.id } });
+  }
+
   const amountMatch = !providerResult.amount || providerResult.amount === String(payment.amount);
   const phoneMatch = !providerResult.phone || providerResult.phone === payment.phone;
 
@@ -262,7 +269,7 @@ export async function processCallback(
     }
   } else {
     checkoutRequestId = payload?.checkoutRequestId ?? payload?.CheckoutRequestID ?? '';
-    resultCode = String(payload?.resultCode ?? payload?.ResultCode ?? '0');
+    resultCode = String(payload?.resultCode ?? payload?.ResultCode ?? '');
     resultDesc = payload?.resultDesc ?? payload?.ResultDesc ?? '';
     amount = payload?.amount !== undefined ? String(payload.amount) : undefined;
     phone = payload?.phone !== undefined ? String(payload.phone) : undefined;
@@ -293,26 +300,55 @@ export async function processCallback(
     }
   }
 
-  // Confirm with provider status query.
-  let statusResult: QueryStatusResult;
+  // The provider status query is the authoritative check. A null or
+  // indeterminate statusResult means the query could not determine the
+  // outcome (for example the STK push is still processing); that is never
+  // treated as proof of success or failure on its own.
+  let statusResult: QueryStatusResult | null = null;
   try {
     statusResult = await provider.queryStatus(checkoutRequestId);
   } catch {
-    statusResult = { resultCode: '1', resultDesc: 'Status query failed' };
+    statusResult = null;
   }
-  // Prefer callback amount/phone if provider query omits them.
-  if (amount && !statusResult.amount) statusResult.amount = amount;
-  if (phone && !statusResult.phone) statusResult.phone = phone;
-  if (mpesaReceipt && !statusResult.mpesaReceiptNumber) statusResult.mpesaReceiptNumber = mpesaReceipt;
 
-  // If callback says failure, force failure.
-  if (resultCode !== '0' && resultCode !== '') {
-    statusResult = { ...statusResult, resultCode, resultDesc };
+  if (statusResult && !statusResult.indeterminate) {
+    // Definitive provider result. Prefer callback amount/phone/receipt when
+    // the query omits them.
+    if (amount && !statusResult.amount) statusResult.amount = amount;
+    if (phone && !statusResult.phone) statusResult.phone = phone;
+    if (mpesaReceipt && !statusResult.mpesaReceiptNumber) statusResult.mpesaReceiptNumber = mpesaReceipt;
+    // An explicit failure callback forces failure even when the query would
+    // otherwise report success (for example a user-cancellation callback).
+    if (resultCode !== '' && resultCode !== '0') {
+      statusResult = { ...statusResult, resultCode, resultDesc: resultDesc || statusResult.resultDesc };
+    }
+  } else if (resultCode !== '' && resultCode !== '0') {
+    // The query is indeterminate, but the callback carries an explicit
+    // FAILURE result. Failure never confirms a booking or issues tickets, so
+    // it is safe to record the failed attempt.
+    statusResult = {
+      resultCode,
+      resultDesc: resultDesc || 'Payment failed',
+      amount,
+      phone,
+      mpesaReceiptNumber: mpesaReceipt,
+    };
+  } else {
+    // The query is indeterminate (or failed) and the callback is absent or
+    // claims SUCCESS. Never confirm a booking from a callback alone: a forged
+    // or early success callback must not issue tickets. Leave the payment
+    // PENDING and the event unprocessed; the client status poll and the
+    // reconciliation job re-query the provider and resolve the payment once
+    // the provider returns a definitive result.
+    return;
   }
+
+  if (!statusResult) return;
 
   await applyProviderResult(prisma, payment.id, statusResult, ticketSigningKey);
 
-  if (providerEventId) {
+  // Only a definitive result reaches this point; mark the event processed.
+  if (providerEventId && !statusResult.indeterminate) {
     await prisma.paymentProviderEvent.updateMany({
       where: { providerEventId },
       data: { processed: true },

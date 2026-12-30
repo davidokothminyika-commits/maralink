@@ -142,12 +142,16 @@ Modules should expose application services rather than directly manipulating ano
 
 ### 6.3 Payment callback workflow
 - Verify provider authenticity and callback integrity.
+- The Daraja callback URL carries an unguessable per-environment secret path segment (`PAYMENT_CALLBACK_SECRET`, at least 32 random characters). The endpoint is `/api/v1/payments/mpesa/callback/<secret>`; missing or wrong secrets return `404` and create no event. The secret is never logged — request-path logging redacts the segment — and `server/.env` is git-ignored. This capability URL is the Phase 5 callback authentication control; it does not replace Daraja signature verification where the provider supports it.
 - Persist provider event evidence securely.
 - Deduplicate using provider transaction/event identifiers.
 - Apply state changes idempotently.
 - Never trust client-reported payment success.
+- Never confirm a booking from a callback alone. A success callback whose provider status query is indeterminate leaves the payment `PENDING` and the callback event unprocessed; the client status poll and the 30-second reconciliation job re-query the provider, and confirmation/ticket issuance happens only after a definitive successful status query. Indeterminate covers a 404/unparseable/no-result query and the live sandbox interim response HTTP 200 `ResultCode 4999` "The transaction is still under processing"; terminal codes such as 0 (success), 1032 (cancelled) and 1037 (DS timeout) are definitive. An explicit failure callback may record a failed attempt because failure never confirms a booking.
+- The Daraja adapter normalizes the stored E.164 phone to the digits-only MSISDN Daraja requires for `PartyA`/`PhoneNumber` (`+254700000000` and `0700000000` → `254700000000`); sending the leading `+` is rejected with HTTP 400 `400.002.02` "Invalid PhoneNumber".
 - If callbacks are missing or delayed, query provider status.
 - Keep reconciliation capable of comparing internal records with provider records.
+- Cache the Daraja OAuth access token until near its `expires_in` expiry and coalesce concurrent token requests; status polling backs off after the first ~10 seconds and the client shows a "still confirming" state after ~2 minutes without treating the wait as failure.
 
 ### 6.4 Offline boarding workflow
 1. Authorized staff authenticate online and select an assigned trip.

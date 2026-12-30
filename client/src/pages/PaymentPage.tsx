@@ -9,6 +9,23 @@ import { formatMoney } from '../format';
 
 type Stage = 'idle' | 'initiating' | 'waiting' | 'success' | 'failed';
 
+/** Fast poll interval while the STK push is being delivered/confirmed. */
+const FAST_POLL_MS = 2_000;
+/** Polling starts backing off after the first ~10 seconds. */
+const SLOW_DOWN_AFTER_MS = 10_000;
+/** Once the wait passes ~2 minutes, show the "still confirming" reassurance. */
+const STILL_CONFIRMING_AFTER_MS = 120_000;
+
+/** Backoff schedule for status polling: 2s for the first ~10s, then slower,
+ * capped at 10s, so a long-running STK push does not hammer the status API. */
+function nextPollDelayMs(elapsedMs: number): number {
+  if (elapsedMs < SLOW_DOWN_AFTER_MS) return FAST_POLL_MS;
+  if (elapsedMs < 25_000) return 4_000;
+  if (elapsedMs < 45_000) return 5_000;
+  if (elapsedMs < 75_000) return 7_000;
+  return 10_000;
+}
+
 export default function PaymentPage() {
   const { locale } = useLocale();
   const { user } = useAuth();
@@ -22,7 +39,10 @@ export default function PaymentPage() {
   const [stage, setStage] = useState<Stage>('idle');
   const [paymentId, setPaymentId] = useState('');
   const [polling, setPolling] = useState(false);
+  const [stillConfirming, setStillConfirming] = useState(false);
   const phonePrefilledRef = useRef(false);
+  /** Lets the "check now" button trigger an immediate status poll. */
+  const checkNowRef = useRef<() => void>(() => {});
 
   const load = useCallback(async () => {
     if (!bookingId) {
@@ -64,6 +84,7 @@ export default function PaymentPage() {
     }
     setStage('initiating');
     setError('');
+    setStillConfirming(false);
     try {
       const res = await api('/payments/initiate', {
         method: 'POST',
@@ -78,33 +99,65 @@ export default function PaymentPage() {
     }
   }
 
-  // Poll status while waiting.
+  // Poll status while waiting. Fast for the first ~10s, then back off. The
+  // server keeps an indeterminate provider result PENDING, so this loop must
+  // treat "still pending" as normal and never invent a client-side failure.
   useEffect(() => {
     if (stage !== 'waiting' || !paymentId) return;
     let cancelled = false;
+    let inFlight = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const startedAt = Date.now();
+
     const tick = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      let terminal = false;
       try {
         const res = await api(`/payments/${paymentId}/status`, { method: 'POST' });
         const payment = res?.payment ?? res?.data?.payment ?? res;
         const refreshed = await api(`/bookings/${bookingId}`);
+        if (cancelled) return;
         setBooking(refreshed);
         if (refreshed?.status === 'CONFIRMED') {
+          terminal = true;
           setStage('success');
           return;
         }
         if (payment?.status === 'FAILED' || payment?.status === 'REQUIRES_RECONCILIATION') {
+          terminal = true;
           setStage('failed');
           return;
         }
+        if (Date.now() - startedAt >= STILL_CONFIRMING_AFTER_MS) {
+          setStillConfirming(true);
+        }
       } catch {
-        // keep waiting
+        // Transient network/server error: keep waiting and retry.
+      } finally {
+        inFlight = false;
       }
-      if (!cancelled) setTimeout(tick, 2000);
+      if (!cancelled && !terminal) {
+        const elapsed = Date.now() - startedAt;
+        timer = setTimeout(() => {
+          void tick();
+        }, nextPollDelayMs(elapsed));
+      }
     };
+
+    // Immediate manual re-check used by the "check status now" button.
+    checkNowRef.current = () => {
+      if (cancelled || inFlight) return;
+      if (timer) clearTimeout(timer);
+      void tick();
+    };
+
     setPolling(true);
-    tick();
+    void tick();
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
+      checkNowRef.current = () => {};
       setPolling(false);
     };
   }, [stage, paymentId, bookingId]);
@@ -161,9 +214,28 @@ export default function PaymentPage() {
       )}
 
       {stage === 'waiting' && (
-        <section className="rounded-large border border-border bg-surface p-4 shadow-card space-y-2">
-          <p className="text-sm text-text">{t(locale, 'payment.waiting')}</p>
-          {polling && <RefreshCw size={16} className="animate-spin text-muted" aria-hidden="true" />}
+        <section
+          className="rounded-large border border-border bg-surface p-4 shadow-card space-y-3"
+          aria-live="polite"
+        >
+          <div className="flex items-center gap-2">
+            {polling && <RefreshCw size={16} className="animate-spin text-muted" aria-hidden="true" />}
+            <p className="text-sm font-medium text-text">
+              {stillConfirming ? t(locale, 'payment.stillConfirming') : t(locale, 'payment.waiting')}
+            </p>
+          </div>
+          {stillConfirming && (
+            <div className="space-y-2">
+              <p className="text-xs leading-relaxed text-muted">{t(locale, 'payment.stillConfirmingHint')}</p>
+              <button
+                type="button"
+                onClick={() => checkNowRef.current()}
+                className="rounded-pill border border-brand px-4 py-2 text-xs font-medium text-brand-strong"
+              >
+                {t(locale, 'payment.checkNow')}
+              </button>
+            </div>
+          )}
         </section>
       )}
 

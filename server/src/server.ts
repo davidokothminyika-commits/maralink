@@ -18,7 +18,7 @@ async function main(): Promise<void> {
 
   const totpKey = deriveTotpEncryptionKey(env.TOTP_ENCRYPTION_KEY);
   const ticketSigningKey = deriveTicketSigningKey(env.TICKET_SIGNING_KEY ?? '');
-  const paymentProvider = createPaymentProviderFromEnv();
+  const paymentProvider = createPaymentProviderFromEnv(logger);
   const app = createApp({ logger, allowedOrigins: parseCorsOrigins(env.CORS_ORIGINS), totpEncryptionKey: totpKey, ticketSigningKey, paymentProvider });
 
   const reconcileTimer = setInterval(() => {

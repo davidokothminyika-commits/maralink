@@ -13,6 +13,8 @@ export default defineConfig({
       LOG_LEVEL: 'silent',
       // The global setup refuses any DATABASE_URL that is not maralink_test.
       DATABASE_URL: process.env.DATABASE_URL ?? TEST_DATABASE_URL,
+      // Fixed unguessable callback path secret for the test server.
+      PAYMENT_CALLBACK_SECRET: 'test-payment-callback-secret-0123456789abcdef',
     },
   },
 });

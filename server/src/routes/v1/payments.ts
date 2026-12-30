@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -6,13 +7,25 @@ import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { initiatePayment, processCallback, applyProviderResult } from '../../lib/payment-service';
 import type { PrismaClient } from '@prisma/client';
-import type { PaymentProviderAdapter } from '../../lib/payment-provider';
+import type { PaymentProviderAdapter, QueryStatusResult } from '../../lib/payment-provider';
 
 export interface PaymentsRouterDeps {
   prisma: PrismaClient;
   authSecret: Buffer;
   paymentProvider: PaymentProviderAdapter;
   ticketSigningKey: Buffer;
+  /** Unguessable secret required as the final path segment of the M-Pesa
+   * callback URL. An empty value fails closed: every callback is rejected. */
+  callbackSecret: string;
+}
+
+/** Constant-time comparison of the presented callback secret. Both values are
+ * hashed first so the comparison length is fixed and no length leaks. */
+export function isCallbackSecretValid(presented: string, expected: string): boolean {
+  if (!expected || !presented) return false;
+  const presentedHash = crypto.createHash('sha256').update(presented).digest();
+  const expectedHash = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(presentedHash, expectedHash);
 }
 
 export function createPaymentsRouter(deps: PaymentsRouterDeps) {
@@ -34,8 +47,17 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
     }
   });
 
-  // Public callback endpoint.
-  router.post('/payments/mpesa/callback', async (req, res) => {
+  // Public provider callback endpoint. The URL contains an unguessable secret
+  // path segment (PAYMENT_CALLBACK_SECRET); without it the route is invisible
+  // (404). This is the Phase 5 callback authentication control — it is not a
+  // substitute for provider signature verification where Daraja provides one.
+  router.post('/payments/mpesa/callback/:callbackSecret', async (req, res) => {
+    const presentedSecret = typeof req.params.callbackSecret === 'string' ? req.params.callbackSecret : '';
+    if (!isCallbackSecretValid(presentedSecret, deps.callbackSecret)) {
+      // Do not reveal whether the callback endpoint exists or why it failed.
+      res.status(404).json({ error: { code: ERROR_CODES.NOT_FOUND, message: 'Not found' } });
+      return;
+    }
     try {
       await processCallback(deps.prisma, deps.paymentProvider, req.body, deps.ticketSigningKey);
     } catch {
@@ -69,7 +91,14 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
       if (!payment.checkoutRequestId) {
         return res.json({ data: { payment } });
       }
-      const result = await deps.paymentProvider.queryStatus(payment.checkoutRequestId);
+      let result: QueryStatusResult;
+      try {
+        result = await deps.paymentProvider.queryStatus(payment.checkoutRequestId);
+      } catch {
+        // The provider status could not be determined (for example the STK
+        // push is still processing); keep the payment as-is.
+        return res.json({ data: { payment } });
+      }
       const updated = await applyProviderResult(deps.prisma, payment.id, result, deps.ticketSigningKey);
       res.json({ data: { payment: updated } });
     } catch (e) {

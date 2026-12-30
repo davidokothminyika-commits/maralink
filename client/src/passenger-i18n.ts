@@ -22,6 +22,10 @@ export const passengerMessages = {
     'payment.receipt': 'Receipt',
     'payment.ticket': 'Download ticket',
     'payment.back': 'Back to booking',
+    'payment.stillConfirming': 'Still confirming your payment with M-Pesa…',
+    'payment.stillConfirmingHint':
+      'This is taking longer than usual. Keep this page open and it will update automatically. If money has been deducted, keep the M-Pesa confirmation message or receipt, and check the status again now.',
+    'payment.checkNow': 'Check status now',
     'search.subtitle': 'Search approved trips by route and date.',
     'search.section': 'Trip search',
     'search.origin': 'Origin',
@@ -170,6 +174,10 @@ export const passengerMessages = {
     'payment.receipt': 'Risiti',
     'payment.ticket': 'Pakua tiketi',
     'payment.back': 'Rudi kwenye nafasi',
+    'payment.stillConfirming': 'Bado tunathibitisha malipo yako na M-Pesa…',
+    'payment.stillConfirmingHint':
+      'Inachukua muda mrefu kuliko kawaida. Weka ukurasa huu wazi na utasasishwa kiotomatiki. Ikiwa pesa zimetolewa, hifadhi ujumbe au risiti ya uthibitisho wa M-Pesa, na uangalie hali tena sasa.',
+    'payment.checkNow': 'Angalia hali sasa',
     'search.subtitle': 'Tafuta safari zilizoidhinishwa kwa njia na tarehe.',
     'search.section': 'Utafutaji wa safari',
     'search.origin': 'Mwanzo',
