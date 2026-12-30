@@ -33,6 +33,7 @@ export default {
         DARAJA_CONSUMER_SECRET: '',
         DARAJA_SHORTCODE: '',
         DARAJA_PASSKEY: '',
+        PAYMENT_CALLBACK_SECRET: 'playwright-callback-secret-0123456789abcdef',
       },
     },
     {

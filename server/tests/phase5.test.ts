@@ -16,6 +16,9 @@ import { clearMockPaymentResults } from '../src/lib/payment-provider';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('phase5-test-auth-secret-not-for-production-32b!', 'utf-8');
+// Must match PAYMENT_CALLBACK_SECRET in vitest.config.ts.
+const CALLBACK_SECRET = process.env.PAYMENT_CALLBACK_SECRET ?? 'test-payment-callback-secret-0123456789abcdef';
+const CALLBACK_URL_PATH = `/api/v1/payments/mpesa/callback/${CALLBACK_SECRET}`;
 
 async function createFixtures() {
   await seedRolesAndPermissions(prisma);
@@ -161,7 +164,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const checkoutRequestId = payment.checkoutRequestId;
 
     // Simulate callback with matching amount and phone.
-    const cb = await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    const cb = await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -190,8 +193,8 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
     const payment = (init.body as any).data.payment;
     const payload = { checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone };
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const tickets = await prisma.ticket.findMany({ where: { bookingId: booking.id } });
     expect(tickets).toHaveLength(1);
   });
@@ -202,7 +205,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const payment = (init.body as any).data.payment;
     const { setMockPaymentResult } = await import('../src/lib/payment-provider');
     setMockPaymentResult(payment.checkoutRequestId, { resultCode: '0', resultDesc: 'ok', amount: '9999', phone: fixtures.user.phone });
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 9999, phone: fixtures.user.phone }),
@@ -222,7 +225,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     await prisma.booking.update({ where: { id: booking.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
     await prisma.seatAllocation.updateMany({ where: { bookingId: booking.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     await expireHold();
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),
@@ -245,13 +248,194 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     expect((detail.body as any).data.status).toBe('CONFIRMED');
   });
 
+  it('status query that cannot determine the result does not fail the payment', async () => {
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+    const { setMockPaymentResult } = await import('../src/lib/payment-provider');
+    // Simulate a status query issued while the STK push is still processing:
+    // Safaricom has no transaction for the checkout request yet.
+    setMockPaymentResult(payment.checkoutRequestId, { resultCode: '1', resultDesc: 'Status query failed', indeterminate: true });
+    const status = await api('POST', `/payments/${payment.id}/status`, fixtures.token);
+    expect(status.status).toBe(200);
+    const detail = await api('GET', `/bookings/${booking.id}`, fixtures.token);
+    expect((detail.body as any).data.status).toBe('PENDING_PAYMENT');
+    const p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('PENDING');
+  });
+
+  it('status query returning Daraja 4999 "still processing" keeps the payment pending', async () => {
+    // Live sandbox shape: HTTP 200 with ResultCode 4999 / "The transaction is
+    // still under processing". The Daraja provider classifies this as
+    // indeterminate (see payment-provider.test.ts); the payment state machine
+    // must then leave the payment and booking pending rather than fail them.
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+    const { setMockPaymentResult } = await import('../src/lib/payment-provider');
+    setMockPaymentResult(payment.checkoutRequestId, {
+      resultCode: '4999',
+      resultDesc: 'The transaction is still under processing',
+      indeterminate: true,
+    });
+    const status = await api('POST', `/payments/${payment.id}/status`, fixtures.token);
+    expect(status.status).toBe(200);
+    const detail = await api('GET', `/bookings/${booking.id}`, fixtures.token);
+    expect((detail.body as any).data.status).toBe('PENDING_PAYMENT');
+    const p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('PENDING');
+  });
+
+  it('status query with a definitive failure marks the payment failed', async () => {
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+    const { setMockPaymentResult } = await import('../src/lib/payment-provider');
+    setMockPaymentResult(payment.checkoutRequestId, { resultCode: '1', resultDesc: 'Payment rejected by provider' });
+    const status = await api('POST', `/payments/${payment.id}/status`, fixtures.token);
+    expect(status.status).toBe(200);
+    const p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('FAILED');
+    expect(p?.failureReason).toBe('Payment rejected by provider');
+  });
+
+  it('callback without a result code while the query is indeterminate leaves the payment pending', async () => {
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+    const { setMockPaymentResult } = await import('../src/lib/payment-provider');
+    // The push is still processing: the query cannot see the transaction yet.
+    setMockPaymentResult(payment.checkoutRequestId, { resultCode: '1', resultDesc: 'Status query failed', indeterminate: true });
+
+    const cb = await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // Partial/unparseable callback with no result code.
+      body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId }),
+    });
+    expect(cb.status).toBe(200);
+
+    const p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('PENDING');
+    const event = await prisma.paymentProviderEvent.findFirst({ where: { paymentId: payment.id } });
+    expect(event?.processed).toBe(false);
+  });
+
+  it('callback with an explicit failure code while the query is indeterminate marks the payment failed', async () => {
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+    const { setMockPaymentResult } = await import('../src/lib/payment-provider');
+    // Query cannot see the transaction yet (push still processing)...
+    setMockPaymentResult(payment.checkoutRequestId, { resultCode: '1', resultDesc: 'Status query failed', indeterminate: true });
+
+    // ...but the callback itself carries the definitive cancellation result.
+    const cb = await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 1032, resultDesc: 'Request cancelled by user' }),
+    });
+    expect(cb.status).toBe(200);
+
+    const p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('FAILED');
+    expect(p?.failureReason).toBe('Request cancelled by user');
+    const event = await prisma.paymentProviderEvent.findFirst({ where: { paymentId: payment.id } });
+    expect(event?.processed).toBe(true);
+  });
+
+  it('never confirms a booking from a success callback alone; a later provider re-check confirms', async () => {
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+    const { setMockPaymentResult } = await import('../src/lib/payment-provider');
+    // The provider has no successful transaction yet (push still processing,
+    // or the success callback is forged).
+    setMockPaymentResult(payment.checkoutRequestId, { resultCode: '1', resultDesc: 'Status query failed', indeterminate: true });
+
+    // A forged/early success callback claiming payment with a fake receipt.
+    const forged = await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        checkoutRequestId: payment.checkoutRequestId,
+        resultCode: 0,
+        resultDesc: 'The service request is processed successfully.',
+        amount: 1500,
+        phone: fixtures.user.phone,
+        mpesaReceiptNumber: 'FORGED-RECEIPT-0001',
+      }),
+    });
+    expect(forged.status).toBe(200);
+
+    // No confirmation and no ticket may be created from the callback alone.
+    let detail = await api('GET', `/bookings/${booking.id}`, fixtures.token);
+    expect((detail.body as any).data.status).toBe('PENDING_PAYMENT');
+    let p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('PENDING');
+    expect(await prisma.ticket.count({ where: { bookingId: booking.id } })).toBe(0);
+    const event = await prisma.paymentProviderEvent.findFirst({ where: { paymentId: payment.id } });
+    expect(event?.processed).toBe(false);
+
+    // The client polls again while the provider is still unsure: stays pending.
+    const pendingPoll = await api('POST', `/payments/${payment.id}/status`, fixtures.token);
+    expect(pendingPoll.status).toBe(200);
+    p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('PENDING');
+
+    // Later the provider query returns definitive success (the real STK push
+    // completed, or reconciliation/polling re-checked it).
+    setMockPaymentResult(payment.checkoutRequestId, {
+      resultCode: '0',
+      resultDesc: 'The service request is processed successfully.',
+      amount: '1500',
+      phone: fixtures.user.phone,
+      mpesaReceiptNumber: 'REAL-RECEIPT-0001',
+    });
+    const recheck = await api('POST', `/payments/${payment.id}/status`, fixtures.token);
+    expect(recheck.status).toBe(200);
+    detail = await api('GET', `/bookings/${booking.id}`, fixtures.token);
+    expect((detail.body as any).data.status).toBe('CONFIRMED');
+    p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('SUCCEEDED');
+    expect(await prisma.ticket.count({ where: { bookingId: booking.id } })).toBe(1);
+  });
+
+  it('rejects callbacks without the correct unguessable secret path segment', async () => {
+    const booking = await createBooking();
+    const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
+    const payment = (init.body as any).data.payment;
+
+    // Bare callback path (no secret segment) matches no route.
+    const bare = await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0 }),
+    });
+    expect(bare.status).toBe(404);
+
+    // Wrong secret segment is rejected by the route.
+    const wrong = await fetch(`${baseUrl}/api/v1/payments/mpesa/callback/wrong-secret-value`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0 }),
+    });
+    expect(wrong.status).toBe(404);
+
+    // Nothing was processed and no event/ticket was created.
+    const p = await prisma.payment.findUnique({ where: { id: payment.id } });
+    expect(p?.status).toBe('PENDING');
+    expect(await prisma.paymentProviderEvent.count({ where: { paymentId: payment.id } })).toBe(0);
+    expect(await prisma.ticket.count({ where: { bookingId: booking.id } })).toBe(0);
+  });
+
   it('forged callback with wrong phone does not confirm', async () => {
     const booking = await createBooking();
     const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
     const payment = (init.body as any).data.payment;
     const { setMockPaymentResult } = await import('../src/lib/payment-provider');
     setMockPaymentResult(payment.checkoutRequestId, { resultCode: '0', resultDesc: 'ok', amount: '1500', phone: '+254700000000' });
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),
@@ -266,7 +450,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const first = await createBooking();
     const init1 = await api('POST', '/payments/initiate', fixtures.token, { bookingId: first.id });
     const pay1 = (init1.body as any).data.payment;
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: pay1.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),
@@ -287,7 +471,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const init = await api('POST', '/payments/initiate', fixtures.token, { bookingId: booking.id });
     const payment = (init.body as any).data.payment;
     // Confirm to issue a ticket.
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),
@@ -342,7 +526,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     expect(init1.status).toBe(201);
     const payment1 = (init1.body as any).data.payment;
     // Force the first attempt to fail.
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment1.checkoutRequestId, resultCode: 1, resultDesc: 'failed' }),
@@ -375,7 +559,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const payment2 = (init2.body as any).data.payment;
 
     // Retry succeeds and confirms the booking.
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment2.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),
@@ -384,7 +568,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     expect((detail.body as any).data.status).toBe('CONFIRMED');
 
     // The earlier attempt now succeeds late -> flagged for refund.
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment1.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),
@@ -402,7 +586,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     const payment = (init.body as any).data.payment;
     const payload = { checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone };
     await Promise.all([
-      fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
+      fetch(`${baseUrl}${CALLBACK_URL_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }),
       api('POST', `/payments/${payment.id}/status`, fixtures.token),
     ]);
     const tickets = await prisma.ticket.findMany({ where: { bookingId: booking.id } });
@@ -426,7 +610,7 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     });
     expect(otherBookingRes.status).toBe(201);
 
-    await fetch(`${baseUrl}/api/v1/payments/mpesa/callback`, {
+    await fetch(`${baseUrl}${CALLBACK_URL_PATH}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ checkoutRequestId: payment.checkoutRequestId, resultCode: 0, amount: 1500, phone: fixtures.user.phone }),

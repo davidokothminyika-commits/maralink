@@ -36,6 +36,9 @@ export interface CreateAppOptions {
   totpEncryptionKey?: Buffer;
   ticketSigningKey?: Buffer;
   paymentProvider?: import('./lib/payment-provider').PaymentProviderAdapter;
+  /** Unguessable secret for the M-Pesa callback URL path segment. Falls back to
+   * PAYMENT_CALLBACK_SECRET. Required in production; empty fails closed. */
+  paymentCallbackSecret?: string;
   /** When true, the app has already asserted that it is safe to start. This is
    * used by the production start gate so the gate can be run once at bootstrap
    * and the app can be created many times in tests without re-checking. */
@@ -70,6 +73,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         passkey: process.env.DARAJA_PASSKEY ?? '',
         callbackUrl: process.env.DARAJA_CALLBACK_URL ?? '',
         environment: (process.env.DARAJA_ENVIRONMENT === 'production' ? 'production' : 'sandbox'),
+        logger,
       })
     : new MockPaymentProvider());
   if (process.env.NODE_ENV === 'production' && (!process.env.TICKET_SIGNING_KEY || process.env.TICKET_SIGNING_KEY.length < 32)) {
@@ -77,6 +81,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }
   if (process.env.NODE_ENV === 'production' && paymentProvider instanceof MockPaymentProvider) {
     throw new Error('Mock payment provider is not allowed in production');
+  }
+
+  const paymentCallbackSecret = options.paymentCallbackSecret ?? process.env.PAYMENT_CALLBACK_SECRET ?? '';
+  if (process.env.NODE_ENV === 'production' && paymentCallbackSecret.length < 32) {
+    throw new Error('PAYMENT_CALLBACK_SECRET (at least 32 characters) is required in production');
   }
 
   const v1 = createV1Router({
@@ -88,6 +97,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     totpEncryptionKey,
     ticketSigningKey,
     paymentProvider,
+    callbackSecret: paymentCallbackSecret,
   });
 
   const devToolsEnabled =
