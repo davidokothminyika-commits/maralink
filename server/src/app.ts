@@ -10,6 +10,8 @@ import { createV1Router } from './routes/v1';
 import { createDevToolsRouter } from './routes/v1/dev-tools';
 import { createCorsMiddleware } from './middleware/cors';
 import { MockOtpProvider } from './lib/otp-provider';
+import { MockPaymentProvider, DarajaPaymentProvider } from './lib/payment-provider';
+import { deriveTicketSigningKey } from './config/env';
 import { seedRolesAndPermissions } from './lib/seed-roles';
 import { seedInitialLocations } from './lib/seed-locations';
 
@@ -32,6 +34,8 @@ export interface CreateAppOptions {
   /** Separate 32-byte key used to encrypt TOTP secrets at rest. Must come from
    * TOTP_ENCRYPTION_KEY, never from AUTH_SECRET. Required in production. */
   totpEncryptionKey?: Buffer;
+  ticketSigningKey?: Buffer;
+  paymentProvider?: import('./lib/payment-provider').PaymentProviderAdapter;
   /** When true, the app has already asserted that it is safe to start. This is
    * used by the production start gate so the gate can be run once at bootstrap
    * and the app can be created many times in tests without re-checking. */
@@ -55,6 +59,26 @@ export function createApp(options: CreateAppOptions = {}): Express {
     throw new Error('TOTP_ENCRYPTION_KEY is required in production');
   }
 
+  const ticketSigningKey = options.ticketSigningKey ?? deriveTicketSigningKey(process.env.TICKET_SIGNING_KEY ?? '');
+
+  const hasDaraja = !!(process.env.DARAJA_CONSUMER_KEY && process.env.DARAJA_CONSUMER_SECRET && process.env.DARAJA_SHORTCODE && process.env.DARAJA_PASSKEY);
+  const paymentProvider = options.paymentProvider ?? (hasDaraja
+    ? new DarajaPaymentProvider({
+        consumerKey: process.env.DARAJA_CONSUMER_KEY ?? '',
+        consumerSecret: process.env.DARAJA_CONSUMER_SECRET ?? '',
+        shortcode: process.env.DARAJA_SHORTCODE ?? '',
+        passkey: process.env.DARAJA_PASSKEY ?? '',
+        callbackUrl: process.env.DARAJA_CALLBACK_URL ?? '',
+        environment: (process.env.DARAJA_ENVIRONMENT === 'production' ? 'production' : 'sandbox'),
+      })
+    : new MockPaymentProvider());
+  if (process.env.NODE_ENV === 'production' && (!process.env.TICKET_SIGNING_KEY || process.env.TICKET_SIGNING_KEY.length < 32)) {
+    throw new Error('TICKET_SIGNING_KEY is required in production');
+  }
+  if (process.env.NODE_ENV === 'production' && paymentProvider instanceof MockPaymentProvider) {
+    throw new Error('Mock payment provider is not allowed in production');
+  }
+
   const v1 = createV1Router({
     version: options.version ?? APP_VERSION,
     checkDatabase: databaseCheck,
@@ -62,6 +86,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
     authSecret,
     otpProvider: options.otpProvider ?? new MockOtpProvider(),
     totpEncryptionKey,
+    ticketSigningKey,
+    paymentProvider,
   });
 
   const devToolsEnabled =

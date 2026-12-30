@@ -27,6 +27,13 @@ const envSchema = z.object({
   TOTP_ENCRYPTION_KEY: z
     .string()
     .min(32, 'TOTP_ENCRYPTION_KEY must be at least 32 characters'),
+  DARAJA_CONSUMER_KEY: z.string().default(''),
+  DARAJA_CONSUMER_SECRET: z.string().default(''),
+  DARAJA_SHORTCODE: z.string().default(''),
+  DARAJA_PASSKEY: z.string().default(''),
+  DARAJA_CALLBACK_URL: z.string().default(''),
+  DARAJA_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
+  TICKET_SIGNING_KEY: z.string().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -62,4 +69,9 @@ export function parseCorsOrigins(value: string): string[] {
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
+}
+
+export function deriveTicketSigningKey(value: string): Buffer {
+  if (value && value.length >= 32) return Buffer.from(value, 'utf8');
+  return crypto.createHash('sha256').update('dev-ticket-signing-key-do-not-use-in-production', 'utf8').digest();
 }
