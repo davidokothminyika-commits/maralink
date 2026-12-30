@@ -93,6 +93,7 @@ test.describe('Full operator path', () => {
       adminSecret = setup.secret;
       await page.goto(`${ADMIN_BASE}/companies`);
       const item = page.locator('li', { hasText: COMPANY_NAME });
+      await expect(item).toBeVisible();
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Company review done')).toBeVisible();
       await expect(item).toContainText('UNDER_REVIEW');
@@ -118,6 +119,7 @@ test.describe('Full operator path', () => {
       await page.goto(`${ADMIN_BASE}/documents`);
       await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'registration_certificate' }).first();
+      await expect(item).toBeVisible();
       await expect(item).toContainText('REF123');
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Document review done')).toBeVisible();

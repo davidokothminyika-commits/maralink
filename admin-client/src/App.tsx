@@ -9,6 +9,7 @@ import DocumentsPage from './pages/DocumentsPage';
 import LocationsPage from './pages/LocationsPage';
 import RoutesPage from './pages/RoutesPage';
 import FaresPage from './pages/FaresPage';
+import ReconciliationPage from './pages/ReconciliationPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
             <Route path="/locations" element={<LocationsPage />} />
             <Route path="/routes" element={<RoutesPage />} />
             <Route path="/fares" element={<FaresPage />} />
+            <Route path="/reconciliation" element={<ReconciliationPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

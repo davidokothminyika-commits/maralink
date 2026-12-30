@@ -15,6 +15,7 @@ import SearchPage from './pages/SearchPage';
 import BookPage from './pages/BookPage';
 import BookingsPage from './pages/BookingsPage';
 import BookingDetailPage from './pages/BookingDetailPage';
+import PaymentPage from './pages/PaymentPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function Home() {
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="/book" element={<BookPage />} />
             <Route path="/bookings" element={<BookingsPage />} />
             <Route path="/bookings/:id" element={<BookingDetailPage />} />
+          <Route path="/payment" element={<PaymentPage />} />
             <Route path="/companies" element={<CompaniesPage />} />
             <Route path="/locations" element={<LocationsPage />} />
             <Route path="/vehicles" element={<VehiclesPage />} />

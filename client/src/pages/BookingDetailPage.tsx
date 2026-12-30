@@ -150,6 +150,10 @@ export default function BookingDetailPage() {
           </>
         ) : booking.status === 'EXPIRED' ? (
           <p className="text-sm text-text">{t(locale, 'detail.expired')}</p>
+        ) : booking.status === 'PENDING_PAYMENT' ? (
+          <Link to={`/payment?bookingId=${booking.id}`} className="inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm font-medium text-white">
+            {t(locale, 'payment.pay')}
+          </Link>
         ) : (
           <p className="text-sm text-text">{statusLabel(booking.status)}</p>
         )}

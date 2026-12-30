@@ -12,8 +12,12 @@ import { createRoutesRoutesRouter, type RoutesRoutesRouterDeps } from './routes-
 import { createTripsRouter, type TripsRouterDeps } from './trips';
 import { createFaresRouter, type FaresRouterDeps } from './fares';
 import { createBookingsRouter, type BookingsRouterDeps } from './bookings';
+import { createPaymentsRouter, type PaymentsRouterDeps } from './payments';
+import { createTicketsRouter, type TicketsRouterDeps } from './tickets';
+import { createNotificationsRouter, type NotificationsRouterDeps } from './notifications';
+import { createAdminPaymentsRouter } from './admin-payments';
 
-export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps & BookingsRouterDeps & { totpEncryptionKey: Buffer };
+export type V1RouterDeps = HealthRouterDeps & AuthRouterDeps & CompaniesRouterDeps & CompanyDocumentsRouterDeps & AdminUsersRouterDeps & LocationsRouterDeps & VehiclesRouterDeps & RoutesRoutesRouterDeps & TripsRouterDeps & FaresRouterDeps & BookingsRouterDeps & PaymentsRouterDeps & TicketsRouterDeps & NotificationsRouterDeps & { totpEncryptionKey: Buffer; ticketSigningKey: Buffer; paymentProvider: import('../../lib/payment-provider').PaymentProviderAdapter };
 
 /** All versioned API routes for /api/v1. Feature modules plug in here in later phases. */
 export function createV1Router(deps: V1RouterDeps): Router {
@@ -24,11 +28,15 @@ export function createV1Router(deps: V1RouterDeps): Router {
   router.use('/companies', createCompanyDocumentsRouter(deps));
   router.use('/admin/auth', createAdminAuthRouter({ ...(deps as AdminAuthRouterDeps), totpEncryptionKey: deps.totpEncryptionKey }));
   router.use('/admin', createAdminSessionMiddleware(deps), createAdminUsersRouter(deps));
+  router.use('/admin', createAdminSessionMiddleware(deps), createAdminPaymentsRouter({ prisma: deps.prisma, authSecret: deps.authSecret }));
   router.use('/locations', createLocationsRouter(deps));
   router.use('', createVehiclesRouter(deps));
   router.use('', createRoutesRoutesRouter(deps));
   router.use('', createTripsRouter(deps));
   router.use('', createFaresRouter(deps));
   router.use('', createBookingsRouter(deps));
+  router.use('', createPaymentsRouter(deps as PaymentsRouterDeps));
+  router.use('', createTicketsRouter({ prisma: deps.prisma, authSecret: deps.authSecret, ticketSigningKey: deps.ticketSigningKey }));
+  router.use('', createNotificationsRouter({ prisma: deps.prisma, authSecret: deps.authSecret }));
   return router;
 }

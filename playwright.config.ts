@@ -24,10 +24,15 @@ export default {
         PORT: '4000',
         HOST: '127.0.0.1',
         LOG_LEVEL: 'warn',
+        NODE_OPTIONS: '--max-old-space-size=4096',
         CORS_ORIGINS:
           'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174,http://localhost:5174',
         ENABLE_DEV_TOOLS: 'true',
         TOTP_ENCRYPTION_KEY: 'playwright-e2e-totp-encryption-key-not-for-production',
+        DARAJA_CONSUMER_KEY: '',
+        DARAJA_CONSUMER_SECRET: '',
+        DARAJA_SHORTCODE: '',
+        DARAJA_PASSKEY: '',
       },
     },
     {

@@ -1,5 +1,8 @@
 import { deriveTotpEncryptionKey, loadEnv, parseCorsOrigins } from './config/env';
 import { createApp } from './app';
+import { createPaymentProviderFromEnv } from './lib/payment-provider';
+import { deriveTicketSigningKey } from './config/env';
+import { reconcilePendingPayments } from './lib/payment-service';
 import { createLogger } from './lib/logger';
 import { prisma } from './lib/prisma';
 import { seedRolesAndPermissions } from './lib/seed-roles';
@@ -14,7 +17,14 @@ async function main(): Promise<void> {
   await seedInitialLocations(prisma);
 
   const totpKey = deriveTotpEncryptionKey(env.TOTP_ENCRYPTION_KEY);
-  const app = createApp({ logger, allowedOrigins: parseCorsOrigins(env.CORS_ORIGINS), totpEncryptionKey: totpKey });
+  const ticketSigningKey = deriveTicketSigningKey(env.TICKET_SIGNING_KEY ?? '');
+  const paymentProvider = createPaymentProviderFromEnv();
+  const app = createApp({ logger, allowedOrigins: parseCorsOrigins(env.CORS_ORIGINS), totpEncryptionKey: totpKey, ticketSigningKey, paymentProvider });
+
+  const reconcileTimer = setInterval(() => {
+    reconcilePendingPayments(prisma, paymentProvider, ticketSigningKey).catch((error) => logger.warn({ err: error }, 'payment reconciliation failed'));
+  }, 30000);
+  reconcileTimer.unref();
 
   const server = app.listen(env.PORT, env.HOST, () => {
     logger.info(
@@ -36,6 +46,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = (signal: string) => {
+    clearInterval(reconcileTimer);
     logger.info({ signal }, 'shutting down');
     server.close(() => {
       prisma
