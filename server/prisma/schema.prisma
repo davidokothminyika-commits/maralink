@@ -847,7 +847,6 @@ model SeatAllocation {
   trip                Trip             @relation(fields: [tripId], references: [id])
   seatLayout          SeatLayout       @relation(fields: [seatLayoutId], references: [id])
 
-  @@unique([bookingLegId, bookingPassengerId])
   @@index([bookingId])
   @@index([bookingId, status])
   @@index([tripId, seatId, status])

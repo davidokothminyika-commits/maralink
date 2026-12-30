@@ -10,8 +10,9 @@ CREATE UNIQUE INDEX "payments_one_pending_per_booking"
 CREATE UNIQUE INDEX "tickets_bookingLegId_bookingPassengerId_key"
   ON "tickets"("bookingLegId", "bookingPassengerId");
 
--- CreateIndex (one seat allocation per leg and passenger)
+-- CreateIndex (partial: one active seat allocation per leg and passenger; released/expired rows are history)
 CREATE UNIQUE INDEX "seat_allocations_bookingLegId_bookingPassengerId_key"
-  ON "seat_allocations"("bookingLegId", "bookingPassengerId");
+  ON "seat_allocations"("bookingLegId", "bookingPassengerId")
+  WHERE "status" IN ('HELD', 'CONFIRMED');
 
 -- AddForeignKey not needed; indexes only.

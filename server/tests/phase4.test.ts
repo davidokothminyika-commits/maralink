@@ -702,6 +702,39 @@ describe('Phase 4 — booking and inventory engine', () => {
     expect(still.body.data.holdExpiresAt).toBe(originalExpiry);
   });
 
+  it('changing seats twice releases each old seat and keeps the same hold', async () => {
+    const created = await api('POST', '/bookings', fixtures.tokens.changeUser, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    expect(created.status).toBe(201);
+    const booking = created.body.data.booking;
+    const originalExpiry = booking.holdExpiresAt;
+    const firstAllocation = booking.legs[0].allocations[0];
+    expect(firstAllocation.seatId).toBe('s1');
+
+    const firstChange = await api('PATCH', `/bookings/${booking.id}/seats`, fixtures.tokens.changeUser, {
+      changes: [{ allocationId: firstAllocation.id, seatId: 's2' }],
+    });
+    expect(firstChange.status).toBe(200);
+    expect(firstChange.body.data.holdExpiresAt).toBe(originalExpiry);
+    const secondAllocation = firstChange.body.data.legs[0].allocations[0];
+    expect(secondAllocation.seatId).toBe('s2');
+
+    const secondChange = await api('PATCH', `/bookings/${booking.id}/seats`, fixtures.tokens.changeUser, {
+      changes: [{ allocationId: secondAllocation.id, seatId: 's3' }],
+    });
+    expect(secondChange.status).toBe(200);
+    expect(secondChange.body.data.holdExpiresAt).toBe(originalExpiry);
+    expect(secondChange.body.data.legs[0].allocations[0].seatId).toBe('s3');
+
+    const still = await api('GET', `/bookings/${booking.id}`, fixtures.tokens.changeUser);
+    expect(still.body.data.legs[0].allocations[0].seatId).toBe('s3');
+    expect(still.body.data.holdExpiresAt).toBe(originalExpiry);
+
+    const releasedSeat1 = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    expect(releasedSeat1.status).toBe(201);
+    const releasedSeat2 = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s2'] }));
+    expect(releasedSeat2.status).toBe(201);
+  });
+
   it('multiple seats are all-or-nothing: if one seat fails, nothing stays held', async () => {
     const holder = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s2'] }));
     expect(holder.status).toBe(201);
