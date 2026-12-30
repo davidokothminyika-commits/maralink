@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Calendar, CircleCheck, Plus, RefreshCw, Users } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Calendar, Plus, RefreshCw, Users } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { dateInputValue, formatDateTime, formatMoney } from '../format';
-import HoldCountdown from '../HoldCountdown';
 import { useLocale, t } from '../i18n';
 import SeatMap, { normalizeLayoutSeats } from '../SeatMap';
 import ProgressSteps from '../ProgressSteps';
@@ -40,6 +39,7 @@ function makeIdempotencyKey() {
 export default function BookPage() {
   const { user } = useAuth();
   const { locale } = useLocale();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const passengerCount = Math.max(1, Math.min(8, Number(searchParams.get('passengers') ?? '1') || 1));
 
@@ -87,8 +87,6 @@ export default function BookPage() {
   const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
   const idempotencyKeyRef = useRef(makeIdempotencyKey());
-  const [bookingResponse, setBookingResponse] = useState<any | null>(null);
-  const bookingResult = bookingResponse?.booking ?? null;
 
   // Connection search state.
   const [locations, setLocations] = useState<Array<{ id: string; name: string }>>([]);
@@ -206,7 +204,6 @@ export default function BookPage() {
   }
 
   function toggleSeat(legId: string, seatId: string) {
-    if (bookingResult) return;
     const current = selectedSeatsRef.current[legId] ?? [];
     setNotice('');
     if (current.includes(seatId)) {
@@ -249,7 +246,6 @@ export default function BookPage() {
 
   const canHold =
     !saving &&
-    !bookingResult &&
     legs.length > 0 &&
     legs.every((leg) => {
       const avail = availabilities[leg.id];
@@ -262,7 +258,7 @@ export default function BookPage() {
     passengers.every((p) => p.fullName.trim().length > 0);
 
   async function holdSeats() {
-    if (submittingRef.current || bookingResult) return;
+    if (submittingRef.current) return;
     setError('');
     setNotice('');
     if (!canHold) {
@@ -289,7 +285,12 @@ export default function BookPage() {
       const returnLegs = legs.filter((l) => l.kind === 'return');
       if (returnLegs.length > 0) body.returnLegs = returnLegs.map(mapLeg);
       const data = await api('/bookings', { method: 'POST', body: JSON.stringify(body) });
-      setBookingResponse(data);
+      const bookingId = data?.booking?.id ?? data?.bookings?.[0]?.id;
+      if (!bookingId) {
+        setError(t(locale, 'book.error.hold'));
+        return;
+      }
+      navigate(`/payment?bookingId=${encodeURIComponent(bookingId)}`);
     } catch (e: any) {
       setError(e.message);
       if (e.status === 409) {
@@ -372,18 +373,6 @@ export default function BookPage() {
     );
   }
 
-  const allBookings = bookingResponse?.bookings ?? (bookingResult ? [bookingResult] : []);
-  const combinedTotal = allBookings.reduce((sum: number, b: any) => sum + Number(b.totalAmount), 0);
-  const combinedCurrency = allBookings[0]?.currency ?? 'KES';
-  const combinedSeats = allBookings.flatMap((b: any) =>
-    (b.legs ?? []).flatMap((leg: any) =>
-      (leg.allocations ?? []).map((a: any) => {
-        const passenger = (b.passengers ?? []).find((p: any) => p.id === a.bookingPassengerId);
-        return `${a.seatLabel}${passenger ? ` (${passenger.fullName})` : ''}`;
-      }),
-    ),
-  );
-
   return (
     <div className="space-y-6 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <ProgressSteps current="seats" loggedIn={!!user} />
@@ -454,7 +443,6 @@ export default function BookPage() {
                     aria-label={`${leg.label} boarding stop`}
                     className={selectClass}
                     value={leg.boardingLocationId}
-                    disabled={!!bookingResult}
                     onChange={(e) => changeBoarding(leg, e.target.value)}
                   >
                     {boardingOptions.map((stop) => (
@@ -470,7 +458,6 @@ export default function BookPage() {
                     aria-label={`${leg.label} alighting stop`}
                     className={selectClass}
                     value={leg.alightingLocationId}
-                    disabled={!!bookingResult}
                     onChange={(e) => updateLeg(leg.id, { alightingLocationId: e.target.value })}
                   >
                     {alightingOptions.map((stop) => (
@@ -491,7 +478,7 @@ export default function BookPage() {
                   selectedSeatIds={chosenIds}
                   onToggleSeat={(seatId) => toggleSeat(leg.id, seatId)}
                   maxSelected={passengerCount}
-                  busy={saving || !!bookingResult}
+                  busy={saving}
                 />
                 <div className="rounded-medium bg-background p-3 font-body text-label" aria-label={`${leg.label} fare summary`}>
                   <div className="flex flex-wrap justify-between gap-2">
@@ -524,7 +511,6 @@ export default function BookPage() {
             <Button
               variant="secondary"
               onClick={openConnectionForm}
-              disabled={!!bookingResult}
               icon={<Plus size={16} aria-hidden="true" />}
             >
               {t(locale, 'book.connection.add')}
@@ -644,7 +630,6 @@ export default function BookPage() {
                   id={`passenger-name-${index}`}
                   className={inputClass}
                   value={passenger.fullName}
-                  disabled={!!bookingResult}
                   onChange={(e) =>
                     setPassengers((prev) =>
                       prev.map((p, i) => (i === index ? { ...p, fullName: e.target.value } : p)),
@@ -657,7 +642,6 @@ export default function BookPage() {
                   id={`passenger-phone-${index}`}
                   className={inputClass}
                   value={passenger.phone}
-                  disabled={!!bookingResult}
                   onChange={(e) =>
                     setPassengers((prev) =>
                       prev.map((p, i) => (i === index ? { ...p, phone: e.target.value } : p)),
@@ -676,7 +660,7 @@ export default function BookPage() {
               {t(locale, 'book.totals.label')}
             </span>
             <strong className="font-numeric text-numeric text-brand-strong">
-              {formatMoney(bookingResult ? combinedTotal : estimatedTotal.total, bookingResult ? combinedCurrency : estimatedTotal.currency)}
+              {formatMoney(estimatedTotal.total, estimatedTotal.currency)}
             </strong>
           </div>
           <p className="mt-1 font-body text-label text-muted">
@@ -684,7 +668,7 @@ export default function BookPage() {
               .map((leg) => `${leg.label}: ${selectedLabels(leg.id) || t(locale, 'book.leg.noneYet')}`)
               .join(' · ')}
           </p>
-          {!estimatedTotal.complete && !bookingResult && (
+          {!estimatedTotal.complete && (
             <p className="mt-1 font-caption text-caption text-muted">{t(locale, 'book.fareUpdates')}</p>
           )}
         </div>
@@ -704,46 +688,11 @@ export default function BookPage() {
           variant="secondary"
           size="sm"
           onClick={() => loadAvailabilityForLegs(legs)}
-          disabled={saving || !!bookingResult}
+          disabled={saving}
           aria-label={t(locale, 'book.refreshSeats')}
           icon={<RefreshCw size={15} aria-hidden="true" />}
         />
       </div>
-
-      {bookingResult && (
-        <section
-          data-testid="booking-held-panel"
-          className="rounded-large border border-success bg-success-soft p-5 shadow-card"
-          aria-label="Seat hold result"
-        >
-          <div className="flex items-start gap-3">
-            <CircleCheck size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-success" />
-            <div className="min-w-0">
-              <h2 className="font-heading text-heading text-text">{t(locale, 'book.held.title')}</h2>
-              <p className="mt-1 font-body text-label text-text">
-                {t(locale, 'book.held.body', { refs: allBookings.map((b: any) => b.reference).join(' and ') })}
-              </p>
-              <p className="mt-2 font-body text-label text-text">
-                {t(locale, 'book.held.seats')}: <strong>{combinedSeats.join(', ')}</strong>
-              </p>
-              <p className="mt-1 font-body text-label text-text">
-                {t(locale, 'book.held.total')}:{' '}
-                <strong>{formatMoney(combinedTotal, combinedCurrency)}</strong>
-              </p>
-              <p className="mt-2 font-body text-label text-text">
-                <HoldCountdown expiresAt={bookingResult.holdExpiresAt} label={t(locale, 'hold.label')} className="font-medium" />
-              </p>
-              <Link
-                to={`/bookings/${bookingResult.id}`}
-                className={`${buttonClass('primary')} mt-4`}
-              >
-                {t(locale, 'book.held.view')}
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

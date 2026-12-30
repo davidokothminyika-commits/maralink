@@ -312,6 +312,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
             expiresAt: credentials.expiresAt.toISOString(),
             user: {
               id: user.id,
+              phone: user.phone ?? normalized!,
               status: user.status,
               companyId: assignment?.companyId ?? null,
               officeId: assignment?.officeId ?? null,
@@ -413,16 +414,25 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
   router.get(
     '/me',
     createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret }),
-    (req, res) => {
-      return res.json({
-        data: {
-          userId: req.auth?.userId,
-          role: req.auth?.role,
-          permissions: req.auth?.permissions,
-          companyId: req.auth?.companyId ?? null,
-          officeId: req.auth?.officeId ?? null,
-        },
-      });
+    async (req, res, next) => {
+      try {
+        const user = await deps.prisma.user.findUnique({
+          where: { id: req.auth!.userId },
+          select: { phone: true },
+        });
+        return res.json({
+          data: {
+            userId: req.auth?.userId,
+            phone: user?.phone ?? null,
+            role: req.auth?.role,
+            permissions: req.auth?.permissions,
+            companyId: req.auth?.companyId ?? null,
+            officeId: req.auth?.officeId ?? null,
+          },
+        });
+      } catch (error) {
+        next(error);
+      }
     },
   );
 

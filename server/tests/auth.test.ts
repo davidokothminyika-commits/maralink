@@ -435,6 +435,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
         expiresAt: expect.any(String),
         user: expect.objectContaining({
           id: expect.any(String),
+          phone,
           status: 'ACTIVE',
         }),
         role: 'USER',
@@ -789,6 +790,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
       expect(me.body.data).toEqual(
         expect.objectContaining({
           userId: login.body.data.user.id,
+          phone,
           role: 'USER',
           permissions: expect.arrayContaining([]),
         }),

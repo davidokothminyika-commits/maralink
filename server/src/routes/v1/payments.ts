@@ -19,10 +19,15 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
   const router = Router();
   const auth = createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret });
 
-  router.post('/payments/initiate', auth, validate({ body: z.object({ bookingId: z.string().min(1) }) }), async (req, res, next) => {
+  const initiatePaymentSchema = z.object({
+    bookingId: z.string().min(1),
+    phone: z.string().trim().min(1).max(32).optional(),
+  });
+
+  router.post('/payments/initiate', auth, validate({ body: initiatePaymentSchema }), async (req, res, next) => {
     try {
-      const body = req.validated.body as { bookingId: string };
-      const payment = await initiatePayment(deps.prisma, req.auth!.userId, body.bookingId, deps.paymentProvider, deps.paymentProvider.name === 'MOCK' ? 'http://localhost/callback' : (process.env.DARAJA_CALLBACK_URL || ''));
+      const body = req.validated.body as z.infer<typeof initiatePaymentSchema>;
+      const payment = await initiatePayment(deps.prisma, req.auth!.userId, body.bookingId, deps.paymentProvider, deps.paymentProvider.name === 'MOCK' ? 'http://localhost/callback' : (process.env.DARAJA_CALLBACK_URL || ''), body.phone);
       res.status(201).json({ data: { payment } });
     } catch (e) {
       next(e);

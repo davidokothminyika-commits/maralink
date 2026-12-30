@@ -8,7 +8,7 @@ const foundation = {
     'app.tagline': 'Safari Nywee',
     'shell.heading': 'Maralink foundation',
     'shell.description':
-      'The web application shell is running. Passenger, operator, admin and boarding features arrive in later phases.',
+      'Maralink administration for operator approvals, routes, fares and payment reconciliation.',
     'language.toggle': 'Switch language',
     'language.current': 'Language: English',
     'api.heading': 'API status',
@@ -23,7 +23,7 @@ const foundation = {
     'app.tagline': 'Safari Nywee',
     'shell.heading': 'Msingi wa Maralink',
     'shell.description':
-      'Muundo wa programu ya wavuti unaendelea. Vipengele vya abiria, waendeshaji, wasimamizi na upandaji vitakuja katika hatua zijazo.',
+      'Usimamizi wa Maralink kwa idhini za waendeshaji, njia, nauli na upatanisho wa malipo.',
     'language.toggle': 'Badilisha lugha',
     'language.current': 'Lugha: Kiswahili',
     'api.heading': 'Hali ya API',

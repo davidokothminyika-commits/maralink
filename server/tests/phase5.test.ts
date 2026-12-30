@@ -120,6 +120,32 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     expect(payments).toHaveLength(1);
   });
 
+  it('accepts and normalizes a passenger-supplied payment phone number', async () => {
+    const booking = await createBooking();
+    const res = await api('POST', '/payments/initiate', fixtures.token, {
+      bookingId: booking.id,
+      phone: '0712345678',
+    });
+    expect(res.status).toBe(201);
+    const payment = (res.body as any).data.payment;
+    expect(payment.phone).toBe('+254712345678');
+
+    const status = await api('POST', `/payments/${payment.id}/status`, fixtures.token);
+    expect(status.status).toBe(200);
+    const detail = await api('GET', `/bookings/${booking.id}`, fixtures.token);
+    expect((detail.body as any).data.status).toBe('CONFIRMED');
+  });
+
+  it('rejects an invalid supplied payment phone number', async () => {
+    const booking = await createBooking();
+    const res = await api('POST', '/payments/initiate', fixtures.token, {
+      bookingId: booking.id,
+      phone: 'not-a-phone',
+    });
+    expect(res.status).toBe(400);
+    expect((res.body as any).error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('does not start a payment after the hold expires', async () => {
     const booking = await createBooking();
     await prisma.booking.update({ where: { id: booking.id }, data: { holdExpiresAt: new Date(Date.now() - 1000) } });
