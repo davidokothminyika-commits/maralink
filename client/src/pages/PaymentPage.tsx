@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Download, RefreshCw } from 'lucide-react';
 import { api } from '../api';
@@ -19,10 +19,10 @@ export default function PaymentPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [phone, setPhone] = useState(user?.phone ?? '');
-  const [editingPhone, setEditingPhone] = useState(false);
   const [stage, setStage] = useState<Stage>('idle');
   const [paymentId, setPaymentId] = useState('');
   const [polling, setPolling] = useState(false);
+  const phonePrefilledRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!bookingId) {
@@ -45,18 +45,30 @@ export default function PaymentPage() {
   }, [load]);
 
   useEffect(() => {
-    if (user?.phone && !phone) setPhone(user.phone);
-  }, [user, phone]);
+    if (!phonePrefilledRef.current && user?.phone) {
+      setPhone(user.phone);
+      phonePrefilledRef.current = true;
+    }
+  }, [user]);
 
   const total = (booking?.legs ?? []).reduce((s: number, l: any) => s + (l.totalAmount ?? 0), 0);
   const currency = booking?.legs?.[0]?.currency ?? 'KES';
 
   async function pay() {
     if (!bookingId) return;
+    const trimmedPhone = phone.trim();
+    if (!trimmedPhone) {
+      setError(t(locale, 'payment.phoneRequired'));
+      setStage('failed');
+      return;
+    }
     setStage('initiating');
     setError('');
     try {
-      const res = await api('/payments/initiate', { method: 'POST', body: JSON.stringify({ bookingId }) });
+      const res = await api('/payments/initiate', {
+        method: 'POST',
+        body: JSON.stringify({ bookingId, phone: trimmedPhone }),
+      });
       const payment = res?.payment ?? res?.data?.payment ?? res;
       setPaymentId(payment.id);
       setStage('waiting');
@@ -130,19 +142,15 @@ export default function PaymentPage() {
       {stage === 'idle' && (
         <section className="rounded-large border border-border bg-surface p-4 shadow-card space-y-3">
           <label className="block text-sm font-medium text-text" htmlFor="phone">{t(locale, 'payment.phone')}</label>
-          <div className="flex gap-2">
-            <input
-              id="phone"
-              className="flex-1 rounded-medium border border-border p-2 text-sm"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              disabled={!editingPhone && !!user?.phone}
-            />
-            <button type="button" onClick={() => setEditingPhone((v) => !v)} className="rounded-pill border border-brand px-3 py-1 text-xs font-medium text-brand-strong">
-              {t(locale, 'payment.changePhone')}
-            </button>
-          </div>
-          <button type="button" onClick={pay} className="w-full rounded-pill bg-brand px-4 py-2 text-sm font-medium text-white">
+          <input
+            id="phone"
+            type="tel"
+            autoComplete="tel"
+            className="min-h-[48px] w-full rounded-medium border border-border p-2 text-sm"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <button type="button" onClick={pay} className="w-full rounded-pill bg-brand px-4 py-3 text-sm font-medium text-white">
             {t(locale, 'payment.pay')}
           </button>
         </section>

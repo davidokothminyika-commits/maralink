@@ -5,6 +5,7 @@ import { type PaymentProviderAdapter, type QueryStatusResult } from './payment-p
 import { issueTicketsForBooking } from './ticket-service';
 import { createNotification } from './notification-service';
 import { expireStaleBookings } from './booking-service';
+import { lookupPhone } from './user.service';
 
 export interface ProcessResultInput {
   paymentId: string;
@@ -19,6 +20,7 @@ export async function initiatePayment(
   bookingId: string,
   provider: PaymentProviderAdapter,
   callbackUrl: string,
+  phoneOverride?: string,
 ): Promise<unknown> {
   const booking = await prisma.booking.findFirst({ where: { id: bookingId, userId } });
   if (!booking) throw new AppError(ERROR_CODES.NOT_FOUND, 'Booking not found', 404);
@@ -53,8 +55,21 @@ export async function initiatePayment(
 
   const amount = String(booking.totalAmount);
   const currency = booking.currency;
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  const phone = user?.phone ?? '';
+  let phone = '';
+  if (phoneOverride !== undefined) {
+    const { usable, normalized } = lookupPhone(phoneOverride);
+    if (!usable) {
+      throw new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Phone must be a valid international number',
+        400,
+      );
+    }
+    phone = normalized!;
+  } else {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    phone = user?.phone ?? '';
+  }
   const reference = booking.reference;
 
   const init = await provider.initiate({ amount, currency, phone, callbackUrl, reference });

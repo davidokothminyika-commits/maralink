@@ -453,15 +453,13 @@ test.describe('Phase 4 passenger booking and seat map', () => {
       (el as HTMLButtonElement).click();
       (el as HTMLButtonElement).click();
     });
-    const held = page.getByTestId('booking-held-panel');
-    await expect(held).toBeVisible();
-    await expect(held).toContainText('Seats held — pending payment');
-    await expect(held).toContainText('1B (Amina Traveller)');
-    await expect(held).toContainText('KES 1,500.00');
-    await expect(held.getByTestId('hold-countdown')).toContainText('Hold expires in');
-    const pageText = await page.locator('body').innerText();
-    expect(pageText.toLowerCase()).not.toContain('confirmed');
-    expect(pageText.toLowerCase()).not.toContain('paid');
+    await expect(page).toHaveURL(/\/payment\?bookingId=/);
+    await expect(page.getByRole('heading', { name: 'Pay for booking' })).toBeVisible();
+    await expect(page.getByLabel('M-Pesa phone number')).toHaveValue(OUTBOUND_PHONE);
+    await expect(page.getByText(/later phase|not available yet/i)).toHaveCount(0);
+    const paymentText = await page.locator('body').innerText();
+    expect(paymentText.toLowerCase()).not.toContain('confirmed');
+    expect(paymentText.toLowerCase()).not.toContain('paid');
 
     const bookingCount = await prisma.booking.count({ where: { user: { phone: OUTBOUND_PHONE } } });
     expect(bookingCount).toBe(1);
@@ -472,19 +470,23 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     expect(saved.status).toBe('PENDING_PAYMENT');
     expect(String(saved.totalAmount)).toBe('1500');
     expect((saved.legs[0]!.fareSnapshot as any).operatorFare).toBe('1500');
+    await expect(page).toHaveURL(new RegExp(`/payment\\?bookingId=${saved.id}`));
 
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'phase4-booking-held-desktop.png'), fullPage: true });
-    await held.getByRole('link', { name: 'View booking' }).click();
+    await page.getByRole('link', { name: 'Back to booking' }).click();
     await expect(page.getByTestId('booking-status')).toHaveText('Pending payment');
     await expect(page.getByText('Booking ' + saved.reference)).toBeVisible();
     await expect(page.getByText('Amina Traveller').first()).toBeVisible();
     await expect(page.getByText('Seat 1B').first()).toBeVisible();
     await expect(page.getByText('KES 1,500.00').first()).toBeVisible();
     await expect(page.getByTestId('hold-countdown')).toContainText('Hold expires in');
+    await expect(page.getByRole('link', { name: 'Pay now' })).toBeVisible();
     const detailText = await page.locator('body').innerText();
     expect(detailText.toLowerCase()).not.toContain('confirmed');
     expect(detailText.toLowerCase()).not.toContain('paid');
+    expect(detailText.toLowerCase()).not.toContain('later phase');
+    expect(detailText.toLowerCase()).not.toContain('not available yet');
   });
 
   test('seat taken while selecting shows a clear message and refreshes availability', async ({ page, request }) => {
@@ -564,10 +566,8 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByLabel('Passenger 1 name').fill('Return Passenger');
     await page.getByRole('button', { name: 'Hold seats' }).click();
 
-    const held = page.getByTestId('booking-held-panel');
-    await expect(held).toBeVisible();
-    await expect(held).toContainText(' and ');
-    await expect(held).toContainText('KES 3,100.00');
+    await expect(page).toHaveURL(/\/payment\?bookingId=/);
+    await expect(page.getByRole('heading', { name: 'Pay for booking' })).toBeVisible();
 
     const bookings = await prisma.booking.findMany({
       where: { user: { phone: RETURN_PHONE } },
@@ -576,9 +576,13 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     });
     expect(bookings).toHaveLength(2);
     expect(bookings.every((b) => b.status === 'PENDING_PAYMENT')).toBe(true);
+    expect(bookings.reduce((sum, booking) => sum + Number(booking.totalAmount), 0)).toBe(3100);
     expect(await prisma.bookingLink.count()).toBe(1);
+    const outboundBooking = bookings.find((booking) => booking.legs.some((leg) => leg.tripId === fixtures.tripOutbound.id));
+    expect(outboundBooking).toBeTruthy();
+    await expect(page).toHaveURL(new RegExp(`/payment\\?bookingId=${outboundBooking!.id}`));
 
-    await held.getByRole('link', { name: 'View booking' }).click();
+    await page.getByRole('link', { name: 'Back to booking' }).click();
     await expect(page.getByRole('heading', { name: /Linked return booking/ })).toBeVisible();
     await expect(page.getByText('Phase4 E2E Outbound Co')).toBeVisible();
     await expect(page.getByText('Phase4 E2E Return Co')).toBeVisible();
@@ -601,9 +605,8 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByLabel('Passenger 1 name').fill('Connection Passenger');
     await page.getByRole('button', { name: 'Hold seats' }).click();
 
-    const held = page.getByTestId('booking-held-panel');
-    await expect(held).toBeVisible();
-    await expect(held).toContainText('KES 3,100.00');
+    await expect(page).toHaveURL(/\/payment\?bookingId=/);
+    await expect(page.getByRole('heading', { name: 'Pay for booking' })).toBeVisible();
     const bookings = await prisma.booking.findMany({
       where: { user: { phone: CONNECTION_PHONE } },
       include: { legs: true },

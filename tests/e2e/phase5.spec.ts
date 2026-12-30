@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createTestPrisma } from '../../server/tests/test-database';
 
 const PHONE = '+254799000097';
+const SEARCH_DATE = '2027-02-01';
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
 async function devCode(request: APIRequestContext, phone: string): Promise<string> {
@@ -109,5 +110,58 @@ test.describe('Phase 5 payment and ticket', () => {
     await expect(page.getByText('Pay for booking')).toBeVisible();
     await page.getByRole('button', { name: 'Pay now' }).click();
     await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({ timeout: 30000 });
+  });
+
+  test('holds a seat from search and pays directly without visiting My bookings', async ({ page }) => {
+    const visitedPaths: string[] = [];
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame() && frame.url().startsWith('http')) {
+        visitedPaths.push(new URL(frame.url()).pathname);
+      }
+    });
+
+    await loginWithPhone(page, PHONE);
+    await page.goto('/search');
+    await page.getByLabel('Origin', { exact: true }).selectOption({ label: 'Nairobi' });
+    await page.getByLabel('Destination', { exact: true }).selectOption({ label: 'Kisumu' });
+    await page.getByLabel('Travel date').fill(SEARCH_DATE);
+    await page.getByRole('button', { name: 'Search trips' }).click();
+
+    const result = page.locator('li', { hasText: 'Phase5 E2E Co' });
+    await expect(result).toBeVisible();
+    await result.getByRole('button', { name: 'Select trip' }).click();
+    await expect(page).toHaveURL(/\/book\?/);
+
+    await expect(page.getByRole('button', { name: 'Seat 1B, available' })).toBeVisible();
+    await page.getByRole('button', { name: 'Seat 1B, available' }).click();
+    await page.getByLabel('Passenger 1 name').fill('Browser Flow Passenger');
+    await page.getByRole('button', { name: 'Hold seats' }).click();
+
+    await expect(page).toHaveURL(/\/payment\?bookingId=/);
+    const paymentUrl = new URL(page.url());
+    const flowBookingId = paymentUrl.searchParams.get('bookingId');
+    expect(flowBookingId).toBeTruthy();
+
+    await expect(page.getByRole('heading', { name: 'Pay for booking' })).toBeVisible();
+    await expect(page.getByText(/later phase|not available yet/i)).toHaveCount(0);
+    const phoneInput = page.getByLabel('M-Pesa phone number');
+    await expect(phoneInput).toHaveValue(PHONE);
+    await expect(phoneInput).toBeEditable();
+    await phoneInput.fill('0712345678');
+    await expect(phoneInput).toHaveValue('0712345678');
+    await page.getByRole('button', { name: 'Pay now' }).click();
+
+    await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({ timeout: 30000 });
+    await expect(page).not.toHaveURL(/\/bookings(?:\?|$)/);
+    expect(visitedPaths).not.toContain('/bookings');
+
+    const savedBooking = await prisma.booking.findUniqueOrThrow({ where: { id: flowBookingId! } });
+    expect(savedBooking.status).toBe('CONFIRMED');
+    const payment = await prisma.payment.findFirstOrThrow({
+      where: { bookingId: flowBookingId! },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(payment.status).toBe('SUCCEEDED');
+    expect(payment.phone).toBe('+254712345678');
   });
 });
