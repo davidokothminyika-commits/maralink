@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
@@ -10,6 +10,8 @@ import { createFareService } from '../../lib/fare-service';
 import type { PrismaClient } from '@prisma/client';
 
 export interface FaresRouterDeps { prisma: PrismaClient; authSecret: Buffer; }
+
+const decisionSchema = z.object({ reason: z.string().max(1024).optional() }).optional();
 
 export function createFaresRouter(deps: FaresRouterDeps) {
   const router = Router();
@@ -31,6 +33,14 @@ export function createFaresRouter(deps: FaresRouterDeps) {
       const companyId = req.params.companyId;
       if (!companyId) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
       const data = await svc.listFares(req.auth!, companyId);
+      res.json({ data });
+    } catch (e) { next(e); }
+  });
+
+  // Admin: list all fares across companies (review queue)
+  router.get('/fares', auth, requirePermission('fare:approve'), async (req, res, next) => {
+    try {
+      const data = await svc.listAllFares(req.auth!);
       res.json({ data });
     } catch (e) { next(e); }
   });
@@ -62,23 +72,27 @@ export function createFaresRouter(deps: FaresRouterDeps) {
     } catch (e) { next(e); }
   });
 
-  router.post('/fares/:id/approve', auth, requirePermission('fare:approve'), async (req, res, next) => {
+  router.post('/fares/:id/approve', auth, requirePermission('fare:approve'), validate({ body: decisionSchema }), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404));
-      const data = await svc.approveFare(req.auth!, id);
+      const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+      const data = await svc.approveFare(req.auth!, id, body?.reason);
       res.json({ data });
     } catch (e) { next(e); }
   });
 
-  router.post('/fares/:id/reject', auth, requirePermission('fare:approve'), async (req, res, next) => {
+  router.post('/fares/:id/reject', auth, requirePermission('fare:approve'), validate({ body: decisionSchema }), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404));
-      const data = await svc.rejectFare(req.auth!, id);
+      const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+      const data = await svc.rejectFare(req.auth!, id, body?.reason);
       res.json({ data });
     } catch (e) { next(e); }
   });
 
   return router;
 }
+
+

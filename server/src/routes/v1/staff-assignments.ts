@@ -49,6 +49,14 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
       const body = req.validated.body as { phone: string; role: string };
       const user = await deps.prisma.user.findUnique({ where: { phone: body.phone } });
       if (!user) return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found. The staff member must have an account first.', 404));
+      // Separation of duties: a platform admin account cannot also be operator staff.
+      const adminAssignment = await deps.prisma.staffAssignment.findFirst({
+        where: { userId: user.id, active: true, role: { name: 'MARALINK_ADMIN' } },
+        select: { id: true },
+      });
+      if (adminAssignment) {
+        return next(new AppError(ERROR_CODES.FORBIDDEN, 'A platform admin account cannot also be operator staff', 403));
+      }
       const role = await deps.prisma.role.findUnique({ where: { name: body.role } });
       if (!role) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Role not found', 404));
       const assignment = await deps.prisma.staffAssignment.create({

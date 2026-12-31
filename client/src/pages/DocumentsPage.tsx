@@ -63,7 +63,9 @@ export default function DocumentsPage() {
         {docs.map((d: any) => (
           <li key={d.id} className="rounded border p-3">
             <div>{d.type} — {d.reference ?? 'no ref'} <span className="text-xs text-muted">({d.status})</span></div>
-            <div className="mt-2 text-xs text-muted">{d.status === 'PENDING' ? 'Pending review' : ''}</div>
+            {(d.status === 'PENDING' || d.status === 'UNDER_REVIEW') && <div className="mt-1 text-xs text-muted">Waiting for Maralink review / Inasubiri ukaguzi wa Maralink</div>}
+            {d.uploadedByUserId && <div className="text-xs text-muted">Submitted by: {d.uploadedByUserId}</div>}
+            {d.reviewedBy && <div className="text-xs text-muted">Decision by: {d.reviewedBy}{d.reviewedAt ? ` · ${new Date(d.reviewedAt).toLocaleString()}` : ''}{d.notes ? ` · ${d.notes}` : ''}</div>}
           </li>
         ))}
       </ul>

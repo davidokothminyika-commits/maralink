@@ -31,6 +31,13 @@ model Company {
   /// *
   ///    * Short reference for administrative search.
   reference        String?
+  /// Separation-of-duties attribution (PRD operator governance).
+  createdByUserId   String?
+  submittedByUserId String?
+  submittedAt       DateTime?
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  decisionReason    String?
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   offices            BookingOffice[]
@@ -399,6 +406,9 @@ model CompanyDocument {
   ///    * Current review state.
   status     DocumentStatus @default(PENDING)
   /// *
+  ///    * Who uploaded/submitted the document (operator side).
+  uploadedByUserId String?
+  /// *
   ///    * Who reviewed/approved/rejected the document.
   reviewedBy String?
   /// *
@@ -484,6 +494,14 @@ model Location {
   status              LocationStatus @default(PENDING)
   requestedByCompanyId String?
   requestedByCompany  Company?       @relation("LocationRequestedBy", fields: [requestedByCompanyId], references: [id])
+  /// Separation-of-duties attribution.
+  requestedByUserId   String?
+  createdByUserId     String?
+  approvedBy          String?
+  approvedAt          DateTime?
+  rejectedByUserId    String?
+  rejectedAt          DateTime?
+  decisionReason      String?
   routesOrigin        Route[]        @relation("RouteOrigin")
   routesDestination   Route[]        @relation("RouteDestination")
   routeStops          RouteStop[]
@@ -492,8 +510,6 @@ model Location {
   faresDestination    Fare[]         @relation("FareDestination")
   bookingLegsBoarding BookingLeg[]    @relation("BookingLegBoarding")
   bookingLegsAlighting BookingLeg[]   @relation("BookingLegAlighting")
-  approvedBy          String?
-  approvedAt          DateTime?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
@@ -543,6 +559,13 @@ model Route {
   name                  String?
   status                RouteStatus @default(DRAFT)
   segmentSalesEnabled   Boolean     @default(false)
+  /// Separation-of-duties attribution.
+  createdByUserId   String?
+  submittedByUserId String?
+  submittedAt       DateTime?
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  decisionReason    String?
   createdAt             DateTime    @default(now())
   updatedAt             DateTime    @updatedAt
   company               Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -669,6 +692,13 @@ model Fare {
   status                FareStatus @default(DRAFT)
   effectiveFrom         DateTime?
   effectiveTo           DateTime?
+  /// Separation-of-duties attribution.
+  createdByUserId   String?
+  submittedByUserId String?
+  submittedAt       DateTime?
+  reviewedByUserId  String?
+  reviewedAt        DateTime?
+  decisionReason    String?
   createdAt             DateTime   @default(now())
   updatedAt             DateTime   @updatedAt
   company               Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)

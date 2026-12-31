@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -48,6 +48,10 @@ const updateCompanySchema = z.object({
   legalName: z.string().max(256).optional(),
   contactEmail: z.string().email('Invalid email').max(256).optional(),
   contactPhone: z.string().max(32).optional(),
+});
+
+const decisionSchema = z.object({
+  reason: z.string().max(1024).optional(),
 });
 
 const createOfficeSchema = z.object({
@@ -205,13 +209,15 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
     '/:id/approve',
     authMiddleware,
     requirePermission('operator:approve'),
+    validate({ body: decisionSchema }),
     async (req, res, next) => {
       try {
         const id = req.params.id;
         if (!id) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
         }
-        const company = await companyService.approveCompany(req.auth!, id);
+        const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+        const company = await companyService.approveCompany(req.auth!, id, body?.reason);
         return res.json({ data: company });
       } catch (error) {
         next(error);
@@ -226,13 +232,15 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
     '/:id/reject',
     authMiddleware,
     requirePermission('operator:approve'),
+    validate({ body: decisionSchema }),
     async (req, res, next) => {
       try {
         const id = req.params.id;
         if (!id) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
         }
-        const company = await companyService.rejectCompany(req.auth!, id);
+        const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+        const company = await companyService.rejectCompany(req.auth!, id, body?.reason);
         return res.json({ data: company });
       } catch (error) {
         next(error);
@@ -332,3 +340,6 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
 
   return router;
 }
+
+
+

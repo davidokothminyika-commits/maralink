@@ -108,5 +108,6 @@ export async function loginAdminWithRecoveryCode(
 
 export async function logout(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Logout' }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
 }

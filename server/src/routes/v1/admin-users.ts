@@ -368,6 +368,14 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
         if (!user) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404));
         }
+        // Separation of duties: a platform admin account cannot also be operator staff.
+        const operatorStaff = await deps.prisma.staffAssignment.findFirst({
+          where: { userId: user.id, active: true, role: { name: { not: 'MARALINK_ADMIN' } } },
+          select: { id: true, role: { select: { name: true } }, companyId: true },
+        });
+        if (operatorStaff) {
+          return next(new AppError(ERROR_CODES.FORBIDDEN, 'A platform admin account cannot also be operator staff', 403));
+        }
         let company = await deps.prisma.company.findFirst({ where: { isMaralink: true } });
         if (!company) {
           company = await deps.prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' } });

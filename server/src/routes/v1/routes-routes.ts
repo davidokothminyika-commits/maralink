@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
@@ -10,6 +10,8 @@ import { createRouteService } from '../../lib/route-service';
 import type { PrismaClient } from '@prisma/client';
 
 export interface RoutesRoutesRouterDeps { prisma: PrismaClient; authSecret: Buffer; }
+
+const decisionSchema = z.object({ reason: z.string().max(1024).optional() }).optional();
 
 export function createRoutesRoutesRouter(deps: RoutesRoutesRouterDeps) {
   const router = Router();
@@ -81,20 +83,22 @@ export function createRoutesRoutesRouter(deps: RoutesRoutesRouterDeps) {
     } catch (e) { next(e); }
   });
 
-  router.post('/routes/:id/approve', auth, requirePermission('route:approve'), async (req, res, next) => {
+  router.post('/routes/:id/approve', auth, requirePermission('route:approve'), validate({ body: decisionSchema }), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404));
-      const data = await svc.approveRoute(req.auth!, id);
+      const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+      const data = await svc.approveRoute(req.auth!, id, body?.reason);
       res.json({ data });
     } catch (e) { next(e); }
   });
 
-  router.post('/routes/:id/reject', auth, requirePermission('route:approve'), async (req, res, next) => {
+  router.post('/routes/:id/reject', auth, requirePermission('route:approve'), validate({ body: decisionSchema }), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404));
-      const data = await svc.rejectRoute(req.auth!, id);
+      const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+      const data = await svc.rejectRoute(req.auth!, id, body?.reason);
       res.json({ data });
     } catch (e) { next(e); }
   });
@@ -118,3 +122,5 @@ export function createRoutesRoutesRouter(deps: RoutesRoutesRouterDeps) {
 
   return router;
 }
+
+
