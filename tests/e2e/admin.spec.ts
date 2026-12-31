@@ -135,7 +135,8 @@ test.describe('Admin app approvals', () => {
 
     await test.step('approve route', async () => {
       await page.goto(`${ADMIN_BASE}/routes`);
-      const item = page.locator('li', { hasText: 'Nairobi' }).first();
+      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
+      const item = page.locator('li', { hasText: 'Admin Approval Route' }).first();
       await expect(item).toContainText('SUBMITTED');
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Route review done')).toBeVisible();
