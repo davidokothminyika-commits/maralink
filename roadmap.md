@@ -290,36 +290,37 @@ Complete the passenger booking lifecycle with payment processing, ticket issuanc
 
 ## 11. Phase 6 — Boarding and offline operations
 
-**Status:** `NOT STARTED`
+**Status:** `PARTIAL` (online-only scope active; offline deferred)
 
 ### Objective
-Give conductors and authorized staff reliable passenger manifests and boarding verification, including a bounded offline mode.
+Give conductors and authorized staff reliable passenger manifests and boarding verification. **Offline manifests/scanning are deferred to a later phase** (owner scope change, 2026-12-31). The current scope is online-only boarding.
 
 ### Work packages
-1. Trip manifest generation and access control.
+1. Trip manifest generation and access control. *(implemented behind disabled offline flag; deferred)*
 2. Conductor assignment and trip-scoped permissions.
-3. Online QR scanning and manual ticket lookup.
+3. Online QR scanning and manual ticket lookup (server-verified, live passenger/seat/trip/payment status; confirm before boarding).
 4. Duplicate boarding detection while connected.
-5. Signed/versioned offline manifest generation.
-6. Offline manifest validity and device binding rules.
-7. Offline scan queue and secure local storage.
-8. Controlled scanner/device handover.
-9. Synchronization and conflict reconciliation after connectivity returns.
-10. Post-manifest booking additions using signed authorization or an approved controlled procedure.
+5. Signed/versioned offline manifest generation. *(deferred; code kept behind disabled flag)*
+6. Offline manifest validity and device binding rules. *(deferred)*
+7. Offline scan queue and secure local storage. *(deferred)*
+8. Controlled scanner/device handover. *(deferred)*
+9. Synchronization and conflict reconciliation after connectivity returns. *(deferred)*
+10. Post-manifest booking additions using signed authorization or an approved controlled procedure. *(deferred)*
 11. Audit trail for boarding actions and reconciliation outcomes.
+12. Live boarding updates (Socket.IO) for passenger list and boarded count; staff-limited, auth required; reload after reconnect.
 
-### Offline constraints
+### Offline constraints (deferred phase)
 - A disconnected device cannot guarantee global duplicate prevention across other disconnected devices.
 - The product must communicate this limitation and mitigate it through manifest validity, device assignment, controlled handover and later reconciliation.
 - Do not invent manifest expiry values or claim stronger guarantees than the architecture can enforce.
 - Offline authorization must be cryptographically verifiable and resistant to tampering and replay.
+- **Later offline phase note:** automatically download manifests only for the staff member's assigned trips in the next 24 hours, never other companies' trips.
 
-### Exit criteria
+### Exit criteria (online-only scope)
 - Online boarding, manual verification and duplicate detection pass.
-- Offline manifests are signed, versioned and validated.
-- Expired, invalid, altered or unauthorized manifests are rejected.
-- Offline scans synchronize without silently overwriting conflicting records.
-- Device handover and post-manifest booking flows are tested.
+- Scanning checks the server and never shows a ticket as valid without a server response.
+- Live passenger list/boarded count updates for authorized staff; reload after reconnect.
+- Offline manifest/scan features remain disabled (flagged off) until deferred phase is activated.
 - Supported device and connectivity conditions are documented.
 
 ## 12. Phase 7 — Financial management and reporting

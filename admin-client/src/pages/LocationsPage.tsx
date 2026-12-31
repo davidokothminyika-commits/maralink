@@ -42,8 +42,14 @@ export default function LocationsPage() {
           <li key={l.id} className="flex items-center justify-between rounded border p-3">
             <span>{l.name} <span className="text-xs text-muted">({l.status})</span></span>
             <div className="flex gap-2 text-sm">
-              <button onClick={() => approve(l.id)} className="rounded border px-2 py-1">Approve</button>
-              <button onClick={() => reject(l.id)} className="rounded border px-2 py-1">Reject</button>
+              {l.status === 'PENDING' ? (
+                <>
+                  <button onClick={() => approve(l.id)} className="rounded border px-2 py-1">Approve</button>
+                  <button onClick={() => reject(l.id)} className="rounded border px-2 py-1">Reject</button>
+                </>
+              ) : (
+                <span className="text-xs text-muted">No actions available</span>
+              )}
             </div>
           </li>
         ))}

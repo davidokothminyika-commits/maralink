@@ -72,11 +72,7 @@ export default function DocumentsPage() {
         {docs.map((d: any) => (
           <li key={d.id} className="rounded border p-3">
             <div>{d.type} — {d.reference ?? 'no ref'} <span className="text-xs text-muted">({d.status})</span></div>
-            <div className="mt-2 flex gap-2 text-sm">
-              <button onClick={() => action(d.id, 'review')} disabled={busyId === d.id + 'review'} className="rounded border px-2 py-1 disabled:opacity-50">Review</button>
-              <button onClick={() => action(d.id, 'verify')} disabled={busyId === d.id + 'verify'} className="rounded border px-2 py-1 disabled:opacity-50">Verify</button>
-              <button onClick={() => action(d.id, 'reject')} disabled={busyId === d.id + 'reject'} className="rounded border px-2 py-1 disabled:opacity-50">Reject</button>
-            </div>
+            <div className="mt-2 text-xs text-muted">{d.status === 'PENDING' ? 'Pending review' : ''}</div>
           </li>
         ))}
       </ul>

@@ -44,6 +44,10 @@ model Company {
   tripTemplates      TripTemplate[]
   fares              Fare[]
   bookingLegs        BookingLeg[]
+  boardingDevices    BoardingDevice[]
+  tripAssignments    TripAssignment[]
+  boardingManifests  BoardingManifest[]
+  boardingEvents     BoardingEvent[]
 
   @@index([name])
   @@index([status])
@@ -160,6 +164,14 @@ model User {
   staffAssignments  StaffAssignment[]
   bookings          Booking[]
   notifications     Notification[]
+  boardingDevices   BoardingDevice[]
+  tripAssignments   TripAssignment[] @relation("TripAssignmentUser")
+  tripAssignmentsMade TripAssignment[] @relation("TripAssignmentAssignedBy")
+  manifestsIssuedTo BoardingManifest[] @relation("ManifestIssuedTo")
+  manifestsIssuedBy BoardingManifest[] @relation("ManifestIssuedBy")
+  manifestsRevokedBy BoardingManifest[] @relation("ManifestRevokedBy")
+  boardingEvents    BoardingEvent[] @relation("BoardingEventStaff")
+  boardingConflictsResolved BoardingEvent[] @relation("BoardingEventResolvedBy")
 
   @@index([phone])
   @@index([email])
@@ -594,6 +606,9 @@ model Trip {
   bookingLegs  BookingLeg[]
   seatAllocations SeatAllocation[]
   tickets         Ticket[]
+  tripAssignments TripAssignment[]
+  boardingManifests BoardingManifest[]
+  boardingEvents  BoardingEvent[]
 
   @@unique([vehicleId, departureAt])
   @@index([companyId])
@@ -967,6 +982,7 @@ model Ticket {
   bookingLeg          BookingLeg   @relation(fields: [bookingLegId], references: [id], onDelete: Cascade)
   bookingPassenger    BookingPassenger? @relation(fields: [bookingPassengerId], references: [id], onDelete: SetNull)
   trip                Trip         @relation(fields: [tripId], references: [id])
+  boardingEvents      BoardingEvent[]
 
   @@unique([bookingLegId, bookingPassengerId])
   @@index([bookingId])
@@ -1077,4 +1093,158 @@ enum RefundStatus {
   PROCESSING
   COMPLETED
   FAILED
+}
+
+/// Registered boarding/scanner device. The private signing key never leaves the server.
+model BoardingDevice {
+  id              String    @id @default(cuid())
+  companyId       String
+  userId          String
+  /// Stable client-generated device identifier (public, not secret).
+  devicePublicId  String
+  label           String?
+  active          Boolean   @default(true)
+  lastSeenAt      DateTime?
+  disabledAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  company         Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  manifests       BoardingManifest[] @relation("ManifestDevice")
+  boardingEvents  BoardingEvent[]
+
+  @@unique([userId, devicePublicId])
+  @@index([companyId])
+  @@index([userId])
+  @@map("boarding_devices")
+}
+
+/// Assignment of a staff member to a trip for boarding/operations.
+model TripAssignment {
+  id               String   @id @default(cuid())
+  companyId        String
+  tripId           String
+  userId           String
+  role             String
+  active           Boolean  @default(true)
+  assignedByUserId String?
+  disabledAt       DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trip             Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user             User     @relation("TripAssignmentUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy       User?    @relation("TripAssignmentAssignedBy", fields: [assignedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tripId, userId, role])
+  @@index([companyId])
+  @@index([tripId, active])
+  @@index([userId, active])
+  @@map("trip_assignments")
+}
+
+/// Signed, versioned boarding manifest for one trip. One authoritative offline scanner per trip at a time.
+model BoardingManifest {
+  id                String         @id @default(cuid())
+  companyId         String
+  tripId            String
+  version           Int
+  status            ManifestStatus @default(ACTIVE)
+  isAuthoritative   Boolean        @default(false)
+  issuedToUserId    String
+  issuedByUserId    String
+  deviceId          String?
+  /// Canonical JSON payload that was signed (stored for audit/reissue evidence).
+  payload           Json
+  payloadHash       String
+  signature         String
+  publicKey         String
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  revokedByUserId   String?
+  revokeReason      String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  company           Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trip              Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  issuedToUser      User           @relation("ManifestIssuedTo", fields: [issuedToUserId], references: [id])
+  issuedByUser      User           @relation("ManifestIssuedBy", fields: [issuedByUserId], references: [id])
+  revokedByUser     User?          @relation("ManifestRevokedBy", fields: [revokedByUserId], references: [id], onDelete: SetNull)
+  device            BoardingDevice? @relation("ManifestDevice", fields: [deviceId], references: [id], onDelete: SetNull)
+  events            BoardingEvent[]
+
+  @@unique([tripId, version])
+  @@index([tripId, status])
+  @@index([companyId])
+  @@index([issuedToUserId])
+  @@index([deviceId])
+  @@map("boarding_manifests")
+}
+
+enum ManifestStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+/// Boarding scan event. Source of truth for boarding state (ticket status is lifecycle only).
+model BoardingEvent {
+  id               String            @id @default(cuid())
+  companyId        String
+  tripId           String
+  manifestId       String?
+  ticketId         String?
+  bookingId        String?
+  bookingLegId     String?
+  /// Client-generated id for offline-sync idempotency.
+  localEventId     String?
+  deviceId         String?
+  staffUserId      String
+  ticketReference  String?
+  seatLabel        String?
+  passengerName    String?
+  result           BoardingScanResult
+  reasonCode       String?
+  source           BoardingEventSource @default(ONLINE)
+  scannedAt        DateTime
+  syncedAt         DateTime?
+  conflictResolvedAt DateTime?
+  conflictResolvedByUserId String?
+  resolutionNote   String?
+  createdAt        DateTime          @default(now())
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  trip             Trip              @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  manifest         BoardingManifest? @relation(fields: [manifestId], references: [id], onDelete: SetNull)
+  ticket           Ticket?           @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  device           BoardingDevice?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  staffUser        User              @relation("BoardingEventStaff", fields: [staffUserId], references: [id])
+  conflictResolvedBy User?           @relation("BoardingEventResolvedBy", fields: [conflictResolvedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([deviceId, localEventId])
+  @@index([tripId, scannedAt])
+  @@index([ticketId])
+  @@index([companyId])
+  @@index([manifestId])
+  @@index([staffUserId])
+  @@map("boarding_events")
+}
+
+enum BoardingScanResult {
+  BOARDED
+  ALREADY_BOARDED
+  DUPLICATE_CONFLICT
+  INVALID_TOKEN
+  TICKET_NOT_FOUND
+  WRONG_TRIP
+  CANCELLED
+  REVOKED
+  EXPIRED_MANIFEST
+  NOT_IN_MANIFEST
+  UNAUTHORIZED
+  MANUAL_ENTRY_REJECTED
+}
+
+enum BoardingEventSource {
+  ONLINE
+  OFFLINE_SYNC
 }

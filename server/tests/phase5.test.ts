@@ -37,6 +37,11 @@ async function createFixtures() {
   const otherToken = (await authService.issueCredentialsForPhone({ userId: otherUser.id, phone: otherUser.phone!, code: 'test' }, { role: 'USER', permissions: [] }, TEST_AUTH_SECRET)).accessToken;
 
   const company = await prisma.company.create({ data: { name: 'Phase5 Operator', status: 'APPROVED' } });
+  const adminRole = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
+  if (!adminRole) throw new Error('OPERATOR_ADMIN role missing');
+  const adminUser = await prisma.user.upsert({ where: { phone: '+254799000097' }, update: { status: 'ACTIVE' }, create: { phone: '+254799000097', status: 'ACTIVE' } });
+  await prisma.staffAssignment.create({ data: { userId: adminUser.id, companyId: company.id, roleId: adminRole.id, active: true } }).catch(() => undefined);
+  const adminToken = (await authService.issueCredentialsForPhone({ userId: adminUser.id, phone: adminUser.phone!, code: 'test', companyId: company.id }, { role: 'OPERATOR_ADMIN', permissions: [] }, TEST_AUTH_SECRET, { accessTokenLifetime: '15m' })).accessToken;
   const seats = [{ id: 's1', label: '1A' }, { id: 's2', label: '1B' }];
   const layout = await prisma.seatLayout.create({ data: { companyId: company.id, name: 'P5 layout', capacity: 2, layout: { seats } } });
   const vehicle = await prisma.vehicle.create({ data: { companyId: company.id, registrationNumber: 'P5-001', capacity: 2, status: 'ACTIVE' } });
@@ -46,7 +51,7 @@ async function createFixtures() {
   const trip = await prisma.trip.create({ data: { companyId: company.id, routeId: route.id, vehicleId: vehicle.id, seatLayoutId: layout.id, departureAt: new Date('2027-02-01T08:00:00.000Z'), status: 'PUBLISHED' } });
   await prisma.tripStop.createMany({ data: [{ tripId: trip.id, locationId: nairobi.id, sequence: 1 }, { tripId: trip.id, locationId: kisumu.id, sequence: 2 }] });
 
-  return { user, token, otherUser, otherToken, company, layout, trip, nairobi, kisumu };
+  return { user, token, otherUser, otherToken, adminToken, company, layout, trip, nairobi, kisumu };
 }
 
 describe('Phase 5 — payments, tickets, notifications', () => {
@@ -183,8 +188,8 @@ describe('Phase 5 — payments, tickets, notifications', () => {
     expect(tickets).toHaveLength(1);
     expect(tickets[0]!.status).toBe('ACTIVE');
 
-    // Verify QR.
-    const verify = await api('POST', '/tickets/verify', undefined, { token: tickets[0]!.qrPayload });
+    // Verify QR (requires auth + ticket:verify permission).
+    const verify = await api('POST', '/tickets/verify', fixtures.adminToken, { token: tickets[0]!.qrPayload });
     expect((verify.body as any).data.valid).toBe(true);
   });
 

@@ -92,41 +92,21 @@ export default function CompaniesPage() {
           )}
         </div>
         <div className="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => action(c.id, 'submit')}
-            disabled={busyId === c.id + 'submit'}
-          >
-            Submit
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => action(c.id, 'review')}
-            disabled={busyId === c.id + 'review'}
-            icon={<Search size={15} aria-hidden="true" />}
-          >
-            Review
-          </Button>
-          <Button
-            variant={c.status === 'UNDER_REVIEW' ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={() => action(c.id, 'approve')}
-            disabled={busyId === c.id + 'approve'}
-            icon={<CircleCheck size={15} aria-hidden="true" />}
-          >
-            Approve
-          </Button>
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => action(c.id, 'reject')}
-            disabled={busyId === c.id + 'reject'}
-            icon={<CircleX size={15} aria-hidden="true" />}
-          >
-            Reject
-          </Button>
+          {c.status === 'DRAFT' && (
+            <Button variant="secondary" size="sm" onClick={() => action(c.id, 'submit')} disabled={busyId === c.id + 'submit'}>Submit</Button>
+          )}
+          {c.status === 'SUBMITTED' && (
+            <Button variant="secondary" size="sm" onClick={() => action(c.id, 'review')} disabled={busyId === c.id + 'review'} icon={<Search size={15} aria-hidden="true" />}>Review</Button>
+          )}
+          {c.status === 'UNDER_REVIEW' && (
+            <>
+              <Button variant="primary" size="sm" onClick={() => action(c.id, 'approve')} disabled={busyId === c.id + 'approve'} icon={<CircleCheck size={15} aria-hidden="true" />}>Approve</Button>
+              <Button variant="destructive" size="sm" onClick={() => action(c.id, 'reject')} disabled={busyId === c.id + 'reject'} icon={<CircleX size={15} aria-hidden="true" />}>Reject</Button>
+            </>
+          )}
+          {(c.status === 'APPROVED' || c.status === 'REJECTED') && (
+            <span className="text-xs text-muted">No actions available</span>
+          )}
         </div>
       </li>
     );

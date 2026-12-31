@@ -24,8 +24,7 @@ export default function LocationsPage() {
       setName(''); setMsg('Location created'); await load();
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
   }
-  async function approve(id: string) { setMsg(''); setError(''); try { await api(`/locations/${id}/approve`, { method: 'POST' }); setMsg('Approved'); await load(); } catch (e: any) { setError(e.message); } }
-  async function reject(id: string) { setMsg(''); setError(''); try { await api(`/locations/${id}/reject`, { method: 'POST' }); setMsg('Rejected'); await load(); } catch (e: any) { setError(e.message); } }
+  // Admin approval/rejection is handled in the admin client, not the public client.
 
   return (
     <div className="space-y-4">
@@ -41,10 +40,7 @@ export default function LocationsPage() {
         {items.map((l: any) => (
           <li key={l.id} className="flex items-center justify-between rounded border p-3">
             <span>{l.name} <span className="text-xs text-muted">({l.status})</span></span>
-            <div className="flex gap-2 text-sm">
-              <button onClick={() => approve(l.id)} className="rounded border px-2 py-1">Approve</button>
-              <button onClick={() => reject(l.id)} className="rounded border px-2 py-1">Reject</button>
-            </div>
+            <span className="text-xs text-muted">{l.status === 'PENDING' ? 'Pending approval' : ''}</span>
           </li>
         ))}
       </ul>

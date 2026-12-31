@@ -16,3 +16,12 @@ createRoot(container).render(
     </LocaleProvider>
   </StrictMode>,
 );
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Service worker registration failure must not block the app.
+    });
+  });
+}
+

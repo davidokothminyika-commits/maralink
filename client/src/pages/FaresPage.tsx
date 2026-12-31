@@ -99,10 +99,8 @@ export default function FaresPage() {
           <li key={f.id} className="rounded border p-3">
             <div>{f.originLocation?.name} → {f.destinationLocation?.name}: KES {f.amount} <span className="text-xs text-muted">({f.status})</span></div>
             <div className="mt-2 flex gap-2 text-sm">
-              <button onClick={() => action(f.id, 'submit')} disabled={busyId === f.id + 'submit'} className="rounded border px-2 py-1 disabled:opacity-50">Submit</button>
-              <button onClick={() => action(f.id, 'review')} disabled={busyId === f.id + 'review'} className="rounded border px-2 py-1 disabled:opacity-50">Review</button>
-              <button onClick={() => action(f.id, 'approve')} disabled={busyId === f.id + 'approve'} className="rounded border px-2 py-1 disabled:opacity-50">Approve</button>
-              <button onClick={() => action(f.id, 'reject')} disabled={busyId === f.id + 'reject'} className="rounded border px-2 py-1 disabled:opacity-50">Reject</button>
+              {f.status === 'DRAFT' && <button onClick={() => action(f.id, 'submit')} disabled={busyId === f.id + 'submit'} className="rounded border px-2 py-1 disabled:opacity-50">Submit</button>}
+              {(f.status === 'SUBMITTED' || f.status === 'UNDER_REVIEW' || f.status === 'APPROVED' || f.status === 'REJECTED') && <span className="text-xs text-muted">No actions available</span>}
             </div>
           </li>
         ))}
