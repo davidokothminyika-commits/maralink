@@ -37,7 +37,7 @@ export function createV1Router(deps: V1RouterDeps): Router {
   router.get('/documents', createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret }), requirePermission('operator:approve'), async (req, res, next) => {
     try {
       const svc = createCompanyDocumentService({ prisma: deps.prisma });
-      const data = await svc.listAllDocuments((req as any).auth!);
+      const data = await svc.listAllDocuments(req.auth!);
       res.json({ data });
     } catch (e) { next(e); }
   });

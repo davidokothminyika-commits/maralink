@@ -44,12 +44,6 @@ async function logout(page: Page) {
   await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
 }
 
-async function selectCompany(page: Page, name: string) {
-  const select = page.getByLabel('Company');
-  await expect(select).toBeVisible();
-  await select.selectOption({ label: name });
-}
-
 test.beforeEach(async () => {
   // Keep OTP rate-limit state isolated per browser test (test database only).
   const prisma = createTestPrisma();
