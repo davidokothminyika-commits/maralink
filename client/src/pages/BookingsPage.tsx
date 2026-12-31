@@ -77,16 +77,30 @@ export default function BookingsPage() {
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                {booking.status === 'PENDING_PAYMENT' && (
+                {booking.status === 'PENDING_PAYMENT' ? (
                   <HoldCountdown expiresAt={booking.holdExpiresAt} onExpired={load} className="text-sm text-muted" />
+                ) : (
+                  <span />
                 )}
-                <Link
-                  to={`/bookings/${booking.id}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-strong"
-                >
-                  {t(locale, 'bookings.view')}
-                  <ArrowRight size={15} aria-hidden="true" />
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                  {booking.status === 'CONFIRMED' && (
+                    <Link
+                      to={`/bookings/${booking.id}#receipt`}
+                      data-testid="bookings-receipt-link"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-pill bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+                    >
+                      <Ticket size={15} aria-hidden="true" />
+                      {t(locale, 'bookings.receiptTicket')}
+                    </Link>
+                  )}
+                  <Link
+                    to={`/bookings/${booking.id}`}
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-strong"
+                  >
+                    {t(locale, 'bookings.view')}
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
             </li>
           );
