@@ -80,11 +80,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
           (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
         );
         if (!isOwner) {
-          throw new AppError(
-            ERROR_CODES.FORBIDDEN,
-            'You do not have access to this company',
-            403,
-          );
+          throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
         }
       }
 
@@ -97,7 +93,10 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
 
     async listAllDocuments(ctx: SessionContext) {
       this.assertMaralinkAdmin(ctx);
-      return deps.prisma.companyDocument.findMany({ orderBy: { createdAt: 'desc' }, include: { company: true } });
+      return deps.prisma.companyDocument.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: { company: true },
+      });
     },
 
     /**
@@ -112,11 +111,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
           (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
         );
         if (!isOwner) {
-          throw new AppError(
-            ERROR_CODES.FORBIDDEN,
-            'You do not have access to this company',
-            403,
-          );
+          throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
         }
       }
 
@@ -125,11 +120,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       });
 
       if (!document || document.companyId !== companyId) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Document not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404);
       }
 
       return document;
@@ -148,11 +139,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       });
 
       if (!document || document.companyId !== companyId) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Document not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404);
       }
 
       if (document.status !== 'PENDING') {
@@ -206,11 +193,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       });
 
       if (!document || document.companyId !== companyId) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Document not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404);
       }
 
       if (document.status !== 'UNDER_REVIEW') {
@@ -269,11 +252,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       });
 
       if (!document || document.companyId !== companyId) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Document not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404);
       }
 
       if (document.status !== 'UNDER_REVIEW') {
@@ -344,11 +323,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       });
 
       if (!company) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Company not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 
       // Tenant isolation: OPERATOR_ADMIN can only access their own company.
@@ -357,11 +332,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
           (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
         );
         if (!isOwner) {
-          throw new AppError(
-            ERROR_CODES.FORBIDDEN,
-            'You do not have access to this company',
-            403,
-          );
+          throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
         }
       }
 

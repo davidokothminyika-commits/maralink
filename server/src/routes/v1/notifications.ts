@@ -30,7 +30,9 @@ export function createNotificationsRouter(deps: NotificationsRouterDeps) {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Notification not found', 404));
-      const n = await deps.prisma.notification.findFirst({ where: { id, userId: req.auth!.userId } });
+      const n = await deps.prisma.notification.findFirst({
+        where: { id, userId: req.auth!.userId },
+      });
       if (!n) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Notification not found', 404));
       res.json({ data: { notification: n } });
     } catch (e) {

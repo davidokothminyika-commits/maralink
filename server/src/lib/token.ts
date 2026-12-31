@@ -16,7 +16,11 @@ export interface AccessTokenPayload extends Omit<JWTPayload, 'sub'> {
  * This replaces the custom HMAC signer in Phase 2. Access tokens are signed
  * JWTs. They are short-lived; exact values are configuration decisions.
  */
-export async function signAccessToken(payload: AccessTokenPayload, secret: Buffer, expiresIn: string): Promise<string> {
+export async function signAccessToken(
+  payload: AccessTokenPayload,
+  secret: Buffer,
+  expiresIn: string,
+): Promise<string> {
   return new SignJWT(payload as Record<string, unknown>)
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setIssuedAt()
@@ -30,7 +34,10 @@ export async function signAccessToken(payload: AccessTokenPayload, secret: Buffe
  * Returns null for any bad token, expired token, or token signed with an
  * unexpected algorithm.
  */
-export async function verifyAccessToken(token: string, secret: Buffer): Promise<AccessTokenPayload | null> {
+export async function verifyAccessToken(
+  token: string,
+  secret: Buffer,
+): Promise<AccessTokenPayload | null> {
   try {
     const { payload } = await jwtVerify(token, secret, {
       algorithms: ['HS256'],

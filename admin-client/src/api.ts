@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.DEV ? '/api/v1' : 'http://127.0.0.1:4000/api/v1');
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ??
+  (import.meta.env.DEV ? '/api/v1' : 'http://127.0.0.1:4000/api/v1');
 
 const TOKEN_KEY = 'maralink_token';
 const REFRESH_KEY = 'maralink_refresh_token';
@@ -69,9 +71,13 @@ export async function api(path: string, options: RequestInit = {}) {
 
   // Login and OTP failures return 401 for invalid credentials. They are form
   // errors, not an expired session, so do not refresh or redirect on them.
-  const isAuthAttempt = path.startsWith('/admin/auth/') || path.startsWith('/auth/otp/') || path === '/auth/login';
+  const isAuthAttempt =
+    path.startsWith('/admin/auth/') || path.startsWith('/auth/otp/') || path === '/auth/login';
 
-  let res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers: { ...headers, ...(options.headers as any) } });
+  let res = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers: { ...headers, ...(options.headers as any) },
+  });
 
   if (res.status === 401 && !isAuthAttempt) {
     if (getRefreshToken()) {
@@ -79,7 +85,10 @@ export async function api(path: string, options: RequestInit = {}) {
       if (newToken) {
         const retryHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
         retryHeaders['Authorization'] = `Bearer ${newToken}`;
-        res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers: { ...retryHeaders, ...(options.headers as any) } });
+        res = await fetch(`${API_BASE_URL}${path}`, {
+          ...options,
+          headers: { ...retryHeaders, ...(options.headers as any) },
+        });
       } else {
         redirectToLogin();
         throw new Error('Session expired');

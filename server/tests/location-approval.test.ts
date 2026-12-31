@@ -13,8 +13,19 @@ describe('location approval guards', () => {
 
   beforeAll(async () => {
     await prisma.location.deleteMany({ where: { name: { startsWith: 'GuardLoc' } } });
-    const user = await prisma.user.upsert({ where: { phone: '+254700009990' }, update: { status: 'ACTIVE' }, create: { phone: '+254700009990', status: 'ACTIVE' } });
-    const session = await sessions.createSession(user.id, 'MARALINK_ADMIN', undefined, undefined, undefined, true);
+    const user = await prisma.user.upsert({
+      where: { phone: '+254700009990' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254700009990', status: 'ACTIVE' },
+    });
+    const session = await sessions.createSession(
+      user.id,
+      'MARALINK_ADMIN',
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
     const grant = await resolveRoleAndPermissions('MARALINK_ADMIN');
     adminCtx = {
       userId: session.userId,
@@ -30,19 +41,24 @@ describe('location approval guards', () => {
   });
 
   it('rejects approving a non-pending location', async () => {
-    const loc = await prisma.location.create({ data: { name: 'GuardLoc Approved', status: 'APPROVED' } });
+    const loc = await prisma.location.create({
+      data: { name: 'GuardLoc Approved', status: 'APPROVED' },
+    });
     await expect(svc.approve(adminCtx, loc.id)).rejects.toMatchObject({ status: 422 });
   });
 
   it('rejects rejecting an already-approved location', async () => {
-    const loc = await prisma.location.create({ data: { name: 'GuardLoc Approved2', status: 'APPROVED' } });
+    const loc = await prisma.location.create({
+      data: { name: 'GuardLoc Approved2', status: 'APPROVED' },
+    });
     await expect(svc.reject(adminCtx, loc.id)).rejects.toMatchObject({ status: 422 });
   });
 
   it('approves a pending location', async () => {
-    const loc = await prisma.location.create({ data: { name: 'GuardLoc Pending', status: 'PENDING' } });
+    const loc = await prisma.location.create({
+      data: { name: 'GuardLoc Pending', status: 'PENDING' },
+    });
     const out = await svc.approve(adminCtx, loc.id);
     expect(out.status).toBe('APPROVED');
   });
 });
-

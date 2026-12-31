@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 import { api } from '../api';
+import { defaultWorkspace, homePathForUser } from '../access';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -24,10 +25,14 @@ export default function LoginPage() {
       setStep('verify');
       setOk('OTP sent');
       // Fetch dev code when the local dev tool is available.
-      try {
-        const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
-        setDevCode(d?.code ?? null);
-      } catch { /* dev tools not available */ }
+      if (import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true') {
+        try {
+          const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
+          setDevCode(d?.code ?? null);
+        } catch {
+          /* dev tools not available */
+        }
+      }
     } catch (e: any) {
       setMsg(e.message);
     } finally {
@@ -39,8 +44,10 @@ export default function LoginPage() {
     setLoading(true);
     setMsg('');
     try {
-      await login(phone, code);
-      nav('/');
+      const result = await login(phone, code);
+      const user = result.user;
+      localStorage.setItem('maralink.workspace', defaultWorkspace(user));
+      nav(homePathForUser(user), { replace: true });
     } catch (e: any) {
       setMsg(e.message);
     } finally {
@@ -53,15 +60,37 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold">Login</h1>
       {step === 'request' ? (
         <>
-          <input className="w-full rounded border p-2" placeholder="Phone (+254...)" value={phone} onChange={e => setPhone(e.target.value)} />
-          <button onClick={requestOtp} disabled={loading} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{loading ? 'Sending...' : 'Request OTP'}</button>
+          <input
+            className="w-full rounded border p-2"
+            placeholder="Phone (+254...)"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <button
+            onClick={requestOtp}
+            disabled={loading}
+            className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
+          >
+            {loading ? 'Sending...' : 'Request OTP'}
+          </button>
         </>
       ) : (
         <>
           <p className="text-sm text-muted">Enter the code sent to {phone}</p>
           {devCode && <p className="text-sm text-accent">Dev OTP: {devCode}</p>}
-          <input className="w-full rounded border p-2" placeholder="OTP code" value={code} onChange={e => setCode(e.target.value)} />
-          <button onClick={doLogin} disabled={loading} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{loading ? 'Signing in...' : 'Login'}</button>
+          <input
+            className="w-full rounded border p-2"
+            placeholder="OTP code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <button
+            onClick={doLogin}
+            disabled={loading}
+            className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
+          >
+            {loading ? 'Signing in...' : 'Login'}
+          </button>
         </>
       )}
       {ok && <p className="text-sm text-green-600">{ok}</p>}

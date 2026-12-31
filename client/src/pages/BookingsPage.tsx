@@ -44,7 +44,10 @@ export default function BookingsPage() {
       {!loading && !error && bookings.length === 0 && (
         <div className="rounded-large border border-border bg-surface p-6 text-center shadow-card">
           <p className="text-text">{t(locale, 'bookings.empty')}</p>
-          <Link to="/search" className="mt-3 inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm text-white">
+          <Link
+            to="/search"
+            className="mt-3 inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm text-white"
+          >
             {t(locale, 'bookings.findBus')}
             <ArrowRight size={15} aria-hidden="true" />
           </Link>
@@ -52,14 +55,24 @@ export default function BookingsPage() {
       )}
       <ul className="space-y-3">
         {bookings.map((booking) => {
-          const allLegs = [...(booking.legs ?? []), ...(booking.linkedBookings ?? []).flatMap((b: any) => b.legs ?? [])];
+          const allLegs = [
+            ...(booking.legs ?? []),
+            ...(booking.linkedBookings ?? []).flatMap((b: any) => b.legs ?? []),
+          ];
           return (
-            <li key={booking.id} className="rounded-large border border-border bg-surface p-4 shadow-card">
+            <li
+              key={booking.id}
+              className="rounded-large border border-border bg-surface p-4 shadow-card"
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="font-semibold text-text">{booking.reference}</p>
                   <p className="text-sm text-muted">
-                    {allLegs.map((leg: any) => `${leg.boardingLocationName} → ${leg.alightingLocationName}`).join(' · ')}
+                    {allLegs
+                      .map(
+                        (leg: any) => `${leg.boardingLocationName} → ${leg.alightingLocationName}`,
+                      )
+                      .join(' · ')}
                   </p>
                   <p className="mt-1 text-sm text-muted">{formatDateTime(booking.createdAt)}</p>
                 </div>
@@ -73,12 +86,18 @@ export default function BookingsPage() {
                   >
                     {statusLabel(booking.status, locale)}
                   </span>
-                  <p className="mt-1 font-medium text-brand-strong">{formatMoney(booking.totalAmount, booking.currency)}</p>
+                  <p className="mt-1 font-medium text-brand-strong">
+                    {formatMoney(booking.totalAmount, booking.currency)}
+                  </p>
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                 {booking.status === 'PENDING_PAYMENT' ? (
-                  <HoldCountdown expiresAt={booking.holdExpiresAt} onExpired={load} className="text-sm text-muted" />
+                  <HoldCountdown
+                    expiresAt={booking.holdExpiresAt}
+                    onExpired={load}
+                    className="text-sm text-muted"
+                  />
                 ) : (
                   <span />
                 )}

@@ -70,7 +70,13 @@ describe('companies and offices (Slice 4)', () => {
       create: {
         phone: TEST_PHONE,
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: TEST_PHONE, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: TEST_PHONE,
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
     operatorUserId = operatorUser.id;
@@ -81,7 +87,13 @@ describe('companies and offices (Slice 4)', () => {
       create: {
         phone: ADMIN_PHONE,
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: ADMIN_PHONE, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: ADMIN_PHONE,
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
     adminUserId = adminUser.id;
@@ -132,7 +144,13 @@ describe('companies and offices (Slice 4)', () => {
       create: {
         phone: '+254799999999',
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: '+254799999999', codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: '+254799999999',
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
 
@@ -164,7 +182,7 @@ describe('companies and offices (Slice 4)', () => {
     expect(me.body.data.companyId).toBe(response.body.data.id);
   });
 
-  it('GET /companies lists the operator administrator\'s own company', async () => {
+  it("GET /companies lists the operator administrator's own company", async () => {
     const response = await request(testApp())
       .get('/api/v1/companies')
       .set('Authorization', `Bearer ${operatorAccessToken}`);
@@ -251,7 +269,13 @@ describe('companies and offices (Slice 4)', () => {
       create: {
         phone: '+254766666666',
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: '+254766666666', codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: '+254766666666',
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
 
@@ -285,7 +309,7 @@ describe('companies and offices (Slice 4)', () => {
     expect(response.body.error.code).toBe(ERROR_CODES.FORBIDDEN);
   });
 
-  it('cross-office isolation: operator cannot modify another company\'s office', async () => {
+  it("cross-office isolation: operator cannot modify another company's office", async () => {
     // Create a second company for a different operator.
     const otherUser = await prisma.user.upsert({
       where: { phone: '+254755555555' },
@@ -293,7 +317,13 @@ describe('companies and offices (Slice 4)', () => {
       create: {
         phone: '+254755555555',
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: '+254755555555', codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: '+254755555555',
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
 
@@ -393,7 +423,13 @@ describe('companies and offices (Slice 4)', () => {
         create: {
           phone: '+254711111111',
           status: 'ACTIVE',
-          otpVerifications: { create: { phone: '+254711111111', codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+          otpVerifications: {
+            create: {
+              phone: '+254711111111',
+              codeHash: 'dummy',
+              expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+            },
+          },
         },
       });
 

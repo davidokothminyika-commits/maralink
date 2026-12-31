@@ -39,7 +39,8 @@ function TicketCard({
   const [pdfState, setPdfState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [pdfError, setPdfError] = useState('');
 
-  const leg = (booking.legs ?? []).find((l: any) => l.id === ticket.bookingLegId) ?? booking.legs?.[0];
+  const leg =
+    (booking.legs ?? []).find((l: any) => l.id === ticket.bookingLegId) ?? booking.legs?.[0];
   const passenger =
     (booking.passengers ?? []).find((p: any) => p.id === ticket.bookingPassengerId) ??
     booking.passengers?.[0];
@@ -80,7 +81,9 @@ function TicketCard({
                 <Bus size={20} aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-heading font-semibold text-text">{leg?.operatorName ?? 'Maralink'}</p>
+                <p className="truncate text-heading font-semibold text-text">
+                  {leg?.operatorName ?? 'Maralink'}
+                </p>
                 <p className="text-caption text-muted">{t(locale, 'ticket.busTicket')}</p>
               </div>
             </div>
@@ -96,9 +99,14 @@ function TicketCard({
           {/* Journey timeline */}
           <div className="mt-4 grid grid-cols-[auto_1fr_auto] items-center gap-3 border-t border-border pt-4">
             <div className="flex items-start gap-2">
-              <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span
+                className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-accent"
+                aria-hidden="true"
+              />
               <div>
-                <p className="text-numeric font-medium leading-7 tabular-nums text-text">{formatTime(departure)}</p>
+                <p className="text-numeric font-medium leading-7 tabular-nums text-text">
+                  {formatTime(departure)}
+                </p>
                 <p className="text-label font-medium text-text">{fromName}</p>
                 {fromSub && <p className="text-caption text-muted">{fromSub}</p>}
               </div>
@@ -110,7 +118,9 @@ function TicketCard({
                 <Bus size={14} />
                 <span className="h-px flex-1 bg-border" />
               </span>
-              <span className="whitespace-nowrap text-caption tabular-nums text-muted">{formatDay(departure)}</span>
+              <span className="whitespace-nowrap text-caption tabular-nums text-muted">
+                {formatDay(departure)}
+              </span>
             </div>
 
             <div className="flex items-start justify-end gap-2 text-right">
@@ -121,7 +131,10 @@ function TicketCard({
                 <p className="text-label font-medium text-text">{toName}</p>
                 {toSub && <p className="text-caption text-muted">{toSub}</p>}
               </div>
-              <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+              <span
+                className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand"
+                aria-hidden="true"
+              />
             </div>
           </div>
 
@@ -131,7 +144,9 @@ function TicketCard({
           <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
             <div className="flex flex-col gap-1">
               <dt className="text-caption text-muted">{t(locale, 'ticket.traveller')}</dt>
-              <dd className="text-label font-medium text-text">{passenger?.fullName ?? 'Passenger'}</dd>
+              <dd className="text-label font-medium text-text">
+                {passenger?.fullName ?? 'Passenger'}
+              </dd>
             </div>
             <div className="flex flex-col items-end gap-1">
               <dt className="text-caption text-muted">{t(locale, 'ticket.seat')}</dt>
@@ -146,11 +161,18 @@ function TicketCard({
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-caption text-muted">Route</dt>
-              <dd className="text-label font-medium text-text" data-testid="ticket-route">{fromName} to {toName}</dd>
+              <dd className="text-label font-medium text-text" data-testid="ticket-route">
+                {fromName} to {toName}
+              </dd>
             </div>
             <div className="flex flex-col items-end gap-1">
               <dt className="text-caption text-muted">Date / Time</dt>
-              <dd className="text-label font-medium tabular-nums text-text" data-testid="ticket-datetime">{formatDay(departure)} {formatTime(departure)}</dd>
+              <dd
+                className="text-label font-medium tabular-nums text-text"
+                data-testid="ticket-datetime"
+              >
+                {formatDay(departure)} {formatTime(departure)}
+              </dd>
             </div>
             <div className="flex flex-col gap-1">
               <dt className="text-caption text-muted">{t(locale, 'ticket.bookingRef')}</dt>
@@ -158,7 +180,10 @@ function TicketCard({
             </div>
             <div className="flex flex-col items-end gap-1">
               <dt className="text-caption text-muted">{t(locale, 'ticket.ticketId')}</dt>
-              <dd className="text-label font-medium tabular-nums text-text" data-testid="ticket-reference">
+              <dd
+                className="text-label font-medium tabular-nums text-text"
+                data-testid="ticket-reference"
+              >
                 {ticket.reference}
               </dd>
             </div>
@@ -184,7 +209,9 @@ function TicketCard({
               </div>
             )}
           </div>
-          <p className="max-w-[16rem] text-center text-caption text-muted">{t(locale, 'ticket.qrHint')}</p>
+          <p className="max-w-[16rem] text-center text-caption text-muted">
+            {t(locale, 'ticket.qrHint')}
+          </p>
 
           <div className="no-print flex w-full flex-col gap-2 sm:flex-row md:flex-col">
             <button
@@ -224,7 +251,9 @@ export default function BookingReceipt({ booking }: { booking: any }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const tickets: any[] = booking?.tickets ?? [];
   const payment: any =
-    (booking?.payments ?? []).find((p: any) => p.status === 'SUCCEEDED') ?? booking?.payments?.[0] ?? null;
+    (booking?.payments ?? []).find((p: any) => p.status === 'SUCCEEDED') ??
+    booking?.payments?.[0] ??
+    null;
   const amount = payment?.amount ?? booking?.totalAmount;
   const currency = payment?.currency ?? booking?.currency ?? 'KES';
 
@@ -253,18 +282,25 @@ export default function BookingReceipt({ booking }: { booking: any }) {
         <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1">
             <dt className="text-caption text-muted">{t(locale, 'receipt.amount')}</dt>
-            <dd className="text-numeric font-semibold text-brand-strong">{formatMoney(amount, currency)}</dd>
+            <dd className="text-numeric font-semibold text-brand-strong">
+              {formatMoney(amount, currency)}
+            </dd>
           </div>
           <div className="flex flex-col gap-1">
             <dt className="text-caption text-muted">{t(locale, 'receipt.mpesaRef')}</dt>
-            <dd className="break-all text-label font-medium tabular-nums text-text" data-testid="mpesa-reference">
+            <dd
+              className="break-all text-label font-medium tabular-nums text-text"
+              data-testid="mpesa-reference"
+            >
               {payment?.providerReceipt ?? '—'}
             </dd>
           </div>
           <div className="flex flex-col gap-1">
             <dt className="text-caption text-muted">{t(locale, 'receipt.paidAt')}</dt>
             <dd className="text-label text-text">
-              {payment?.confirmedAt || payment?.createdAt ? formatDateTime(payment.confirmedAt ?? payment.createdAt) : '—'}
+              {payment?.confirmedAt || payment?.createdAt
+                ? formatDateTime(payment.confirmedAt ?? payment.createdAt)
+                : '—'}
             </dd>
           </div>
           <div className="flex flex-col gap-1">
@@ -276,7 +312,9 @@ export default function BookingReceipt({ booking }: { booking: any }) {
 
       {/* E-tickets */}
       {tickets.length > 0 ? (
-        tickets.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} booking={booking} onPrint={handlePrint} />)
+        tickets.map((ticket) => (
+          <TicketCard key={ticket.id} ticket={ticket} booking={booking} onPrint={handlePrint} />
+        ))
       ) : (
         <p className="rounded-large border border-dashed border-border bg-surface p-4 text-sm text-muted">
           Tickets are being issued. Refresh in a moment.

@@ -6,9 +6,28 @@ export type ManifestPayload = {
   issuedAt: string;
   expiresAt: string;
   isAuthoritative: boolean;
-  trip: { route: string; departureAt: string; operator: string; vehicle: string; from: string; to: string };
+  trip: {
+    route: string;
+    departureAt: string;
+    operator: string;
+    vehicle: string;
+    from: string;
+    to: string;
+  };
   totals: { booked: number; boarded: number };
-  tickets: Array<{ ticketId: string; ticketReference: string; bookingReference: string; passengerName: string; seatLabel: string; boardingStop: string; alightingStop: string; tripId: string; bookingLegId: string; tokenHash: string; status: string }>;
+  tickets: Array<{
+    ticketId: string;
+    ticketReference: string;
+    bookingReference: string;
+    passengerName: string;
+    seatLabel: string;
+    boardingStop: string;
+    alightingStop: string;
+    tripId: string;
+    bookingLegId: string;
+    tokenHash: string;
+    status: string;
+  }>;
 };
 
 function canonicalize(value: unknown): string {
@@ -26,12 +45,27 @@ function b64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-export async function verifyManifestSignature(payload: ManifestPayload, signatureB64: string, publicKeyB64: string): Promise<boolean> {
+export async function verifyManifestSignature(
+  payload: ManifestPayload,
+  signatureB64: string,
+  publicKeyB64: string,
+): Promise<boolean> {
   try {
     const canonical = canonicalize(payload);
     const data = new TextEncoder().encode(canonical) as Uint8Array<ArrayBuffer>;
-    const pub = await crypto.subtle.importKey('spki', b64ToBytes(publicKeyB64) as BufferSource, { name: 'Ed25519' }, false, ['verify']);
-    return await crypto.subtle.verify({ name: 'Ed25519' }, pub, b64ToBytes(signatureB64) as BufferSource, data as BufferSource);
+    const pub = await crypto.subtle.importKey(
+      'spki',
+      b64ToBytes(publicKeyB64) as BufferSource,
+      { name: 'Ed25519' },
+      false,
+      ['verify'],
+    );
+    return await crypto.subtle.verify(
+      { name: 'Ed25519' },
+      pub,
+      b64ToBytes(signatureB64) as BufferSource,
+      data as BufferSource,
+    );
   } catch {
     return false;
   }

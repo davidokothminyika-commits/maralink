@@ -1,10 +1,7 @@
 import { prisma } from './prisma';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
-import {
-  signAccessToken,
-  verifyAccessToken,
-} from './token';
+import { signAccessToken, verifyAccessToken } from './token';
 import { createSessionService } from './session-service';
 import type { SessionRecord, SessionService } from './session-service';
 
@@ -106,7 +103,12 @@ export interface AuthService {
    * returns the session record plus credentials. The refresh token value is returned
    * once and must be stored by the client; we store only its hash.
    */
-  issueCredentialsForPhone(input: LoginInput, roleGrant: RoleGrant, secret: Buffer, options?: { isAdmin?: boolean; accessTokenLifetime?: string }): Promise<IssuedAuthCredentials>;
+  issueCredentialsForPhone(
+    input: LoginInput,
+    roleGrant: RoleGrant,
+    secret: Buffer,
+    options?: { isAdmin?: boolean; accessTokenLifetime?: string },
+  ): Promise<IssuedAuthCredentials>;
 
   /**
    * Verify an access token and return the session/role/permission context.
@@ -136,7 +138,9 @@ export interface SessionContext {
   permissions: readonly string[];
 }
 
-export function createAuthService(sessionService: SessionService = createSessionService()): AuthService {
+export function createAuthService(
+  sessionService: SessionService = createSessionService(),
+): AuthService {
   return {
     async issueCredentialsForPhone(input, roleGrant, secret, options = {}) {
       const session = await sessionService.createSession(
@@ -233,4 +237,3 @@ export function createAuthService(sessionService: SessionService = createSession
     },
   };
 }
-

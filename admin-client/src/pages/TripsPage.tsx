@@ -4,7 +4,15 @@ import { api } from '../api';
 import { useCompanies } from '../useCompanies';
 
 export default function TripsPage() {
-  const { companies, selectedId: companyId, setSelectedId: setCompanyId, selectedCompany, isAdmin, loading: cLoading, error: cError } = useCompanies();
+  const {
+    companies,
+    selectedId: companyId,
+    setSelectedId: setCompanyId,
+    selectedCompany,
+    isAdmin,
+    loading: cLoading,
+    error: cError,
+  } = useCompanies();
   const [trips, setTrips] = useState<any[]>([]);
   const [routes, setRoutes] = useState<any[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
@@ -34,24 +42,41 @@ export default function TripsPage() {
       setLoading(false);
     }
   }
-  useEffect(() => { load(); }, [companyId]);
+  useEffect(() => {
+    load();
+  }, [companyId]);
 
   async function create() {
-    setSaving(true); setMsg(''); setError('');
+    setSaving(true);
+    setMsg('');
+    setError('');
     try {
       const departureAt = new Date(departure).toISOString();
-      await api(`/companies/${companyId}/trips`, { method: 'POST', body: JSON.stringify({ routeId, vehicleId, seatLayoutId: layoutId, departureAt }) });
+      await api(`/companies/${companyId}/trips`, {
+        method: 'POST',
+        body: JSON.stringify({ routeId, vehicleId, seatLayoutId: layoutId, departureAt }),
+      });
       setMsg('Trip created');
       await load();
-    } catch (e: any) { setError(e.message); } finally { setSaving(false); }
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
   }
   async function publish(id: string) {
-    setBusyId(id); setMsg(''); setError('');
+    setBusyId(id);
+    setMsg('');
+    setError('');
     try {
       await api(`/trips/${id}/publish`, { method: 'POST' });
       setMsg('Trip published');
       await load();
-    } catch (e: any) { setError(e.message); } finally { setBusyId(''); }
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusyId('');
+    }
   }
 
   return (
@@ -60,36 +85,88 @@ export default function TripsPage() {
       <div>
         {isAdmin ? (
           <>
-            <label className="text-sm" htmlFor="trips-company">Company</label>
-            <select id="trips-company" className="ml-2 rounded border p-2" value={companyId} onChange={e => setCompanyId(e.target.value)}>
+            <label className="text-sm" htmlFor="trips-company">
+              Company
+            </label>
+            <select
+              id="trips-company"
+              className="ml-2 rounded border p-2"
+              value={companyId}
+              onChange={(e) => setCompanyId(e.target.value)}
+            >
               <option value="">Select company</option>
-              {companies.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {companies.map((c: any) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </>
         ) : (
-          <p className="text-sm">Company: {selectedCompany?.name ?? (cLoading ? 'Loading...' : 'No company')}</p>
+          <p className="text-sm">
+            Company: {selectedCompany?.name ?? (cLoading ? 'Loading...' : 'No company')}
+          </p>
         )}
         {cLoading && <span className="ml-2 text-sm text-muted">Loading companies...</span>}
         {cError && <p className="text-sm text-red-600">{cError}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <select className="rounded border p-2" aria-label="Route" value={routeId} onChange={e => setRouteId(e.target.value)}>
+        <select
+          className="rounded border p-2"
+          aria-label="Route"
+          value={routeId}
+          onChange={(e) => setRouteId(e.target.value)}
+        >
           <option value="">Route</option>
-          {routes.map((r: any) => <option key={r.id} value={r.id}>{r.originLocation?.name}→{r.destinationLocation?.name}</option>)}
+          {routes.map((r: any) => (
+            <option key={r.id} value={r.id}>
+              {r.originLocation?.name}→{r.destinationLocation?.name}
+            </option>
+          ))}
         </select>
-        <select className="rounded border p-2" aria-label="Vehicle" value={vehicleId} onChange={e => setVehicleId(e.target.value)}>
+        <select
+          className="rounded border p-2"
+          aria-label="Vehicle"
+          value={vehicleId}
+          onChange={(e) => setVehicleId(e.target.value)}
+        >
           <option value="">Vehicle</option>
-          {vehicles.map((v: any) => <option key={v.id} value={v.id}>{v.registrationNumber}</option>)}
+          {vehicles.map((v: any) => (
+            <option key={v.id} value={v.id}>
+              {v.registrationNumber}
+            </option>
+          ))}
         </select>
-        <select className="rounded border p-2" aria-label="Seat layout" value={layoutId} onChange={e => setLayoutId(e.target.value)}>
+        <select
+          className="rounded border p-2"
+          aria-label="Seat layout"
+          value={layoutId}
+          onChange={(e) => setLayoutId(e.target.value)}
+        >
           <option value="">Seat layout</option>
-          {layouts.map((l: any) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          {layouts.map((l: any) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
         </select>
         <label className="flex items-center gap-2 text-sm">
           Departure
-          <input type="datetime-local" className="rounded border p-2" aria-label="Departure date and time" value={departure} onChange={e => setDeparture(e.target.value)} />
+          <input
+            type="datetime-local"
+            className="rounded border p-2"
+            aria-label="Departure date and time"
+            value={departure}
+            onChange={(e) => setDeparture(e.target.value)}
+          />
         </label>
-        <button onClick={create} disabled={saving || !companyId || !routeId || !vehicleId || !layoutId || !departure} className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{saving ? 'Saving...' : 'Create trip'}</button>
+        <button
+          onClick={create}
+          disabled={saving || !companyId || !routeId || !vehicleId || !layoutId || !departure}
+          className="rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : 'Create trip'}
+        </button>
       </div>
       {msg && <p className="text-sm text-green-600">{msg}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -97,8 +174,18 @@ export default function TripsPage() {
       <ul className="space-y-2">
         {trips.map((t: any) => (
           <li key={t.id} className="rounded border p-3">
-            <div>{t.route?.originLocation?.name} → {t.route?.destinationLocation?.name} at {new Date(t.departureAt).toLocaleString()} <span className="text-xs text-muted">({t.status})</span></div>
-            <button onClick={() => publish(t.id)} disabled={busyId === t.id} className="mt-2 rounded border px-2 py-1 text-sm disabled:opacity-50">Publish</button>
+            <div>
+              {t.route?.originLocation?.name} → {t.route?.destinationLocation?.name} at{' '}
+              {new Date(t.departureAt).toLocaleString()}{' '}
+              <span className="text-xs text-muted">({t.status})</span>
+            </div>
+            <button
+              onClick={() => publish(t.id)}
+              disabled={busyId === t.id}
+              className="mt-2 rounded border px-2 py-1 text-sm disabled:opacity-50"
+            >
+              Publish
+            </button>
           </li>
         ))}
       </ul>

@@ -58,15 +58,22 @@ export async function getOtpLimits(): Promise<OtpLimits> {
   return {
     resendCooldownMs: resendCooldownMs != null ? resendCooldownMs : DEFAULT_LIMITS.resendCooldownMs,
     maxRequestsPerPhonePerWindowMs:
-      maxRequestsPerPhonePerWindowMs != null ? maxRequestsPerPhonePerWindowMs : DEFAULT_LIMITS.maxRequestsPerPhonePerWindowMs,
+      maxRequestsPerPhonePerWindowMs != null
+        ? maxRequestsPerPhonePerWindowMs
+        : DEFAULT_LIMITS.maxRequestsPerPhonePerWindowMs,
     requestWindowMs: requestWindowMs != null ? requestWindowMs : DEFAULT_LIMITS.requestWindowMs,
-    maxRequestsPerPhone: maxRequestsPerPhonePerWindowMs != null ? 5 : DEFAULT_LIMITS.maxRequestsPerPhone,
+    maxRequestsPerPhone:
+      maxRequestsPerPhonePerWindowMs != null ? 5 : DEFAULT_LIMITS.maxRequestsPerPhone,
     maxRequestsPerIpPerWindowMs:
-      maxRequestsPerIpPerWindowMs != null ? maxRequestsPerIpPerWindowMs : DEFAULT_LIMITS.maxRequestsPerIpPerWindowMs,
+      maxRequestsPerIpPerWindowMs != null
+        ? maxRequestsPerIpPerWindowMs
+        : DEFAULT_LIMITS.maxRequestsPerIpPerWindowMs,
     ipWindowMs: ipWindowMs != null ? ipWindowMs : DEFAULT_LIMITS.ipWindowMs,
     maxRequestsPerIp: maxRequestsPerIpPerWindowMs != null ? 10 : DEFAULT_LIMITS.maxRequestsPerIp,
     maxWrongAttemptsPerCode:
-      maxWrongAttemptsPerCode != null ? maxWrongAttemptsPerCode : DEFAULT_LIMITS.maxWrongAttemptsPerCode,
+      maxWrongAttemptsPerCode != null
+        ? maxWrongAttemptsPerCode
+        : DEFAULT_LIMITS.maxWrongAttemptsPerCode,
   };
 }
 
@@ -84,13 +91,25 @@ export async function requireOtpLimits(): Promise<OtpLimits> {
     throw new AppError(ERROR_CODES.SERVICE_NOT_READY, 'OTP resend cooldown is not configured', 503);
   }
   if (limits.maxRequestsPerPhone <= 0) {
-    throw new AppError(ERROR_CODES.SERVICE_NOT_READY, 'OTP per-phone request cap is not configured', 503);
+    throw new AppError(
+      ERROR_CODES.SERVICE_NOT_READY,
+      'OTP per-phone request cap is not configured',
+      503,
+    );
   }
   if (limits.maxRequestsPerIp <= 0) {
-    throw new AppError(ERROR_CODES.SERVICE_NOT_READY, 'OTP per-IP request cap is not configured', 503);
+    throw new AppError(
+      ERROR_CODES.SERVICE_NOT_READY,
+      'OTP per-IP request cap is not configured',
+      503,
+    );
   }
   if (limits.maxWrongAttemptsPerCode <= 0) {
-    throw new AppError(ERROR_CODES.SERVICE_NOT_READY, 'OTP wrong-attempt cap is not configured', 503);
+    throw new AppError(
+      ERROR_CODES.SERVICE_NOT_READY,
+      'OTP wrong-attempt cap is not configured',
+      503,
+    );
   }
 
   return limits;

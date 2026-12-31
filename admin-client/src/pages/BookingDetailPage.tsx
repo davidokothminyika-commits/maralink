@@ -93,14 +93,20 @@ export default function BookingDetailPage() {
     }
   }
 
-      if (loading) return <p className="text-sm text-muted">{t(locale, 'detail.loading')}</p>;
+  if (loading) return <p className="text-sm text-muted">{t(locale, 'detail.loading')}</p>;
   if (error) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="rounded-medium border border-accent bg-accent-soft p-3 text-sm text-accent-strong">
+        <p
+          role="alert"
+          className="rounded-medium border border-accent bg-accent-soft p-3 text-sm text-accent-strong"
+        >
           {error}
         </p>
-        <Link to="/bookings" className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong">
+        <Link
+          to="/bookings"
+          className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong"
+        >
           <ArrowLeft size={15} aria-hidden="true" />
           {t(locale, 'detail.back')}
         </Link>
@@ -113,19 +119,28 @@ export default function BookingDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/bookings" className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong">
+      <Link
+        to="/bookings"
+        className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong"
+      >
         <ArrowLeft size={15} aria-hidden="true" />
         Back to my bookings
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-display font-semibold text-text">{t(locale, 'detail.title', { ref: booking.reference })}</h1>
-          <p className="text-sm text-muted">{t(locale, 'detail.ref', { ref: booking.reference })}</p>
+          <h1 className="text-display font-semibold text-text">
+            {t(locale, 'detail.title', { ref: booking.reference })}
+          </h1>
+          <p className="text-sm text-muted">
+            {t(locale, 'detail.ref', { ref: booking.reference })}
+          </p>
         </div>
         <span
           className={`inline-block rounded-pill px-3 py-1 text-sm font-medium ${
-            booking.status === 'PENDING_PAYMENT' ? 'bg-accent-soft text-accent-strong' : 'bg-brand-soft text-brand-strong'
+            booking.status === 'PENDING_PAYMENT'
+              ? 'bg-accent-soft text-accent-strong'
+              : 'bg-brand-soft text-brand-strong'
           }`}
           data-testid="booking-status"
         >
@@ -133,12 +148,13 @@ export default function BookingDetailPage() {
         </span>
       </div>
 
-      <section className="rounded-large border border-border bg-surface p-4 shadow-card" aria-label="Hold status">
+      <section
+        className="rounded-large border border-border bg-surface p-4 shadow-card"
+        aria-label="Hold status"
+      >
         {booking.status === 'PENDING_PAYMENT' ? (
           <>
-            <p className="text-sm text-text">
-              {t(locale, 'detail.held')}
-            </p>
+            <p className="text-sm text-text">{t(locale, 'detail.held')}</p>
             <p className="mt-2">
               <HoldCountdown
                 expiresAt={booking.holdExpiresAt}
@@ -156,12 +172,18 @@ export default function BookingDetailPage() {
       </section>
 
       {message && (
-        <p role="status" className="rounded-medium border border-success bg-success-soft p-3 text-sm text-success">
+        <p
+          role="status"
+          className="rounded-medium border border-success bg-success-soft p-3 text-sm text-success"
+        >
           {message}
         </p>
       )}
       {changeError && (
-        <p role="alert" className="rounded-medium border border-accent bg-accent-soft p-3 text-sm text-accent-strong">
+        <p
+          role="alert"
+          className="rounded-medium border border-accent bg-accent-soft p-3 text-sm text-accent-strong"
+        >
           {changeError}
         </p>
       )}
@@ -170,11 +192,12 @@ export default function BookingDetailPage() {
         <section
           key={item.id}
           className="rounded-large border border-border bg-surface p-4 shadow-card"
-          aria-label=            {index === 0 ? t(locale, 'detail.outbound') : t(locale, 'detail.linked')}
+          aria-label={index === 0 ? t(locale, 'detail.outbound') : t(locale, 'detail.linked')}
         >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-heading font-semibold text-text">
-              {index === 0 ? t(locale, 'detail.details') : t(locale, 'detail.linkedTitle')} · {item.reference}
+              {index === 0 ? t(locale, 'detail.details') : t(locale, 'detail.linkedTitle')} ·{' '}
+              {item.reference}
             </h2>
             <span className="rounded-pill bg-background px-2.5 py-1 text-caption font-medium text-text">
               {statusLabel(item.status, locale)}
@@ -196,7 +219,9 @@ export default function BookingDetailPage() {
                     </p>
                   </div>
                   <div className="text-right text-sm">
-                    <p className="font-medium text-brand-strong">{formatMoney(leg.totalAmount, leg.currency)}</p>
+                    <p className="font-medium text-brand-strong">
+                      {formatMoney(leg.totalAmount, leg.currency)}
+                    </p>
                     <p className="text-caption text-muted">Fare saved at booking</p>
                   </div>
                 </div>
@@ -207,21 +232,29 @@ export default function BookingDetailPage() {
                       (p: any) => p.id === allocation.bookingPassengerId,
                     );
                     const avail = availabilities[leg.id];
-                    const layoutSeats = normalizeLayoutSeats(avail?.trip?.seatLayout?.layout).filter(
-                      (s) => s.kind === 'PASSENGER',
-                    );
+                    const layoutSeats = normalizeLayoutSeats(
+                      avail?.trip?.seatLayout?.layout,
+                    ).filter((s) => s.kind === 'PASSENGER');
                     const occupied = new Set<string>(avail?.occupiedSeatIds ?? []);
-                    const canChange = index === 0 && item.status === 'PENDING_PAYMENT' && !!(avail as any);
+                    const canChange =
+                      index === 0 && item.status === 'PENDING_PAYMENT' && !!(avail as any);
                     return (
-                      <div key={allocation.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <div
+                        key={allocation.id}
+                        className="flex flex-wrap items-center gap-2 text-sm"
+                      >
                         <span className="rounded-pill bg-brand-soft px-2.5 py-1 font-medium text-brand-strong">
                           {t(locale, 'detail.seat', { label: allocation.seatLabel })}
                         </span>
-                        <span className="text-text">{passenger?.fullName ?? t(locale, 'detail.passenger')}</span>
+                        <span className="text-text">
+                          {passenger?.fullName ?? t(locale, 'detail.passenger')}
+                        </span>
                         {canChange && (
                           <>
                             <label htmlFor={`change-${allocation.id}`} className="sr-only">
-                              {t(locale, 'detail.newSeat', { name: passenger?.fullName ?? t(locale, 'detail.passenger') })}
+                              {t(locale, 'detail.newSeat', {
+                                name: passenger?.fullName ?? t(locale, 'detail.passenger'),
+                              })}
                             </label>
                             <select
                               id={`change-${allocation.id}`}
@@ -229,11 +262,16 @@ export default function BookingDetailPage() {
                               className="rounded-medium border border-border p-1.5 text-sm"
                               value={chosenSeats[allocation.id] ?? allocation.seatId}
                               onChange={(e) =>
-                                setChosenSeats((prev) => ({ ...prev, [allocation.id]: e.target.value }))
+                                setChosenSeats((prev) => ({
+                                  ...prev,
+                                  [allocation.id]: e.target.value,
+                                }))
                               }
                             >
                               {layoutSeats
-                                .filter((seat) => !occupied.has(seat.id) || seat.id === allocation.seatId)
+                                .filter(
+                                  (seat) => !occupied.has(seat.id) || seat.id === allocation.seatId,
+                                )
                                 .map((seat) => (
                                   <option key={seat.id} value={seat.id}>
                                     {seat.label}
@@ -245,12 +283,15 @@ export default function BookingDetailPage() {
                               onClick={() => changeSeat(allocation)}
                               disabled={
                                 changingId === allocation.id ||
-                                (chosenSeats[allocation.id] ?? allocation.seatId) === allocation.seatId
+                                (chosenSeats[allocation.id] ?? allocation.seatId) ===
+                                  allocation.seatId
                               }
                               className="inline-flex items-center gap-1 rounded-pill border border-brand px-2.5 py-1 text-xs font-medium text-brand-strong disabled:opacity-50"
                             >
                               <RefreshCw size={12} aria-hidden="true" />
-                              {changingId === allocation.id ? t(locale, 'detail.changing') : t(locale, 'detail.changeSeat')}
+                              {changingId === allocation.id
+                                ? t(locale, 'detail.changing')
+                                : t(locale, 'detail.changeSeat')}
                             </button>
                           </>
                         )}
@@ -261,8 +302,9 @@ export default function BookingDetailPage() {
 
                 {leg.fareSnapshot && (
                   <div className="mt-3 rounded-medium bg-background p-2.5 text-caption text-muted">
-                    Saved fare: {formatMoney(leg.fareSnapshot.operatorFare, leg.fareSnapshot.currency)} per seat ·
-                    snapshot {leg.fareSnapshot.policyVersion} · fare {leg.fareSnapshot.fareId}
+                    Saved fare:{' '}
+                    {formatMoney(leg.fareSnapshot.operatorFare, leg.fareSnapshot.currency)} per seat
+                    · snapshot {leg.fareSnapshot.policyVersion} · fare {leg.fareSnapshot.fareId}
                   </div>
                 )}
               </li>
@@ -274,10 +316,14 @@ export default function BookingDetailPage() {
               <Users size={15} aria-hidden="true" />
               Passengers: {(item.passengers ?? []).map((p: any) => p.fullName).join(', ') || 'None'}
             </p>
-            <p className="mt-1 text-sm text-muted">Seats: {bookingSeats(item).join(', ') || 'None'}</p>
+            <p className="mt-1 text-sm text-muted">
+              Seats: {bookingSeats(item).join(', ') || 'None'}
+            </p>
             <p className="mt-2 flex flex-wrap justify-between gap-2 text-sm font-medium text-text">
               <span>Total fare</span>
-              <span className="text-brand-strong">{formatMoney(item.totalAmount, item.currency)}</span>
+              <span className="text-brand-strong">
+                {formatMoney(item.totalAmount, item.currency)}
+              </span>
             </p>
           </div>
         </section>

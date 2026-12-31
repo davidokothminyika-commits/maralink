@@ -37,7 +37,10 @@ async function devCode(request: APIRequestContext, phone: string): Promise<strin
   return code as unknown as string;
 }
 
-async function apiLogin(request: APIRequestContext, phone: string): Promise<{ token: string; userId: string }> {
+async function apiLogin(
+  request: APIRequestContext,
+  phone: string,
+): Promise<{ token: string; userId: string }> {
   const req = await request.post('/api/v1/auth/otp/request', { data: { phone } });
   expect(req.ok()).toBeTruthy();
   const code = await devCode(request, phone);
@@ -55,10 +58,10 @@ async function loginWithPhone(page: Page, phone: string) {
   const code = await devCode(page.request, phone);
   await page.getByPlaceholder('OTP code').fill(code);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
+  await expect(page).not.toHaveURL(/\/login\$/);
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
-
 
 async function bookFromApi(
   request: APIRequestContext,
@@ -161,10 +164,20 @@ test.describe('Phase 4 passenger booking and seat map', () => {
       },
     });
     const outboundVehicle = await prisma.vehicle.create({
-      data: { companyId: outboundCompany.id, registrationNumber: 'P4E-001', capacity: 8, status: 'ACTIVE' },
+      data: {
+        companyId: outboundCompany.id,
+        registrationNumber: 'P4E-001',
+        capacity: 8,
+        status: 'ACTIVE',
+      },
     });
     const returnVehicle = await prisma.vehicle.create({
-      data: { companyId: returnCompany.id, registrationNumber: 'P4E-002', capacity: 8, status: 'ACTIVE' },
+      data: {
+        companyId: returnCompany.id,
+        registrationNumber: 'P4E-002',
+        capacity: 8,
+        status: 'ACTIVE',
+      },
     });
 
     const outboundRoute = await prisma.route.create({
@@ -180,7 +193,12 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await prisma.routeStop.createMany({
       data: [
         { routeId: outboundRoute.id, locationId: nairobi.id, sequence: 1, stopType: 'ORIGIN' },
-        { routeId: outboundRoute.id, locationId: eldoret.id, sequence: 2, stopType: 'INTERMEDIATE' },
+        {
+          routeId: outboundRoute.id,
+          locationId: eldoret.id,
+          sequence: 2,
+          stopType: 'INTERMEDIATE',
+        },
         { routeId: outboundRoute.id, locationId: kisumu.id, sequence: 3, stopType: 'DESTINATION' },
       ],
     });
@@ -202,7 +220,13 @@ test.describe('Phase 4 passenger booking and seat map', () => {
       ],
     });
 
-    const makeFare = (companyId: string, routeId: string, from: string, to: string, amount: number) =>
+    const makeFare = (
+      companyId: string,
+      routeId: string,
+      from: string,
+      to: string,
+      amount: number,
+    ) =>
       prisma.fare.create({
         data: {
           companyId,
@@ -318,29 +342,48 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
     // Seat 1A is held for an overlapping segment; 1B is free.
     await expect(page.getByRole('button', { name: 'Seat 1A, unavailable' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Driver, driver seat, not selectable' })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Crew, crew seat, not selectable' })).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Driver, driver seat, not selectable' }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: 'Crew, crew seat, not selectable' }),
+    ).toBeDisabled();
 
     await page.getByRole('button', { name: 'Seat 1B, available' }).click();
-    await expect(page.getByRole('button', { name: 'Seat 1B, selected' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Seat 1B, selected' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('selected-seats-outbound')).toContainText('1B');
     await expect(page.getByText('KES 1,500.00').first()).toBeVisible();
 
-    const desktopDirection = await page.locator('.bus-shell').evaluate((el) => getComputedStyle(el).flexDirection);
+    const desktopDirection = await page
+      .locator('.bus-shell')
+      .evaluate((el) => getComputedStyle(el).flexDirection);
     expect(desktopDirection).toBe('row');
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'phase4-seatmap-desktop.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'phase4-seatmap-desktop.png'),
+      fullPage: true,
+    });
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
-    const phoneDirection = await page.locator('.bus-shell').evaluate((el) => getComputedStyle(el).flexDirection);
+    const phoneDirection = await page
+      .locator('.bus-shell')
+      .evaluate((el) => getComputedStyle(el).flexDirection);
     expect(phoneDirection).toBe('column');
     const seatBox = await page.getByRole('button', { name: 'Seat 1B, selected' }).boundingBox();
     expect(seatBox?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(seatBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'phase4-seatmap-phone.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'phase4-seatmap-phone.png'),
+      fullPage: true,
+    });
   });
 
-  test('seat map rotates between phone and desktop with driver and seats on the correct sides', async ({ page }) => {
+  test('seat map rotates between phone and desktop with driver and seats on the correct sides', async ({
+    page,
+  }) => {
     async function box(locator: any) {
       const b = await locator.boundingBox();
       expect(b).not.toBeNull();
@@ -360,7 +403,9 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
     const dShell = await box(page.locator('.bus-shell'));
     const dFront = await box(page.locator('.bus-front'));
-    const dDriver = await box(page.getByRole('button', { name: 'Driver, driver seat, not selectable' }));
+    const dDriver = await box(
+      page.getByRole('button', { name: 'Driver, driver seat, not selectable' }),
+    );
     const dDoor = await box(page.locator('.bus-front-door'));
     const d1A = await box(page.locator('[data-seat-label="1A"]'));
     const d1B = await box(page.locator('[data-seat-label="1B"]'));
@@ -389,7 +434,9 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
     const pShell = await box(page.locator('.bus-shell'));
     const pFront = await box(page.locator('.bus-front'));
-    const pDriver = await box(page.getByRole('button', { name: 'Driver, driver seat, not selectable' }));
+    const pDriver = await box(
+      page.getByRole('button', { name: 'Driver, driver seat, not selectable' }),
+    );
     const pDoor = await box(page.locator('.bus-front-door'));
     const p1A = await box(page.locator('[data-seat-label="1A"]'));
     const p1B = await box(page.locator('[data-seat-label="1B"]'));
@@ -430,7 +477,9 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await expect(page.getByRole('button', { name: 'Seat 1A, unavailable' })).toBeVisible();
   });
 
-  test('search, seat selection, double click hold, pending payment and booking detail', async ({ page }) => {
+  test('search, seat selection, double click hold, pending payment and booking detail', async ({
+    page,
+  }) => {
     await loginWithPhone(page, OUTBOUND_PHONE);
     await page.goto('/search');
     await page.getByLabel('Origin', { exact: true }).selectOption({ label: 'Nairobi' });
@@ -473,7 +522,10 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await expect(page).toHaveURL(new RegExp(`/payment\\?bookingId=${saved.id}`));
 
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'phase4-booking-held-desktop.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'phase4-booking-held-desktop.png'),
+      fullPage: true,
+    });
     await page.getByRole('link', { name: 'Back to booking' }).click();
     await expect(page.getByTestId('booking-status')).toHaveText('Pending payment');
     await expect(page.getByText('Booking ' + saved.reference)).toBeVisible();
@@ -489,14 +541,21 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     expect(detailText.toLowerCase()).not.toContain('not available yet');
   });
 
-  test('seat taken while selecting shows a clear message and refreshes availability', async ({ page, request }) => {
+  test('seat taken while selecting shows a clear message and refreshes availability', async ({
+    page,
+    request,
+  }) => {
     await loginWithPhone(page, CONFLICT_PHONE);
     await page.goto(bookUrl());
     await page.getByRole('button', { name: 'Seat 1B, available' }).click();
     await page.getByLabel('Passenger 1 name').fill('Conflict Passenger');
 
     const other = await apiLogin(request, OTHER_PHONE);
-    const take = await bookFromApi(request, other.token, oneLeg(fixtures, { seatIds: ['s2'], passengers: [{ fullName: 'Other Passenger' }] }));
+    const take = await bookFromApi(
+      request,
+      other.token,
+      oneLeg(fixtures, { seatIds: ['s2'], passengers: [{ fullName: 'Other Passenger' }] }),
+    );
     expect(take.status).toBe(201);
 
     await page.getByRole('button', { name: 'Hold seats' }).click();
@@ -507,7 +566,11 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
   test('expired hold releases the seat and shows expired booking', async ({ page, request }) => {
     const owner = await apiLogin(request, EXPIRY_PHONE);
-    const created = await bookFromApi(request, owner.token, oneLeg(fixtures, { seatIds: ['s2'], passengers: [{ fullName: 'Expiry Passenger' }] }));
+    const created = await bookFromApi(
+      request,
+      owner.token,
+      oneLeg(fixtures, { seatIds: ['s2'], passengers: [{ fullName: 'Expiry Passenger' }] }),
+    );
     expect(created.status).toBe(201);
     const bookingId = created.body.data.booking.id;
     const past = new Date(Date.now() - 2000);
@@ -525,7 +588,11 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
   test('users cannot see other users bookings', async ({ page, request }) => {
     const owner = await apiLogin(request, PRIVACY_OWNER_PHONE);
-    const created = await bookFromApi(request, owner.token, oneLeg(fixtures, { seatIds: ['s2'], passengers: [{ fullName: 'Private Passenger' }] }));
+    const created = await bookFromApi(
+      request,
+      owner.token,
+      oneLeg(fixtures, { seatIds: ['s2'], passengers: [{ fullName: 'Private Passenger' }] }),
+    );
     expect(created.status).toBe(201);
     const bookingId = created.body.data.booking.id;
     const reference = created.body.data.booking.reference;
@@ -550,10 +617,14 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByLabel('Return date').fill(RETURN_DATE);
     await page.getByRole('button', { name: 'Search trips' }).click();
 
-    const outbound = page.locator('section[aria-label="Outbound trips"] li', { hasText: 'Phase4 E2E Outbound Co' });
+    const outbound = page.locator('section[aria-label="Outbound trips"] li', {
+      hasText: 'Phase4 E2E Outbound Co',
+    });
     await expect(outbound).toBeVisible();
     await outbound.getByRole('button', { name: 'Select trip' }).click();
-    const returning = page.locator('section[aria-label="Return trips"] li', { hasText: 'Phase4 E2E Return Co' });
+    const returning = page.locator('section[aria-label="Return trips"] li', {
+      hasText: 'Phase4 E2E Return Co',
+    });
     await expect(returning).toBeVisible();
     await returning.getByRole('button', { name: 'Select return trip' }).click();
     await page.getByRole('button', { name: 'Continue to seats' }).click();
@@ -561,8 +632,14 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
     await expect(page.locator('section[aria-label="Outbound leg"]')).toBeVisible();
     await expect(page.locator('section[aria-label="Return leg"]')).toBeVisible();
-    await page.locator('section[aria-label="Outbound leg"]').getByRole('button', { name: 'Seat 1B, available' }).click();
-    await page.locator('section[aria-label="Return leg"]').getByRole('button', { name: 'Seat 2A, available' }).click();
+    await page
+      .locator('section[aria-label="Outbound leg"]')
+      .getByRole('button', { name: 'Seat 1B, available' })
+      .click();
+    await page
+      .locator('section[aria-label="Return leg"]')
+      .getByRole('button', { name: 'Seat 2A, available' })
+      .click();
     await page.getByLabel('Passenger 1 name').fill('Return Passenger');
     await page.getByRole('button', { name: 'Hold seats' }).click();
 
@@ -578,7 +655,9 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     expect(bookings.every((b) => b.status === 'PENDING_PAYMENT')).toBe(true);
     expect(bookings.reduce((sum, booking) => sum + Number(booking.totalAmount), 0)).toBe(3100);
     expect(await prisma.bookingLink.count()).toBe(1);
-    const outboundBooking = bookings.find((booking) => booking.legs.some((leg) => leg.tripId === fixtures.tripOutbound.id));
+    const outboundBooking = bookings.find((booking) =>
+      booking.legs.some((leg) => leg.tripId === fixtures.tripOutbound.id),
+    );
     expect(outboundBooking).toBeTruthy();
     await expect(page).toHaveURL(new RegExp(`/payment\\?bookingId=${outboundBooking!.id}`));
 
@@ -595,13 +674,21 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByLabel('Connection destination').selectOption({ label: 'Nairobi' });
     await page.getByLabel('Connection date').fill(RETURN_DATE);
     await page.getByRole('button', { name: 'Search connection' }).click();
-    const result = page.locator('section[aria-label="Add connecting leg"] li', { hasText: 'Phase4 E2E Return Co' });
+    const result = page.locator('section[aria-label="Add connecting leg"] li', {
+      hasText: 'Phase4 E2E Return Co',
+    });
     await expect(result).toBeVisible();
     await result.getByRole('button', { name: 'Add connection leg' }).click();
 
     await expect(page.locator('section[aria-label="Connection 1 leg"]')).toBeVisible();
-    await page.locator('section[aria-label="Outbound leg"]').getByRole('button', { name: 'Seat 1B, available' }).click();
-    await page.locator('section[aria-label="Connection 1 leg"]').getByRole('button', { name: 'Seat 2A, available' }).click();
+    await page
+      .locator('section[aria-label="Outbound leg"]')
+      .getByRole('button', { name: 'Seat 1B, available' })
+      .click();
+    await page
+      .locator('section[aria-label="Connection 1 leg"]')
+      .getByRole('button', { name: 'Seat 2A, available' })
+      .click();
     await page.getByLabel('Passenger 1 name').fill('Connection Passenger');
     await page.getByRole('button', { name: 'Hold seats' }).click();
 

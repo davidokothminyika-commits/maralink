@@ -20,7 +20,9 @@ export default function ReconciliationPage() {
     }
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -30,7 +32,8 @@ export default function ReconciliationPage() {
       <ul className="space-y-2">
         {items.map((p: any) => (
           <li key={p.id} className="rounded border p-2">
-            {p.booking?.reference ?? p.bookingId} — {p.status} {p.latePayment ? '(late)' : ''} {p.reconciliationRequired ? '(reconciliation required)' : ''}
+            {p.booking?.reference ?? p.bookingId} — {p.status} {p.latePayment ? '(late)' : ''}{' '}
+            {p.reconciliationRequired ? '(reconciliation required)' : ''}
           </li>
         ))}
       </ul>

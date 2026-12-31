@@ -18,7 +18,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function refreshMe() {
     const currentToken = getToken();
-    if (!currentToken) { setUser(null); return; }
+    if (!currentToken) {
+      setUser(null);
+      return;
+    }
     try {
       const me = await api('/auth/me');
       const latestToken = getToken();
@@ -35,10 +38,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  useEffect(() => { refreshMe(); }, [token]);
+  useEffect(() => {
+    refreshMe();
+  }, [token]);
 
-  async function login(phone: string, code: string, totpCode?: string, recoveryCode?: string): Promise<any> {
-    const data = await api('/admin/auth/login', { method: 'POST', body: JSON.stringify({ phone, code, totpCode, recoveryCode }) });
+  async function login(
+    phone: string,
+    code: string,
+    totpCode?: string,
+    recoveryCode?: string,
+  ): Promise<any> {
+    const data = await api('/admin/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ phone, code, totpCode, recoveryCode }),
+    });
     setToken(data.accessToken);
     setRefreshToken(data.refreshToken);
     setTokenState(data.accessToken);

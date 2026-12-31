@@ -167,8 +167,16 @@ export default function PaymentPage() {
   if (error && !booking) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="rounded-medium border border-accent bg-accent-soft p-3 text-sm text-accent-strong">{error}</p>
-        <Link to="/bookings" className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong">
+        <p
+          role="alert"
+          className="rounded-medium border border-accent bg-accent-soft p-3 text-sm text-accent-strong"
+        >
+          {error}
+        </p>
+        <Link
+          to="/bookings"
+          className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong"
+        >
           <ArrowLeft size={15} aria-hidden="true" /> {t(locale, 'payment.back')}
         </Link>
       </div>
@@ -177,7 +185,10 @@ export default function PaymentPage() {
 
   return (
     <div className="space-y-5">
-      <Link to={`/bookings/${bookingId}`} className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong">
+      <Link
+        to={`/bookings/${bookingId}`}
+        className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong"
+      >
         <ArrowLeft size={15} aria-hidden="true" /> {t(locale, 'payment.back')}
       </Link>
       <h1 className="text-display font-semibold text-text">{t(locale, 'payment.title')}</h1>
@@ -185,13 +196,17 @@ export default function PaymentPage() {
       {booking && (
         <section className="rounded-large border border-border bg-surface p-4 shadow-card">
           <p className="text-sm text-muted">{booking.reference}</p>
-          <p className="text-heading font-semibold text-brand-strong">{formatMoney(total, currency)}</p>
+          <p className="text-heading font-semibold text-brand-strong">
+            {formatMoney(total, currency)}
+          </p>
         </section>
       )}
 
       {stage === 'idle' && (
         <section className="rounded-large border border-border bg-surface p-4 shadow-card space-y-3">
-          <label className="block text-sm font-medium text-text" htmlFor="phone">{t(locale, 'payment.phone')}</label>
+          <label className="block text-sm font-medium text-text" htmlFor="phone">
+            {t(locale, 'payment.phone')}
+          </label>
           <input
             id="phone"
             type="tel"
@@ -200,7 +215,11 @@ export default function PaymentPage() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
           />
-          <button type="button" onClick={pay} className="w-full rounded-pill bg-brand px-4 py-3 text-sm font-medium text-white">
+          <button
+            type="button"
+            onClick={pay}
+            className="w-full rounded-pill bg-brand px-4 py-3 text-sm font-medium text-white"
+          >
             {t(locale, 'payment.pay')}
           </button>
         </section>
@@ -216,14 +235,20 @@ export default function PaymentPage() {
           aria-live="polite"
         >
           <div className="flex items-center gap-2">
-            {polling && <RefreshCw size={16} className="animate-spin text-muted" aria-hidden="true" />}
+            {polling && (
+              <RefreshCw size={16} className="animate-spin text-muted" aria-hidden="true" />
+            )}
             <p className="text-sm font-medium text-text">
-              {stillConfirming ? t(locale, 'payment.stillConfirming') : t(locale, 'payment.waiting')}
+              {stillConfirming
+                ? t(locale, 'payment.stillConfirming')
+                : t(locale, 'payment.waiting')}
             </p>
           </div>
           {stillConfirming && (
             <div className="space-y-2">
-              <p className="text-xs leading-relaxed text-muted">{t(locale, 'payment.stillConfirmingHint')}</p>
+              <p className="text-xs leading-relaxed text-muted">
+                {t(locale, 'payment.stillConfirmingHint')}
+              </p>
               <button
                 type="button"
                 onClick={() => checkNowRef.current()}
@@ -254,8 +279,14 @@ export default function PaymentPage() {
 
       {stage === 'failed' && (
         <section className="rounded-large border border-accent bg-accent-soft p-4 shadow-card space-y-3">
-          <p className="text-sm font-medium text-accent-strong">{error || t(locale, 'payment.failed')}</p>
-          <button type="button" onClick={() => setStage('idle')} className="rounded-pill border border-brand px-3 py-1 text-xs font-medium text-brand-strong">
+          <p className="text-sm font-medium text-accent-strong">
+            {error || t(locale, 'payment.failed')}
+          </p>
+          <button
+            type="button"
+            onClick={() => setStage('idle')}
+            className="rounded-pill border border-brand px-3 py-1 text-xs font-medium text-brand-strong"
+          >
             {t(locale, 'payment.tryAgain')}
           </button>
         </section>

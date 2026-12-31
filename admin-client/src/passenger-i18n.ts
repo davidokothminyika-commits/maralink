@@ -39,8 +39,10 @@ export const passengerMessages = {
     'book.chooseTripFirst.body': 'The booking link is missing a trip.',
     'book.searchTrips': 'Search trips',
     'book.chooseSeats.title': 'Choose seats',
-    'book.chooseSeats.subtitle': '{count} passenger{plural} · select one seat per passenger on each leg.',
-    'book.error.hold': 'Choose the required number of seats for every leg and enter each passenger name.',
+    'book.chooseSeats.subtitle':
+      '{count} passenger{plural} · select one seat per passenger on each leg.',
+    'book.error.hold':
+      'Choose the required number of seats for every leg and enter each passenger name.',
     'book.notice.taken': 'Seat {seats} was taken. Availability refreshed. Choose another seat.',
     'book.notice.connection': 'Connecting leg added. Choose seats for it.',
     'book.leg.boardingStop': '{label} boarding stop',
@@ -87,7 +89,8 @@ export const passengerMessages = {
     'detail.back': 'Back to my bookings',
     'detail.title': 'Booking {ref}',
     'detail.ref': 'Booking reference {ref}',
-    'detail.held': 'Seats are held. Complete payment before the hold expires to confirm your booking.',
+    'detail.held':
+      'Seats are held. Complete payment before the hold expires to confirm your booking.',
     'detail.expired': 'The hold expired and the seats were released.',
     'detail.status': 'Hold expires in',
     'detail.seatChanged': 'Seat changed. The original hold expiry did not change.',
@@ -189,9 +192,12 @@ export const passengerMessages = {
     'book.chooseTripFirst.body': 'Kiungo cha kuhifadhi viti hakina safari.',
     'book.searchTrips': 'Tafuta safari',
     'book.chooseSeats.title': 'Chagua viti',
-    'book.chooseSeats.subtitle': 'Abiria {count}{plural} · chagua kiti kwa kila abiria kwenye kila sehemu.',
-    'book.error.hold': 'Chagua idadi inayohitajika ya viti kwa kila sehemu na andika jina la kila abiria.',
-    'book.notice.taken': 'Kiti {seats} kimechukuliwa. Upatikanaji umefanyiwa upya. Chagua kiti kingine.',
+    'book.chooseSeats.subtitle':
+      'Abiria {count}{plural} · chagua kiti kwa kila abiria kwenye kila sehemu.',
+    'book.error.hold':
+      'Chagua idadi inayohitajika ya viti kwa kila sehemu na andika jina la kila abiria.',
+    'book.notice.taken':
+      'Kiti {seats} kimechukuliwa. Upatikanaji umefanyiwa upya. Chagua kiti kingine.',
     'book.notice.connection': 'Sehemu ya kuunganisha imeongezwa. Chagua viti vyake.',
     'book.leg.boardingStop': 'Kituo cha kupanda cha {label}',
     'book.leg.alightingStop': 'Kituo cha kushuka cha {label}',
@@ -237,7 +243,8 @@ export const passengerMessages = {
     'detail.back': 'Rudi kwenye nafasi zangu',
     'detail.title': 'Nafasi {ref}',
     'detail.ref': 'Nambari ya nafasi {ref}',
-    'detail.held': 'Viti vimehifadhiwa. Kamilisha malipo kabla muda wa kuhifadhi kuisha ili kuthibitisha nafasi yako.',
+    'detail.held':
+      'Viti vimehifadhiwa. Kamilisha malipo kabla muda wa kuhifadhi kuisha ili kuthibitisha nafasi yako.',
     'detail.expired': 'Uhifadhi umeisha muda na viti vimeachiliwa.',
     'detail.status': 'Uhifadhi unaisha baada ya',
     'detail.seatChanged': 'Kiti kimebadilishwa. Muda wa kuhifadhi asilia haukubadilika.',
@@ -290,7 +297,8 @@ export const passengerMessages = {
     'companies.empty.title': 'Hakuna waendeshaji bado',
     'companies.empty.description': 'Unda akaunti ya mwendeshaji ili kuanza usajili.',
     'adminApprovals.title': 'Idhini za waendeshaji',
-    'adminApprovals.subtitle': 'Kagua waendeshaji walioorodheshwa. Vitu vinavyosubiri vinaonekana kwanza.',
+    'adminApprovals.subtitle':
+      'Kagua waendeshaji walioorodheshwa. Vitu vinavyosubiri vinaonekana kwanza.',
     'adminApprovals.pendingLabel': 'Idhini zinazosubiri',
     'adminApprovals.totalLabel': 'Jumla ya waendeshaji',
     'adminApprovals.section.pending': 'Zinahitaji ukaguzi',

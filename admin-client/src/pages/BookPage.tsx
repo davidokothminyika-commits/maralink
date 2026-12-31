@@ -30,7 +30,10 @@ export default function BookPage() {
   const { user } = useAuth();
   const { locale } = useLocale();
   const [searchParams] = useSearchParams();
-  const passengerCount = Math.max(1, Math.min(8, Number(searchParams.get('passengers') ?? '1') || 1));
+  const passengerCount = Math.max(
+    1,
+    Math.min(8, Number(searchParams.get('passengers') ?? '1') || 1),
+  );
 
   const [legs, setLegs] = useState<Leg[]>(() => {
     const outTrip = searchParams.get('tripId');
@@ -107,69 +110,74 @@ export default function BookPage() {
     setSelectedSeatsState(next);
   }
 
-  const loadAvailabilityForLegs = useCallback(async (targets: Leg[], opts?: { takenNotice?: boolean }) => {
-    setLegLoading((prev) => {
-      const next = { ...prev };
-      targets.forEach((leg) => {
-        next[leg.id] = true;
+  const loadAvailabilityForLegs = useCallback(
+    async (targets: Leg[], opts?: { takenNotice?: boolean }) => {
+      setLegLoading((prev) => {
+        const next = { ...prev };
+        targets.forEach((leg) => {
+          next[leg.id] = true;
+        });
+        return next;
       });
-      return next;
-    });
-    const map: Record<string, any> = {};
-    const errMap: Record<string, string> = {};
-    await Promise.all(
-      targets.map(async (leg) => {
-        try {
-          const q = new URLSearchParams({
-            boardingLocationId: leg.boardingLocationId,
-            alightingLocationId: leg.alightingLocationId,
-          });
-          map[leg.id] = await api(`/trips/${leg.tripId}/availability?${q.toString()}`);
-        } catch (e: any) {
-          errMap[leg.id] = e.message;
+      const map: Record<string, any> = {};
+      const errMap: Record<string, string> = {};
+      await Promise.all(
+        targets.map(async (leg) => {
+          try {
+            const q = new URLSearchParams({
+              boardingLocationId: leg.boardingLocationId,
+              alightingLocationId: leg.alightingLocationId,
+            });
+            map[leg.id] = await api(`/trips/${leg.tripId}/availability?${q.toString()}`);
+          } catch (e: any) {
+            errMap[leg.id] = e.message;
+          }
+        }),
+      );
+      setAvailabilities((prev) => ({ ...prev, ...map }));
+      setLegErrors((prev) => {
+        const next = { ...prev };
+        targets.forEach((leg) => {
+          if (errMap[leg.id]) next[leg.id] = errMap[leg.id]!;
+          else delete next[leg.id];
+        });
+        return next;
+      });
+      const removedLabels: string[] = [];
+      const nextSelected = { ...selectedSeatsRef.current };
+      for (const leg of targets) {
+        const avail = map[leg.id];
+        if (!avail) continue;
+        const occupied = new Set<string>(avail.occupiedSeatIds ?? []);
+        const current = selectedSeatsRef.current[leg.id] ?? [];
+        const kept = current.filter((id) => !occupied.has(id));
+        if (kept.length !== current.length) {
+          const labelById = new Map(
+            normalizeLayoutSeats(avail.trip.seatLayout.layout).map((seat) => [seat.id, seat.label]),
+          );
+          current
+            .filter((id) => occupied.has(id))
+            .forEach((id) => removedLabels.push(labelById.get(id) ?? id));
+          nextSelected[leg.id] = kept;
         }
-      }),
-    );
-    setAvailabilities((prev) => ({ ...prev, ...map }));
-    setLegErrors((prev) => {
-      const next = { ...prev };
-      targets.forEach((leg) => {
-        if (errMap[leg.id]) next[leg.id] = errMap[leg.id]!;
-        else delete next[leg.id];
-      });
-      return next;
-    });
-    const removedLabels: string[] = [];
-    const nextSelected = { ...selectedSeatsRef.current };
-    for (const leg of targets) {
-      const avail = map[leg.id];
-      if (!avail) continue;
-      const occupied = new Set<string>(avail.occupiedSeatIds ?? []);
-      const current = selectedSeatsRef.current[leg.id] ?? [];
-      const kept = current.filter((id) => !occupied.has(id));
-      if (kept.length !== current.length) {
-        const labelById = new Map(
-          normalizeLayoutSeats(avail.trip.seatLayout.layout).map((seat) => [seat.id, seat.label]),
-        );
-        current.filter((id) => occupied.has(id)).forEach((id) => removedLabels.push(labelById.get(id) ?? id));
-        nextSelected[leg.id] = kept;
       }
-    }
-    if (removedLabels.length > 0) {
-      selectedSeatsRef.current = nextSelected;
-      setSelectedSeatsState(nextSelected);
-      if (opts?.takenNotice !== false) {
-        setNotice(t(locale, 'book.notice.taken', { seats: removedLabels.join(', ') }));
+      if (removedLabels.length > 0) {
+        selectedSeatsRef.current = nextSelected;
+        setSelectedSeatsState(nextSelected);
+        if (opts?.takenNotice !== false) {
+          setNotice(t(locale, 'book.notice.taken', { seats: removedLabels.join(', ') }));
+        }
       }
-    }
-    setLegLoading((prev) => {
-      const next = { ...prev };
-      targets.forEach((leg) => {
-        next[leg.id] = false;
+      setLegLoading((prev) => {
+        const next = { ...prev };
+        targets.forEach((leg) => {
+          next[leg.id] = false;
+        });
+        return next;
       });
-      return next;
-    });
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (legs.length > 0) loadAvailabilityForLegs(legs);
@@ -189,7 +197,10 @@ export default function BookPage() {
     let nextAlighting = leg.alightingLocationId;
     if (!currentAlighting || currentAlighting.sequence <= boardingSeq) {
       const candidates = stops.filter((s) => s.sequence > boardingSeq);
-      nextAlighting = candidates.length > 0 ? candidates[candidates.length - 1].locationId : leg.alightingLocationId;
+      nextAlighting =
+        candidates.length > 0
+          ? candidates[candidates.length - 1].locationId
+          : leg.alightingLocationId;
     }
     updateLeg(leg.id, { boardingLocationId: newBoardingId, alightingLocationId: nextAlighting });
   }
@@ -199,11 +210,16 @@ export default function BookPage() {
     const current = selectedSeatsRef.current[legId] ?? [];
     setNotice('');
     if (current.includes(seatId)) {
-      setSelectedForLeg(legId, current.filter((id) => id !== seatId));
+      setSelectedForLeg(
+        legId,
+        current.filter((id) => id !== seatId),
+      );
       return;
     }
     if (current.length >= passengerCount) {
-      setNotice(`You can choose ${passengerCount} seat${passengerCount === 1 ? '' : 's'} for this leg.`);
+      setNotice(
+        `You can choose ${passengerCount} seat${passengerCount === 1 ? '' : 's'} for this leg.`,
+      );
       return;
     }
     setSelectedForLeg(legId, [...current, seatId]);
@@ -233,7 +249,11 @@ export default function BookPage() {
       total += Number(avail.fare.amount) * count;
     }
     const firstLeg = legs[0];
-    return { total, complete, currency: (firstLeg ? availabilities[firstLeg.id]?.fare?.currency : null) ?? 'KES' };
+    return {
+      total,
+      complete,
+      currency: (firstLeg ? availabilities[firstLeg.id]?.fare?.currency : null) ?? 'KES',
+    };
   }, [legs, availabilities, selectedSeats]);
 
   const canHold =
@@ -243,9 +263,7 @@ export default function BookPage() {
     legs.every((leg) => {
       const avail = availabilities[leg.id];
       return (
-        !!avail &&
-        !legErrors[leg.id] &&
-        (selectedSeats[leg.id] ?? []).length === passengerCount
+        !!avail && !legErrors[leg.id] && (selectedSeats[leg.id] ?? []).length === passengerCount
       );
     }) &&
     passengers.every((p) => p.fullName.trim().length > 0);
@@ -342,15 +360,20 @@ export default function BookPage() {
     });
     setShowConnection(false);
     setConnResults(null);
-            setNotice(t(locale, 'book.notice.connection'));
+    setNotice(t(locale, 'book.notice.connection'));
   }
 
   if (legs.length === 0) {
     return (
       <div className="rounded-large border border-border bg-surface p-6 shadow-card">
-        <h1 className="text-heading font-semibold text-text">{t(locale, 'book.chooseTripFirst.title')}</h1>
+        <h1 className="text-heading font-semibold text-text">
+          {t(locale, 'book.chooseTripFirst.title')}
+        </h1>
         <p className="mt-2 text-sm text-muted">{t(locale, 'book.chooseTripFirst.body')}</p>
-        <Link to="/search" className="mt-4 inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm text-white">
+        <Link
+          to="/search"
+          className="mt-4 inline-flex items-center gap-2 rounded-pill bg-brand px-4 py-2 text-sm text-white"
+        >
           {t(locale, 'book.searchTrips')}
           <ArrowRight size={15} aria-hidden="true" />
         </Link>
@@ -378,20 +401,29 @@ export default function BookPage() {
           <Users size={22} aria-hidden="true" />
         </span>
         <div>
-          <h1 className="font-display text-display text-text">{t(locale, 'book.chooseSeats.title')}</h1>
+          <h1 className="font-display text-display text-text">
+            {t(locale, 'book.chooseSeats.title')}
+          </h1>
           <p className="font-body text-body text-muted">
-            {passengerCount} passenger{passengerCount === 1 ? '' : 's'} · select one seat per passenger on each leg.
+            {passengerCount} passenger{passengerCount === 1 ? '' : 's'} · select one seat per
+            passenger on each leg.
           </p>
         </div>
       </div>
 
       {notice && (
-        <p role="status" className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong">
+        <p
+          role="status"
+          className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong"
+        >
           {notice}
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong">
+        <p
+          role="alert"
+          className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong"
+        >
           {error}
         </p>
       )}
@@ -402,13 +434,13 @@ export default function BookPage() {
         const segmentEnabled = avail?.trip?.route?.segmentSalesEnabled ?? true;
         const minSeq = stops.length > 0 ? Math.min(...stops.map((s) => s.sequence)) : 1;
         const maxSeq = stops.length > 0 ? Math.max(...stops.map((s) => s.sequence)) : 1;
-        const boardingSeq = stops.find((s) => s.locationId === leg.boardingLocationId)?.sequence ?? minSeq;
+        const boardingSeq =
+          stops.find((s) => s.locationId === leg.boardingLocationId)?.sequence ?? minSeq;
         const boardingOptions = stops.filter((s) =>
           segmentEnabled ? s.sequence < maxSeq : s.sequence === minSeq,
         );
         const alightingOptions = stops.filter(
-          (s) =>
-            s.sequence > boardingSeq && (segmentEnabled ? true : s.sequence === maxSeq),
+          (s) => s.sequence > boardingSeq && (segmentEnabled ? true : s.sequence === maxSeq),
         );
         const chosenIds = selectedSeats[leg.id] ?? [];
         const legFare = avail ? Number(avail.fare.amount) * chosenIds.length : 0;
@@ -434,7 +466,9 @@ export default function BookPage() {
                   </>
                 ) : (
                   <p className="text-sm text-muted">
-                    {legLoading[leg.id] ? t(locale, 'book.leg.loading') : t(locale, 'book.leg.waiting')}
+                    {legLoading[leg.id]
+                      ? t(locale, 'book.leg.loading')
+                      : t(locale, 'book.leg.waiting')}
                   </p>
                 )}
               </div>
@@ -446,7 +480,10 @@ export default function BookPage() {
             </div>
 
             {legErrors[leg.id] && (
-              <p role="alert" className="mb-3 rounded-medium border border-accent bg-accent-soft px-3 py-2 text-sm text-accent-strong">
+              <p
+                role="alert"
+                className="mb-3 rounded-medium border border-accent bg-accent-soft px-3 py-2 text-sm text-accent-strong"
+              >
                 {legErrors[leg.id]}
               </p>
             )}
@@ -473,7 +510,10 @@ export default function BookPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor={`${leg.id}-alighting`} className="mb-1 block text-label text-text">
+                  <label
+                    htmlFor={`${leg.id}-alighting`}
+                    className="mb-1 block text-label text-text"
+                  >
                     {leg.label} alighting stop
                   </label>
                   <select
@@ -504,24 +544,41 @@ export default function BookPage() {
                   maxSelected={passengerCount}
                   busy={saving || !!bookingResult}
                 />
-                <div className="mt-4 rounded-medium bg-background p-3 text-sm" aria-label={`${leg.label} fare summary`}>
+                <div
+                  className="mt-4 rounded-medium bg-background p-3 text-sm"
+                  aria-label={`${leg.label} fare summary`}
+                >
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="text-muted">{t(locale, 'book.leg.selectedSeats')}</span>
-                    <span className="font-medium text-text" data-testid={`selected-seats-${leg.id}`}>
-                      {chosenIds.length > 0 ? selectedLabels(leg.id) : t(locale, 'book.leg.noneYet')}
+                    <span
+                      className="font-medium text-text"
+                      data-testid={`selected-seats-${leg.id}`}
+                    >
+                      {chosenIds.length > 0
+                        ? selectedLabels(leg.id)
+                        : t(locale, 'book.leg.noneYet')}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap justify-between gap-2">
                     <span className="text-muted">{t(locale, 'book.leg.legTotal')}</span>
-                    <span className="font-medium text-brand-strong">{formatMoney(legFare, avail.fare.currency)}</span>
+                    <span className="font-medium text-brand-strong">
+                      {formatMoney(legFare, avail.fare.currency)}
+                    </span>
                   </div>
                   <p className="mt-1 text-caption text-muted">
-                    {t(locale, 'book.leg.holdTime', { min: Math.round((avail.holdDurationSeconds ?? 600) / 60) })}
+                    {t(locale, 'book.leg.holdTime', {
+                      min: Math.round((avail.holdDurationSeconds ?? 600) / 60),
+                    })}
                   </p>
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted">                    {legLoading[leg.id] ? t(locale, 'book.leg.loadingSeats') : t(locale, 'book.leg.seatMapUnavailable')}</p>
+              <p className="text-sm text-muted">
+                {' '}
+                {legLoading[leg.id]
+                  ? t(locale, 'book.leg.loadingSeats')
+                  : t(locale, 'book.leg.seatMapUnavailable')}
+              </p>
             )}
           </section>
         );
@@ -540,8 +597,13 @@ export default function BookPage() {
               {t(locale, 'book.connection.add')}
             </button>
           ) : (
-            <section className="rounded-large border border-border bg-surface p-4 shadow-card" aria-label="Add connecting leg">
-              <h2 className="text-heading font-semibold text-text">{t(locale, 'book.connection.title')}</h2>
+            <section
+              className="rounded-large border border-border bg-surface p-4 shadow-card"
+              aria-label="Add connecting leg"
+            >
+              <h2 className="text-heading font-semibold text-text">
+                {t(locale, 'book.connection.title')}
+              </h2>
               <p className="text-sm text-muted">{t(locale, 'book.connection.subtitle')}</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <div>
@@ -563,7 +625,10 @@ export default function BookPage() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="connection-destination" className="mb-1 block text-label text-text">
+                  <label
+                    htmlFor="connection-destination"
+                    className="mb-1 block text-label text-text"
+                  >
                     {t(locale, 'book.connection.destination')}
                   </label>
                   <select
@@ -607,7 +672,9 @@ export default function BookPage() {
                   disabled={connSearching}
                   className="rounded-pill bg-brand px-4 py-2 text-sm text-white disabled:opacity-50"
                 >
-                  {connSearching ? t(locale, 'book.connection.searching') : t(locale, 'book.connection.search')}
+                  {connSearching
+                    ? t(locale, 'book.connection.searching')
+                    : t(locale, 'book.connection.search')}
                 </button>
                 <button
                   type="button"
@@ -624,13 +691,17 @@ export default function BookPage() {
                   ) : (
                     <ul className="space-y-2">
                       {connResults.map((trip) => (
-                        <li key={trip.tripId} className="flex flex-wrap items-center justify-between gap-3 rounded-medium border border-border p-3">
+                        <li
+                          key={trip.tripId}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-medium border border-border p-3"
+                        >
                           <div className="text-sm">
                             <p className="font-medium text-text">
                               {trip.company.name} · {trip.boarding.name} → {trip.alighting.name}
                             </p>
                             <p className="text-muted">
-                              {formatDateTime(trip.departureAt)} · {formatMoney(trip.fare.amount, trip.fare.currency)}
+                              {formatDateTime(trip.departureAt)} ·{' '}
+                              {formatMoney(trip.fare.amount, trip.fare.currency)}
                             </p>
                           </div>
                           <button
@@ -651,8 +722,13 @@ export default function BookPage() {
         </div>
       )}
 
-      <section className="rounded-large border border-border bg-surface p-4 shadow-card sm:p-6" aria-label="Passenger details">
-        <h2 className="text-heading font-semibold text-text">{t(locale, 'book.passenger.title')}</h2>
+      <section
+        className="rounded-large border border-border bg-surface p-4 shadow-card sm:p-6"
+        aria-label="Passenger details"
+      >
+        <h2 className="text-heading font-semibold text-text">
+          {t(locale, 'book.passenger.title')}
+        </h2>
         {!user && (
           <p className="mt-2 rounded-medium bg-accent-soft p-3 text-sm text-accent-strong">
             <Link to="/login" className="font-medium underline">
@@ -665,7 +741,10 @@ export default function BookPage() {
           {passengers.map((passenger, index) => (
             <div key={index} className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label htmlFor={`passenger-name-${index}`} className="mb-1 block text-label text-text">
+                <label
+                  htmlFor={`passenger-name-${index}`}
+                  className="mb-1 block text-label text-text"
+                >
                   {t(locale, 'book.passenger.name', { n: index + 1 })}
                 </label>
                 <input
@@ -681,7 +760,10 @@ export default function BookPage() {
                 />
               </div>
               <div>
-                <label htmlFor={`passenger-phone-${index}`} className="mb-1 block text-label text-text">
+                <label
+                  htmlFor={`passenger-phone-${index}`}
+                  className="mb-1 block text-label text-text"
+                >
                   {t(locale, 'book.passenger.phone', { n: index + 1 })}
                 </label>
                 <input
@@ -707,12 +789,17 @@ export default function BookPage() {
               {t(locale, 'book.totals.label')}
             </span>
             <strong className="text-numeric font-medium text-brand-strong">
-              {formatMoney(bookingResult ? combinedTotal : estimatedTotal.total, bookingResult ? combinedCurrency : estimatedTotal.currency)}
+              {formatMoney(
+                bookingResult ? combinedTotal : estimatedTotal.total,
+                bookingResult ? combinedCurrency : estimatedTotal.currency,
+              )}
             </strong>
           </div>
           <p className="mt-1 text-sm text-muted">
             {legs
-              .map((leg) => `${leg.label}: ${selectedLabels(leg.id) || t(locale, 'book.leg.noneYet')}`)
+              .map(
+                (leg) => `${leg.label}: ${selectedLabels(leg.id) || t(locale, 'book.leg.noneYet')}`,
+              )
               .join(' · ')}
           </p>
           {!estimatedTotal.complete && !bookingResult && (
@@ -720,7 +807,10 @@ export default function BookPage() {
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div
+          className="mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3"
+          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+        >
           <button
             type="button"
             onClick={holdSeats}
@@ -750,7 +840,9 @@ export default function BookPage() {
         >
           <h2 className="text-heading font-semibold text-text">{t(locale, 'book.held.title')}</h2>
           <p className="mt-1 text-sm text-text">
-            {t(locale, 'book.held.body', { refs: allBookings.map((b: any) => b.reference).join(' and ') })}
+            {t(locale, 'book.held.body', {
+              refs: allBookings.map((b: any) => b.reference).join(' and '),
+            })}
           </p>
           <p className="mt-2 text-sm text-text">
             {t(locale, 'book.held.seats')}: <strong>{combinedSeats.join(', ')}</strong>
@@ -760,7 +852,11 @@ export default function BookPage() {
             <strong>{formatMoney(combinedTotal, combinedCurrency)}</strong>
           </p>
           <p className="mt-2 text-sm text-text">
-            <HoldCountdown expiresAt={bookingResult.holdExpiresAt} label={t(locale, 'hold.label')} className="font-medium" />
+            <HoldCountdown
+              expiresAt={bookingResult.holdExpiresAt}
+              label={t(locale, 'hold.label')}
+              className="font-medium"
+            />
           </p>
           <Link
             to={`/bookings/${bookingResult.id}`}

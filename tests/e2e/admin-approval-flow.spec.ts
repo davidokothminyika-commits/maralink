@@ -6,18 +6,27 @@ const ADMIN_PHONE = '+254700000020';
 const COMPANY = 'Approval Flow Co';
 const LOCATION = 'Flow Test Location';
 
-test.beforeEach(async () => { await clearOtpRateLimits(); });
+test.beforeEach(async () => {
+  await clearOtpRateLimits();
+});
 
 test.describe('Approval flow guards', () => {
-  test('approved company/location cannot be rejected; UI shows only valid actions', async ({ page, request }) => {
-    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: ADMIN_PHONE } });
+  test('approved company/location cannot be rejected; UI shows only valid actions', async ({
+    page,
+    request,
+  }) => {
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
+      data: { phone: ADMIN_PHONE },
+    });
     expect(bootstrap.ok()).toBeTruthy();
 
     const prisma = createTestPrisma();
     try {
       await prisma.company.deleteMany({ where: { name: COMPANY } });
       await prisma.location.deleteMany({ where: { name: LOCATION } });
-      await prisma.company.create({ data: { name: COMPANY, status: 'SUBMITTED', isMaralink: false } });
+      await prisma.company.create({
+        data: { name: COMPANY, status: 'SUBMITTED', isMaralink: false },
+      });
       await prisma.location.create({ data: { name: LOCATION, status: 'PENDING' } });
     } finally {
       await prisma.$disconnect();

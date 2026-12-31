@@ -35,7 +35,9 @@ export function normalizeSeatLayout(layoutJson: unknown): LayoutSeat[] {
     seen.add(id);
     const labelValue = (item as any).label ?? id;
     const label = typeof labelValue === 'string' && labelValue.trim() ? labelValue.trim() : id;
-    const rawKind = String((item as any).kind ?? (item as any).type ?? (item as any).role ?? 'PASSENGER').toUpperCase();
+    const rawKind = String(
+      (item as any).kind ?? (item as any).type ?? (item as any).role ?? 'PASSENGER',
+    ).toUpperCase();
     const kind: SeatKind =
       rawKind === 'DRIVER' || rawKind === 'CREW' ? (rawKind as SeatKind) : 'PASSENGER';
     const row = typeof (item as any).row === 'number' ? (item as any).row : undefined;
@@ -102,14 +104,15 @@ interface TripWithRelations {
     destinationLocationId: string;
   };
   seatLayout: { id: string; name: string; version: number; capacity: number; layout: unknown };
-  stops: Array<{ locationId: string; sequence: number; location?: { id: string; name: string; status: string } }>;
+  stops: Array<{
+    locationId: string;
+    sequence: number;
+    location?: { id: string; name: string; status: string };
+  }>;
 }
 
 const activeAllocationWhere = (now: Date) => ({
-  OR: [
-    { status: 'CONFIRMED' as const },
-    { status: 'HELD' as const, expiresAt: { gt: now } },
-  ],
+  OR: [{ status: 'CONFIRMED' as const }, { status: 'HELD' as const, expiresAt: { gt: now } }],
 });
 
 export function serializeBooking(booking: any) {
@@ -195,7 +198,10 @@ const bookingInclude = {
       company: { select: { id: true, name: true } },
       boardingLocation: { select: { id: true, name: true, code: true, country: true } },
       alightingLocation: { select: { id: true, name: true, code: true, country: true } },
-      allocations: { where: { status: { in: ['HELD', 'CONFIRMED'] as any } }, orderBy: { seatLabel: 'asc' as const } },
+      allocations: {
+        where: { status: { in: ['HELD', 'CONFIRMED'] as any } },
+        orderBy: { seatLabel: 'asc' as const },
+      },
     },
   },
   passengers: { orderBy: { createdAt: 'asc' as const } },
@@ -285,7 +291,11 @@ export function resolveJourneyRange(
   maxSequence: number,
 ): { rangeStart: number; rangeEnd: number } {
   if (boardingSequence >= alightingSequence) {
-    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Alighting stop must be after boarding stop', 400);
+    throw new AppError(
+      ERROR_CODES.VALIDATION_ERROR,
+      'Alighting stop must be after boarding stop',
+      400,
+    );
   }
   if (!segmentSalesEnabled) {
     if (boardingSequence !== minSequence || alightingSequence !== maxSequence) {
@@ -352,7 +362,11 @@ export async function resolveTripSegmentAndFare(
   const boarding = stops.find((s) => s.locationId === boardingLocationId);
   const alighting = stops.find((s) => s.locationId === alightingLocationId);
   if (!boarding || !alighting) {
-    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Boarding and alighting stops must be on this trip', 400);
+    throw new AppError(
+      ERROR_CODES.VALIDATION_ERROR,
+      'Boarding and alighting stops must be on this trip',
+      400,
+    );
   }
   if (boarding.location?.status !== 'APPROVED' || alighting.location?.status !== 'APPROVED') {
     throw new AppError(ERROR_CODES.INVALID_STATE, 'Stop is not approved for booking', 422);
@@ -402,14 +416,21 @@ export async function resolveTripSegmentAndFare(
 }
 
 export function getOccupiedSeatIdsForRange(
-  allocations: Array<{ seatId: string; status: string; expiresAt: Date | null; rangeStart: number; rangeEnd: number }>,
+  allocations: Array<{
+    seatId: string;
+    status: string;
+    expiresAt: Date | null;
+    rangeStart: number;
+    rangeEnd: number;
+  }>,
   rangeStart: number,
   rangeEnd: number,
   now: Date,
 ): string[] {
   const occupied = new Set<string>();
   for (const a of allocations) {
-    const active = a.status === 'CONFIRMED' || (a.status === 'HELD' && !!a.expiresAt && a.expiresAt > now);
+    const active =
+      a.status === 'CONFIRMED' || (a.status === 'HELD' && !!a.expiresAt && a.expiresAt > now);
     if (!active) continue;
     const overlaps = a.rangeStart < rangeEnd && a.rangeEnd > rangeStart;
     if (overlaps) occupied.add(a.seatId);
@@ -473,7 +494,8 @@ export async function searchTrips(
     const boarding = tripStops.find((s) => s.locationId === input.originLocationId);
     const alighting = tripStops.find((s) => s.locationId === input.destinationLocationId);
     if (!boarding || !alighting || boarding.sequence >= alighting.sequence) continue;
-    if (boarding.location.status !== 'APPROVED' || alighting.location.status !== 'APPROVED') continue;
+    if (boarding.location.status !== 'APPROVED' || alighting.location.status !== 'APPROVED')
+      continue;
     const minSequence = Math.min(...tripStops.map((s) => s.sequence));
     const maxSequence = Math.max(...tripStops.map((s) => s.sequence));
     if (
@@ -510,7 +532,9 @@ export async function searchTrips(
       },
       select: { seatId: true, status: true, expiresAt: true, rangeStart: true, rangeEnd: true },
     });
-    const occupied = new Set(getOccupiedSeatIdsForRange(allocations, boarding.sequence, alighting.sequence, now));
+    const occupied = new Set(
+      getOccupiedSeatIdsForRange(allocations, boarding.sequence, alighting.sequence, now),
+    );
     const availableSeats = passengerSeats.filter((s) => !occupied.has(s.id)).length;
     if (availableSeats < input.passengers) continue;
 
@@ -643,7 +667,8 @@ async function resolveBookingLegs(
   passengers: PassengerRequest[],
   now: Date,
 ): Promise<ResolvedLeg[]> {
-  if (legs.length === 0) throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'At least one leg is required', 400);
+  if (legs.length === 0)
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'At least one leg is required', 400);
   const resolved: ResolvedLeg[] = [];
   for (const leg of legs) {
     if (leg.seatIds.length !== passengers.length) {
@@ -669,7 +694,11 @@ async function resolveBookingLegs(
     const chosen = leg.seatIds.map((seatId) => {
       const seat = byId.get(seatId);
       if (!seat || seat.kind !== 'PASSENGER') {
-        throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Selected seat is not a passenger seat on this trip', 400);
+        throw new AppError(
+          ERROR_CODES.VALIDATION_ERROR,
+          'Selected seat is not a passenger seat on this trip',
+          400,
+        );
       }
       return { id: seat.id, label: seat.label };
     });
@@ -749,7 +778,11 @@ async function assertSeatsFreeAndExpire(
 }
 
 function isExclusionConflict(error: unknown): boolean {
-  const e = error as { code?: string; message?: string; meta?: { code?: string; message?: string } };
+  const e = error as {
+    code?: string;
+    message?: string;
+    meta?: { code?: string; message?: string };
+  };
   const text = `${e?.message ?? ''} ${e?.meta?.message ?? ''}`;
   return (
     e?.code === 'P2004' ||
@@ -796,7 +829,11 @@ async function createOneBooking(
   for (const p of input.passengers) {
     passengerRows.push(
       await tx.bookingPassenger.create({
-        data: { bookingId: booking.id, fullName: p.fullName.trim(), phone: p.phone?.trim() || null },
+        data: {
+          bookingId: booking.id,
+          fullName: p.fullName.trim(),
+          phone: p.phone?.trim() || null,
+        },
       }),
     );
   }
@@ -892,10 +929,7 @@ export async function createBooking(
           );
         }
 
-        const allRequests = [
-          ...input.legs,
-          ...(input.returnLegs ?? []),
-        ];
+        const allRequests = [...input.legs, ...(input.returnLegs ?? [])];
         const allResolved = await resolveBookingLegs(tx, allRequests, input.passengers, now);
         const primaryLegs = allResolved.slice(0, input.legs.length);
         const returnLegsResolved = allResolved.slice(input.legs.length);
@@ -1027,7 +1061,11 @@ export async function changeBookingSeats(
   const allocationIds = new Set(current.allocations.map((a) => a.id));
   for (const change of input.changes) {
     if (!allocationIds.has(change.allocationId)) {
-      throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Allocation does not belong to this booking', 400);
+      throw new AppError(
+        ERROR_CODES.VALIDATION_ERROR,
+        'Allocation does not belong to this booking',
+        400,
+      );
     }
   }
 
@@ -1064,14 +1102,28 @@ export async function changeBookingSeats(
           const layout = normalizeSeatLayout(leg.trip.seatLayout.layout);
           const seat = layout.find((s) => s.id === newSeatId);
           if (!seat || seat.kind !== 'PASSENGER') {
-            throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Selected seat is not a passenger seat on this trip', 400);
+            throw new AppError(
+              ERROR_CODES.VALIDATION_ERROR,
+              'Selected seat is not a passenger seat on this trip',
+              400,
+            );
           }
-          newSpecs.push({ allocation, seat, rangeStart: allocation.rangeStart, rangeEnd: allocation.rangeEnd });
+          newSpecs.push({
+            allocation,
+            seat,
+            rangeStart: allocation.rangeStart,
+            rangeEnd: allocation.rangeEnd,
+          });
         }
 
         for (const spec of newSpecs) {
           await tx.seatAllocation.updateMany({
-            where: { tripId: spec.allocation.tripId, seatId: spec.seat.id, status: 'HELD', expiresAt: { lte: now } },
+            where: {
+              tripId: spec.allocation.tripId,
+              seatId: spec.seat.id,
+              status: 'HELD',
+              expiresAt: { lte: now },
+            },
             data: { status: 'EXPIRED', releasedAt: now },
           });
         }
@@ -1126,7 +1178,11 @@ export async function changeBookingSeats(
   } catch (error) {
     if (error instanceof AppError) throw error;
     if (isExclusionConflict(error)) {
-      throw new AppError(ERROR_CODES.CONFLICT, 'A selected seat is no longer available for this journey.', 409);
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        'A selected seat is no longer available for this journey.',
+        409,
+      );
     }
     throw error;
   }

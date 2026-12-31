@@ -11,16 +11,24 @@ test.beforeEach(async () => {
 
 async function devCode(request: APIRequestContext, phone: string): Promise<string> {
   let code: string | null = null;
-  await expect.poll(async () => {
-    const res = await request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
-    const body = await res.json();
-    code = body?.data?.code ?? null;
-    return code;
-  }, { timeout: 10000 }).toBeTruthy();
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
+        const body = await res.json();
+        code = body?.data?.code ?? null;
+        return code;
+      },
+      { timeout: 10000 },
+    )
+    .toBeTruthy();
   return code as unknown as string;
 }
 
-async function apiLogin(request: APIRequestContext, phone: string): Promise<{ token: string; userId: string }> {
+async function apiLogin(
+  request: APIRequestContext,
+  phone: string,
+): Promise<{ token: string; userId: string }> {
   await request.post('/api/v1/auth/otp/request', { data: { phone } });
   const code = await devCode(request, phone);
   const login = await request.post('/api/v1/auth/login', { data: { phone, code } });
@@ -37,7 +45,8 @@ async function loginWithPhone(page: Page, phone: string) {
   const code = await devCode(page.request, phone);
   await page.getByPlaceholder('OTP code').fill(code);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
+  await expect(page).not.toHaveURL(/\/login\$/);
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
 test.describe('Staff assignment and registration', () => {
@@ -53,13 +62,32 @@ test.describe('Staff assignment and registration', () => {
     const loc = (name: string) => locations.find((l) => l.name === name)!;
     const nairobi = loc('Nairobi');
     const kisumu = loc('Kisumu');
-    const company = await prisma.company.create({ data: { name: 'Staff Test Co', status: 'APPROVED' } });
-    const layout = await prisma.seatLayout.create({
-      data: { companyId: company.id, name: 'ST', capacity: 2, layout: { seats: [{ id: 's1', label: '1A' }, { id: 's2', label: '1B' }] } },
+    const company = await prisma.company.create({
+      data: { name: 'Staff Test Co', status: 'APPROVED' },
     });
-    const vehicle = await prisma.vehicle.create({ data: { companyId: company.id, registrationNumber: 'ST-001', capacity: 2, status: 'ACTIVE' } });
+    const layout = await prisma.seatLayout.create({
+      data: {
+        companyId: company.id,
+        name: 'ST',
+        capacity: 2,
+        layout: {
+          seats: [
+            { id: 's1', label: '1A' },
+            { id: 's2', label: '1B' },
+          ],
+        },
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: { companyId: company.id, registrationNumber: 'ST-001', capacity: 2, status: 'ACTIVE' },
+    });
     const route = await prisma.route.create({
-      data: { companyId: company.id, originLocationId: nairobi.id, destinationLocationId: kisumu.id, status: 'APPROVED' },
+      data: {
+        companyId: company.id,
+        originLocationId: nairobi.id,
+        destinationLocationId: kisumu.id,
+        status: 'APPROVED',
+      },
     });
     await prisma.routeStop.createMany({
       data: [
@@ -68,7 +96,14 @@ test.describe('Staff assignment and registration', () => {
       ],
     });
     const trip = await prisma.trip.create({
-      data: { companyId: company.id, routeId: route.id, vehicleId: vehicle.id, seatLayoutId: layout.id, departureAt: new Date('2027-04-01T08:00:00.000Z'), status: 'PUBLISHED' },
+      data: {
+        companyId: company.id,
+        routeId: route.id,
+        vehicleId: vehicle.id,
+        seatLayoutId: layout.id,
+        departureAt: new Date('2027-04-01T08:00:00.000Z'),
+        status: 'PUBLISHED',
+      },
     });
     tripId = trip.id;
     await prisma.tripStop.createMany({
@@ -82,19 +117,32 @@ test.describe('Staff assignment and registration', () => {
     const admin = await apiLogin(request, ADMIN_PHONE);
     const opRole = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
     if (!opRole) throw new Error('OPERATOR_ADMIN role missing');
-    await prisma.staffAssignment.upsert({
-      where: { userId_companyId_roleId_officeId: { userId: admin.userId, companyId: company.id, roleId: opRole.id, officeId: null as never } },
-      update: { active: true },
-      create: { userId: admin.userId, companyId: company.id, roleId: opRole.id, active: true },
-    }).catch(async () => {
-      await prisma.staffAssignment.create({ data: { userId: admin.userId, companyId: company.id, roleId: opRole.id, active: true } });
-    });
+    await prisma.staffAssignment
+      .upsert({
+        where: {
+          userId_companyId_roleId_officeId: {
+            userId: admin.userId,
+            companyId: company.id,
+            roleId: opRole.id,
+            officeId: null as never,
+          },
+        },
+        update: { active: true },
+        create: { userId: admin.userId, companyId: company.id, roleId: opRole.id, active: true },
+      })
+      .catch(async () => {
+        await prisma.staffAssignment.create({
+          data: { userId: admin.userId, companyId: company.id, roleId: opRole.id, active: true },
+        });
+      });
 
     // Ensure staff user account exists (registration prerequisite)
     await apiLogin(request, STAFF_PHONE);
   });
 
-  test.afterAll(async () => { await prisma.$disconnect(); });
+  test.afterAll(async () => {
+    await prisma.$disconnect();
+  });
 
   test('add staff, assign role, disable/enable, and assign to trip', async ({ page }) => {
     test.slow();
@@ -126,13 +174,20 @@ test.describe('Staff assignment and registration', () => {
     // Assign staff to trip
     await expect(page.getByLabel('Trip').locator(`option[value="${tripId}"]`)).toHaveCount(1);
     await page.getByLabel('Trip').selectOption(tripId);
-    await expect(page.getByLabel('Boarding staff member').locator('option', { hasText: STAFF_PHONE })).toHaveCount(1);
+    await expect(
+      page.getByLabel('Boarding staff member').locator('option', { hasText: STAFF_PHONE }),
+    ).toHaveCount(1);
     await page.getByLabel('Boarding staff member').selectOption({ label: STAFF_PHONE });
     await page.getByRole('button', { name: 'Assign to trip' }).click();
     await expect(page.getByText('Assigned to trip.')).toBeVisible();
 
     // Disable trip assignment
-    const tripRow = page.locator('section').filter({ hasText: 'Trip assignments' }).locator('li').filter({ hasText: STAFF_PHONE }).first();
+    const tripRow = page
+      .locator('section')
+      .filter({ hasText: 'Trip assignments' })
+      .locator('li')
+      .filter({ hasText: STAFF_PHONE })
+      .first();
     await tripRow.getByRole('button', { name: 'Disable' }).click();
     await expect(page.getByText('Trip assignment disabled.')).toBeVisible();
 

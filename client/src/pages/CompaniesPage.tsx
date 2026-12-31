@@ -4,6 +4,7 @@ import { Plus, Search } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLocale, t } from '../i18n';
+import { canRegisterCompany, hasPermission, isUnapprovedOperator } from '../access';
 import {
   Alert,
   Button,
@@ -18,7 +19,7 @@ import {
 } from '../components/ui';
 
 export default function CompaniesPage() {
-  const { refreshMe } = useAuth();
+  const { user, refreshMe } = useAuth();
   const { locale } = useLocale();
   const [items, setItems] = useState<any[]>([]);
   const [name, setName] = useState('');
@@ -28,7 +29,16 @@ export default function CompaniesPage() {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
+  const canList = hasPermission(user, 'operator:read');
+  const canCreate =
+    canRegisterCompany(user) || isUnapprovedOperator(user) || hasPermission(user, 'operator:write');
+  const showCreate = canRegisterCompany(user) || (canCreate && items.length === 0);
+
   async function load() {
+    if (!canList) {
+      setItems([]);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -39,7 +49,9 @@ export default function CompaniesPage() {
       setLoading(false);
     }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    void load();
+  }, [canList, user?.companyId]);
 
   async function create() {
     setSaving(true);
@@ -48,9 +60,9 @@ export default function CompaniesPage() {
     try {
       await api('/companies', { method: 'POST', body: JSON.stringify({ name }) });
       setName('');
-      setMsg('Company created');
       await refreshMe();
       await load();
+      setMsg('Company created. Complete onboarding and wait for approval.');
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -76,30 +88,58 @@ export default function CompaniesPage() {
     <div className="space-y-6">
       <PageHeader title={t(locale, 'companies.title')} subtitle={t(locale, 'companies.subtitle')} />
 
-      <Card as="form" className="space-y-4">
-        <SectionHeading>{t(locale, 'companies.create.title')}</SectionHeading>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <Field label={t(locale, 'companies.create.nameLabel')} htmlFor="company-name" className="flex-1">
-            <input
-              id="company-name"
-              className={inputClass}
-              placeholder={t(locale, 'companies.create.namePlaceholder')}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Button
-            onClick={create}
-            disabled={saving || !name.trim()}
-            icon={<Plus size={16} aria-hidden="true" />}
-            className="sm:mb-0.5"
-          >
-            {saving ? t(locale, 'companies.create.saving') : t(locale, 'companies.create.submit')}
-          </Button>
-        </div>
-      </Card>
+      {(showCreate || canRegisterCompany(user)) && (
+        <Card as="form" className="space-y-4">
+          <SectionHeading>
+            {canRegisterCompany(user)
+              ? 'Register your bus company'
+              : t(locale, 'companies.create.title')}
+          </SectionHeading>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <Field
+              label={t(locale, 'companies.create.nameLabel')}
+              htmlFor="company-name"
+              className="flex-1"
+            >
+              <input
+                id="company-name"
+                className={inputClass}
+                placeholder={t(locale, 'companies.create.namePlaceholder')}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Button
+              onClick={create}
+              disabled={saving || !name.trim()}
+              icon={<Plus size={16} aria-hidden="true" />}
+              className="sm:mb-0.5"
+            >
+              {saving ? t(locale, 'companies.create.saving') : t(locale, 'companies.create.submit')}
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {msg && <Alert tone="success">{msg}</Alert>}
+      {!msg &&
+        items.some((c: any) => c.status !== 'APPROVED') &&
+        !hasPermission(user, 'operator:approve') && (
+          <Alert tone="info">
+            {(() => {
+              const st =
+                user?.company?.status ?? items.find((c: any) => c.status !== 'APPROVED')?.status;
+              if (st === 'DRAFT')
+                return 'Company created. Complete onboarding and wait for Maralink approval.';
+              if (st === 'SUBMITTED' || st === 'UNDER_REVIEW')
+                return 'Your company was submitted and is waiting for Maralink.';
+              if (st === 'REJECTED')
+                return 'Your company was not approved. Check the status and contact Maralink.';
+              if (st === 'SUSPENDED') return 'Your company is suspended. Contact Maralink.';
+              return 'Company status is pending approval.';
+            })()}
+          </Alert>
+        )}
       {error && <Alert tone="error">{error}</Alert>}
 
       {loading && <ListSkeleton label={t(locale, 'companies.loading')} />}
@@ -128,14 +168,32 @@ export default function CompaniesPage() {
                   <p className="mt-1 font-body text-label text-muted">{c.legalName}</p>
                 )}
                 {(c.status === 'SUBMITTED' || c.status === 'UNDER_REVIEW') && (
-                  <p className="mt-1 font-body text-caption text-muted">Waiting for Maralink review / Inasubiri ukaguzi wa Maralink</p>
+                  <p className="mt-1 font-body text-caption text-muted">
+                    Waiting for Maralink review / Inasubiri ukaguzi wa Maralink
+                  </p>
                 )}
-                {c.submittedByUserId && <p className="mt-1 font-body text-caption text-muted">Submitted by: {c.submittedByUserId}{c.submittedAt ? ` · ${new Date(c.submittedAt).toLocaleString()}` : ''}</p>}
-                {c.reviewedByUserId && <p className="mt-1 font-body text-caption text-muted">Decision by: {c.reviewedByUserId}{c.reviewedAt ? ` · ${new Date(c.reviewedAt).toLocaleString()}` : ''}{c.decisionReason ? ` · ${c.decisionReason}` : ''}</p>}
+                {c.submittedByUserId && (
+                  <p className="mt-1 font-body text-caption text-muted">
+                    Submitted by: {c.submittedByUserId}
+                    {c.submittedAt ? ` · ${new Date(c.submittedAt).toLocaleString()}` : ''}
+                  </p>
+                )}
+                {c.reviewedByUserId && (
+                  <p className="mt-1 font-body text-caption text-muted">
+                    Decision by: {c.reviewedByUserId}
+                    {c.reviewedAt ? ` · ${new Date(c.reviewedAt).toLocaleString()}` : ''}
+                    {c.decisionReason ? ` · ${c.decisionReason}` : ''}
+                  </p>
+                )}
               </div>
               <div className="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
                 {c.status === 'DRAFT' && (
-                  <Button variant="secondary" size="sm" onClick={() => action(c.id, 'submit')} disabled={busyId === c.id + 'submit'}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => action(c.id, 'submit')}
+                    disabled={busyId === c.id + 'submit'}
+                  >
                     Submit
                   </Button>
                 )}

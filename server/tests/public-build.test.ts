@@ -19,12 +19,17 @@ describe('public build has no admin screens', () => {
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
       // Block admin-portal references; operator role names like OPERATOR_ADMIN are not the admin portal.
-      const portalRef = /\/admin\b|AdminUsersPage|AdminPage|admin-client|Maralink admin/i.test(text);
+      const portalRef = /\/admin\b|AdminUsersPage|AdminPage|admin-client|Maralink admin/i.test(
+        text,
+      );
       if (portalRef) {
         throw new Error(`Admin reference found in ${f}`);
       }
       // Public client must not expose platform-admin approval actions/wording.
-      const adminActionRef = /\b(Approve|Reject|Review)\b|'\s*(approve|reject|review)\s*'|"\s*(approve|reject|review)\s*"/.test(text);
+      const adminActionRef =
+        /\b(Approve|Reject|Review)\b|'\s*(approve|reject|review)\s*'|"\s*(approve|reject|review)\s*"/.test(
+          text,
+        );
       if (adminActionRef) {
         throw new Error(`Admin approval action/wording found in public client: ${f}`);
       }
@@ -39,7 +44,9 @@ describe('public build has no admin screens', () => {
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
       // Block admin-portal references; operator role names like OPERATOR_ADMIN are not the admin portal.
-      const portalRef = /\/admin\b|AdminUsersPage|AdminPage|admin-client|Maralink admin/i.test(text);
+      const portalRef = /\/admin\b|AdminUsersPage|AdminPage|admin-client|Maralink admin/i.test(
+        text,
+      );
       if (portalRef) {
         throw new Error(`Admin reference found in built file ${f}`);
       }

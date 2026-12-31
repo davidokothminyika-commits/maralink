@@ -123,7 +123,10 @@ export function createOtpService(options: OtpServiceOptions) {
       await prisma.otpCooldown.upsert({
         where: { phone: input.phone },
         update: { cooldownUntil: new Date(now.getTime() + limits.resendCooldownMs) },
-        create: { phone: input.phone, cooldownUntil: new Date(now.getTime() + limits.resendCooldownMs) },
+        create: {
+          phone: input.phone,
+          cooldownUntil: new Date(now.getTime() + limits.resendCooldownMs),
+        },
       });
 
       return { status: 'pending', reference };

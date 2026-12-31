@@ -27,12 +27,16 @@ async function main() {
 
     let company = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!company) {
-      company = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' } });
+      company = await prisma.company.create({
+        data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
+      });
     }
 
     const role = await prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
 
-    let assignment = await prisma.staffAssignment.findFirst({ where: { userId: user.id, roleId: role.id } });
+    let assignment = await prisma.staffAssignment.findFirst({
+      where: { userId: user.id, roleId: role.id },
+    });
     if (!assignment) {
       assignment = await prisma.staffAssignment.create({
         data: { userId: user.id, companyId: company.id, roleId: role.id, active: true },

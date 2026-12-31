@@ -107,10 +107,7 @@ export class OtpService {
   /** In-memory issued codes for the mock provider only. */
   private issued = new Map<string, IssuedOtp>();
 
-  constructor(
-    provider: OtpProviderAdapter,
-    policy: OtpPolicy = DEFAULT_OTP_POLICY,
-  ) {
+  constructor(provider: OtpProviderAdapter, policy: OtpPolicy = DEFAULT_OTP_POLICY) {
     this.provider = provider;
     this.policy = policy;
   }

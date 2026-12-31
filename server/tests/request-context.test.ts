@@ -18,7 +18,9 @@ describe('sanitizeRequestPath', () => {
     expect(sanitizeRequestPath('/api/v1/payments/pay_123/status')).toBe(
       '/api/v1/payments/pay_123/status',
     );
-    expect(sanitizeRequestPath('/api/v1/bookings?status=PENDING')).toBe('/api/v1/bookings?status=PENDING');
+    expect(sanitizeRequestPath('/api/v1/bookings?status=PENDING')).toBe(
+      '/api/v1/bookings?status=PENDING',
+    );
   });
 
   it('does not leave the secret anywhere in a serialized log entry', () => {

@@ -47,7 +47,11 @@ describe('Vehicle seat layout generation', () => {
     });
     token = await makeToken(user.id, user.phone!);
 
-    const app = createApp({ logger: silentLogger, authSecret: TEST_AUTH_SECRET, otpProvider: new MockOtpProvider() });
+    const app = createApp({
+      logger: silentLogger,
+      authSecret: TEST_AUTH_SECRET,
+      otpProvider: new MockOtpProvider(),
+    });
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const address = server.address();
@@ -80,25 +84,50 @@ describe('Vehicle seat layout generation', () => {
     const backRow = 6;
     const perRow = doorSide + driverSide;
     const rows = (total - backRow) / perRow;
-    const seats: any[] = [{ id: 'driver', label: 'Driver', kind: 'DRIVER' }, { id: 'crew1', label: 'Crew', kind: 'CREW' }, { id: 'crew2', label: 'Crew', kind: 'CREW' }];
+    const seats: any[] = [
+      { id: 'driver', label: 'Driver', kind: 'DRIVER' },
+      { id: 'crew1', label: 'Crew', kind: 'CREW' },
+      { id: 'crew2', label: 'Crew', kind: 'CREW' },
+    ];
     let n = 1;
     for (let r = 0; r < rows; r++) {
-      for (let i = 0; i < doorSide; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
-      for (let i = 0; i < driverSide; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+      for (let i = 0; i < doorSide; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
+      for (let i = 0; i < driverSide; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
     }
-    for (let i = 0; i < backRow; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+    for (let i = 0; i < backRow; i++) {
+      seats.push({ id: `s${n}`, label: `${n}` });
+      n++;
+    }
     const res = await postLayout({
       name: 'Bus layout',
       capacity: total,
-      layout: { config: { leftCount: doorSide, rightCount: driverSide, rowCount: rows, backRowCount: backRow }, seats },
+      layout: {
+        config: {
+          leftCount: doorSide,
+          rightCount: driverSide,
+          rowCount: rows,
+          backRowCount: backRow,
+        },
+        seats,
+      },
     });
     expect(res.status).toBe(201);
-    expect(((res.body as any).data).capacity).toBe(total);
-    expect(((res.body as any).data).layout.seats).toHaveLength(total + 3);
-    const passengerSeats = ((res.body as any).data).layout.seats.filter((s: any) => s.kind !== 'DRIVER' && s.kind !== 'CREW');
+    expect((res.body as any).data.capacity).toBe(total);
+    expect((res.body as any).data.layout.seats).toHaveLength(total + 3);
+    const passengerSeats = (res.body as any).data.layout.seats.filter(
+      (s: any) => s.kind !== 'DRIVER' && s.kind !== 'CREW',
+    );
     expect(passengerSeats).toHaveLength(total);
     // Labels 1..N
-    expect(passengerSeats.map((s: any) => Number(s.label))).toEqual(Array.from({ length: total }, (_, i) => i + 1));
+    expect(passengerSeats.map((s: any) => Number(s.label))).toEqual(
+      Array.from({ length: total }, (_, i) => i + 1),
+    );
   });
 
   it('accepts a valid 50-seat layout (2+2, back 6)', async () => {
@@ -108,20 +137,43 @@ describe('Vehicle seat layout generation', () => {
     const backRow = 6;
     const perRow = doorSide + driverSide;
     const rows = (total - backRow) / perRow;
-    const seats: any[] = [{ id: 'driver', label: 'Driver', kind: 'DRIVER' }, { id: 'crew1', label: 'Crew', kind: 'CREW' }, { id: 'crew2', label: 'Crew', kind: 'CREW' }];
+    const seats: any[] = [
+      { id: 'driver', label: 'Driver', kind: 'DRIVER' },
+      { id: 'crew1', label: 'Crew', kind: 'CREW' },
+      { id: 'crew2', label: 'Crew', kind: 'CREW' },
+    ];
     let n = 1;
     for (let r = 0; r < rows; r++) {
-      for (let i = 0; i < doorSide; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
-      for (let i = 0; i < driverSide; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+      for (let i = 0; i < doorSide; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
+      for (let i = 0; i < driverSide; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
     }
-    for (let i = 0; i < backRow; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+    for (let i = 0; i < backRow; i++) {
+      seats.push({ id: `s${n}`, label: `${n}` });
+      n++;
+    }
     const res = await postLayout({
       name: 'Bus layout',
       capacity: total,
-      layout: { config: { leftCount: doorSide, rightCount: driverSide, rowCount: rows, backRowCount: backRow }, seats },
+      layout: {
+        config: {
+          leftCount: doorSide,
+          rightCount: driverSide,
+          rowCount: rows,
+          backRowCount: backRow,
+        },
+        seats,
+      },
     });
     expect(res.status).toBe(201);
-    const passengerSeats = ((res.body as any).data).layout.seats.filter((s: any) => s.kind !== 'DRIVER' && s.kind !== 'CREW');
+    const passengerSeats = (res.body as any).data.layout.seats.filter(
+      (s: any) => s.kind !== 'DRIVER' && s.kind !== 'CREW',
+    );
     expect(passengerSeats).toHaveLength(total);
   });
 
@@ -132,18 +184,39 @@ describe('Vehicle seat layout generation', () => {
     const backRow = 6;
     const perRow = doorSide + driverSide;
     const rows = Math.floor((total - backRow) / perRow);
-    const seats: any[] = [{ id: 'driver', label: 'Driver', kind: 'DRIVER' }, { id: 'crew1', label: 'Crew', kind: 'CREW' }, { id: 'crew2', label: 'Crew', kind: 'CREW' }];
+    const seats: any[] = [
+      { id: 'driver', label: 'Driver', kind: 'DRIVER' },
+      { id: 'crew1', label: 'Crew', kind: 'CREW' },
+      { id: 'crew2', label: 'Crew', kind: 'CREW' },
+    ];
     let n = 1;
     for (let r = 0; r < rows; r++) {
-      for (let i = 0; i < doorSide; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
-      for (let i = 0; i < driverSide; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+      for (let i = 0; i < doorSide; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
+      for (let i = 0; i < driverSide; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
     }
     // Pad to 25 passenger seats (invalid)
-    while (seats.length < total + 3) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+    while (seats.length < total + 3) {
+      seats.push({ id: `s${n}`, label: `${n}` });
+      n++;
+    }
     const res = await postLayout({
       name: 'Bus layout',
       capacity: total,
-      layout: { config: { leftCount: doorSide, rightCount: driverSide, rowCount: rows, backRowCount: backRow }, seats },
+      layout: {
+        config: {
+          leftCount: doorSide,
+          rightCount: driverSide,
+          rowCount: rows,
+          backRowCount: backRow,
+        },
+        seats,
+      },
     });
     expect(res.status).toBe(400);
     expect((res.body as any).error.message).toMatch(/does not divide|full rows/i);
@@ -157,10 +230,19 @@ describe('Vehicle seat layout generation', () => {
     ];
     let n = 1;
     for (let r = 0; r < 9; r++) {
-      for (let i = 0; i < 3; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
-      for (let i = 0; i < 2; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+      for (let i = 0; i < 3; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
+      for (let i = 0; i < 2; i++) {
+        seats.push({ id: `s${n}`, label: `${n}` });
+        n++;
+      }
     }
-    for (let i = 0; i < 4; i++) { seats.push({ id: `s${n}`, label: `${n}` }); n++; }
+    for (let i = 0; i < 4; i++) {
+      seats.push({ id: `s${n}`, label: `${n}` });
+      n++;
+    }
     const res = await postLayout({
       name: 'Bus layout',
       capacity: 49,
@@ -174,7 +256,10 @@ describe('Vehicle seat layout generation', () => {
     const res = await postLayout({
       name: 'Bus layout',
       capacity: 28,
-      layout: { config: { leftCount: 3, rightCount: 2, rowCount: 4, backRowCount: 4 }, seats: Array.from({ length: 28 }, (_, i) => ({ id: `s${i}`, label: `${i}` })) },
+      layout: {
+        config: { leftCount: 3, rightCount: 2, rowCount: 4, backRowCount: 4 },
+        seats: Array.from({ length: 28 }, (_, i) => ({ id: `s${i}`, label: `${i}` })),
+      },
     });
     expect(res.status).toBe(400);
     expect((res.body as any).error.message).toMatch(/Back row must be/i);

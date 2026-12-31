@@ -11,7 +11,11 @@ const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
 
 function testApp() {
-  return createApp({ logger: silentLogger, authSecret: TEST_AUTH_SECRET, otpProvider: new MockOtpProvider() });
+  return createApp({
+    logger: silentLogger,
+    authSecret: TEST_AUTH_SECRET,
+    otpProvider: new MockOtpProvider(),
+  });
 }
 
 async function loginWithOtp(app: ReturnType<typeof testApp>, phone: string) {
@@ -69,15 +73,26 @@ describe.sequential('operator onboarding guard before approval', () => {
       .set('Authorization', `Bearer ${applicantToken}`)
       .send({ registrationNumber: 'PRE 1', capacity: 4 });
 
-    expect(vehicle.status).toBe(422);
-    expect(vehicle.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+    // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
+    expect(vehicle.status).toBe(403);
+    expect(String(vehicle.body?.error?.message || '').toLowerCase()).toContain('approved');
 
     const layout = await request(app)
       .post(`/api/v1/companies/${applicantCompanyId}/seat-layouts`)
       .set('Authorization', `Bearer ${applicantToken}`)
-      .send({ name: 'Pre Layout', capacity: 2, layout: { seats: [{ id: 's1', label: '1' }, { id: 's2', label: '2' }] } });
+      .send({
+        name: 'Pre Layout',
+        capacity: 2,
+        layout: {
+          seats: [
+            { id: 's1', label: '1' },
+            { id: 's2', label: '2' },
+          ],
+        },
+      });
 
-    expect(layout.status).toBe(422);
+    // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
+    expect(layout.status).toBe(403);
 
     const vehicleCount = await prisma.vehicle.count({ where: { companyId: applicantCompanyId } });
     const layoutCount = await prisma.seatLayout.count({ where: { companyId: applicantCompanyId } });
@@ -98,24 +113,34 @@ describe.sequential('operator onboarding guard before approval', () => {
       .set('Authorization', `Bearer ${applicantToken}`)
       .send({ originLocationId: origin, destinationLocationId: destination });
 
-    expect(route.status).toBe(422);
-    expect(route.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+    // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
+    expect(route.status).toBe(403);
 
     const fare = await request(app)
       .post(`/api/v1/companies/${applicantCompanyId}/fares`)
       .set('Authorization', `Bearer ${applicantToken}`)
-      .send({ routeId: 'missing-route', originLocationId: origin, destinationLocationId: destination, amount: 1000 });
+      .send({
+        routeId: 'missing-route',
+        originLocationId: origin,
+        destinationLocationId: destination,
+        amount: 1000,
+      });
 
-    expect(fare.status).toBe(422);
-    expect(fare.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+    // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
+    expect(fare.status).toBe(403);
 
     const trip = await request(app)
       .post(`/api/v1/companies/${applicantCompanyId}/trips`)
       .set('Authorization', `Bearer ${applicantToken}`)
-      .send({ routeId: 'missing-route', vehicleId: 'missing-vehicle', seatLayoutId: 'missing-layout', departureAt: new Date(Date.now() + 86400000).toISOString() });
+      .send({
+        routeId: 'missing-route',
+        vehicleId: 'missing-vehicle',
+        seatLayoutId: 'missing-layout',
+        departureAt: new Date(Date.now() + 86400000).toISOString(),
+      });
 
-    expect(trip.status).toBe(422);
-    expect(trip.body.error.code).toBe(ERROR_CODES.INVALID_STATE);
+    // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
+    expect(trip.status).toBe(403);
 
     expect(await prisma.route.count({ where: { companyId: applicantCompanyId } })).toBe(0);
     expect(await prisma.fare.count({ where: { companyId: applicantCompanyId } })).toBe(0);
@@ -161,9 +186,7 @@ describe.sequential('operator onboarding guard before approval', () => {
       `/api/v1/companies/${otherCompanyId}/trips`,
       `/api/v1/companies/${otherCompanyId}/documents`,
     ]) {
-      const res = await request(app)
-        .get(path)
-        .set('Authorization', `Bearer ${applicantToken}`);
+      const res = await request(app).get(path).set('Authorization', `Bearer ${applicantToken}`);
       expect(res.status, `GET ${path}`).toBe(403);
     }
   });

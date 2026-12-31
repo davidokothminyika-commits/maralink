@@ -2,7 +2,8 @@ import { PrismaClient } from '@prisma/client';
 import { seedRolesAndPermissions } from '../src/lib/seed-roles';
 import { seedInitialLocations } from '../src/lib/seed-locations';
 
-export const TEST_DATABASE_URL = 'postgresql://postgres@127.0.0.1:55432/maralink_test?schema=public';
+export const TEST_DATABASE_URL =
+  'postgresql://postgres@127.0.0.1:55432/maralink_test?schema=public';
 
 export function databaseNameFromUrl(url: string): string {
   try {
@@ -36,7 +37,9 @@ export function createTestPrisma(url: string = getTestDatabaseUrl()): PrismaClie
 }
 
 export async function assertConnectedToTestDatabase(prisma: PrismaClient): Promise<void> {
-  const rows = await prisma.$queryRaw<Array<{ current_database: string }>>`SELECT current_database()`;
+  const rows = await prisma.$queryRaw<
+    Array<{ current_database: string }>
+  >`SELECT current_database()`;
   const name = rows[0]?.current_database;
   if (name !== 'maralink_test') {
     throw new Error(

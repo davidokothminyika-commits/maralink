@@ -47,5 +47,14 @@ export function useCompanies() {
 
   const selectedCompany = companies.find((c: any) => c.id === selectedId) ?? null;
 
-  return { companies, selectedId, setSelectedId, selectedCompany, isAdmin, loading, error, reload: load };
+  return {
+    companies,
+    selectedId,
+    setSelectedId,
+    selectedCompany,
+    isAdmin,
+    loading,
+    error,
+    reload: load,
+  };
 }
