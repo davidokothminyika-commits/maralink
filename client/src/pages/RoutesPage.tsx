@@ -88,10 +88,13 @@ export default function RoutesPage() {
         {routes.map((r: any) => (
           <li key={r.id} className="rounded border p-3">
             <div>{r.originLocation?.name} → {r.destinationLocation?.name} <span className="text-xs text-muted">({r.status})</span></div>
+            {(r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW') && <div className="text-xs text-muted mt-1">Waiting for Maralink review / Inasubiri ukaguzi wa Maralink</div>}
+            {r.submittedByUserId && <div className="text-xs text-muted">Submitted by: {r.submittedByUserId}{r.submittedAt ? ` · ${new Date(r.submittedAt).toLocaleString()}` : ''}</div>}
+            {r.reviewedByUserId && <div className="text-xs text-muted">Decision by: {r.reviewedByUserId}{r.reviewedAt ? ` · ${new Date(r.reviewedAt).toLocaleString()}` : ''}{r.decisionReason ? ` · ${r.decisionReason}` : ''}</div>}
             <div className="mt-2 flex gap-2 text-sm">
               {r.status === 'DRAFT' && <button onClick={() => action(r.id, 'submit')} disabled={busyId === r.id + 'submit'} className="rounded border px-2 py-1 disabled:opacity-50">Submit</button>}
               {r.status === 'APPROVED' && <button onClick={() => action(r.id, 'publish')} disabled={busyId === r.id + 'publish'} className="rounded border px-2 py-1 disabled:opacity-50">Publish</button>}
-              {(r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW' || r.status === 'REJECTED' || r.status === 'PUBLISHED') && <span className="text-xs text-muted">No actions available</span>}
+              {(r.status === 'REJECTED' || r.status === 'PUBLISHED') && <span className="text-xs text-muted">No actions available</span>}
             </div>
           </li>
         ))}

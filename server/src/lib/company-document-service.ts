@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
+import { assertNotSelfOrCompanyStaff } from './separation-of-duties';
 
 /**
  * Company document management service.
@@ -59,6 +60,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
           reference: input.reference,
           notes: input.notes,
           status: 'PENDING',
+          uploadedByUserId: ctx.userId,
         },
       });
     },
@@ -155,9 +157,15 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         );
       }
 
+      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        companyId,
+        forbiddenActorIds: [document.uploadedByUserId],
+        actionLabel: 'review',
+      });
+
       const updated = await deps.prisma.companyDocument.update({
         where: { id: documentId },
-        data: { status: 'UNDER_REVIEW' },
+        data: { status: 'UNDER_REVIEW', reviewedBy: ctx.userId, reviewedAt: new Date() },
       });
 
       await this.recordAuditEvent({
@@ -206,6 +214,12 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
           422,
         );
       }
+
+      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        companyId,
+        forbiddenActorIds: [document.uploadedByUserId],
+        actionLabel: 'approve',
+      });
 
       const updated = await deps.prisma.companyDocument.update({
         where: { id: documentId },
@@ -263,6 +277,12 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
           422,
         );
       }
+
+      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        companyId,
+        forbiddenActorIds: [document.uploadedByUserId],
+        actionLabel: 'reject',
+      });
 
       const updated = await deps.prisma.companyDocument.update({
         where: { id: documentId },

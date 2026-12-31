@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+﻿import { test, expect } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 import {
   ADMIN_BASE,
@@ -13,6 +13,7 @@ import {
 const APPROVAL_ADMIN_PHONE = '+254700000010';
 const RECOVERY_ADMIN_PHONE = '+254700000011';
 const LOCKOUT_ADMIN_PHONE = '+254700000012';
+const OPERATOR_PHONE = '+254700000019';
 const APPROVAL_COMPANY = 'Admin Browser Approvals Co';
 const APPROVAL_LOCATION = 'Admin Test Stop';
 
@@ -29,8 +30,18 @@ test.describe('Admin app approvals', () => {
     try {
       const nairobi = await prisma.location.findFirstOrThrow({ where: { name: 'Nairobi' } });
       const kisumu = await prisma.location.findFirstOrThrow({ where: { name: 'Kisumu' } });
+      const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+      const operator = await prisma.user.upsert({ where: { phone: OPERATOR_PHONE }, update: { status: 'ACTIVE' }, create: { phone: OPERATOR_PHONE, status: 'ACTIVE' } });
       const company = await prisma.company.create({
-        data: { name: APPROVAL_COMPANY, status: 'SUBMITTED', isMaralink: false },
+        data: {
+          name: APPROVAL_COMPANY,
+          status: 'SUBMITTED',
+          isMaralink: false,
+          createdByUserId: operator.id,
+          submittedByUserId: operator.id,
+          submittedAt: new Date(),
+          staffAssignments: { create: { userId: operator.id, roleId: opRole.id, active: true } },
+        },
       });
       await prisma.companyDocument.create({
         data: {
@@ -38,6 +49,7 @@ test.describe('Admin app approvals', () => {
           type: 'registration_certificate',
           reference: 'ADMIN-REF-1',
           status: 'PENDING',
+          uploadedByUserId: operator.id,
         },
       });
       const route = await prisma.route.create({
@@ -47,6 +59,9 @@ test.describe('Admin app approvals', () => {
           destinationLocationId: kisumu.id,
           name: 'Admin Approval Route',
           status: 'SUBMITTED',
+          createdByUserId: operator.id,
+          submittedByUserId: operator.id,
+          submittedAt: new Date(),
         },
       });
       await prisma.routeStop.createMany({
@@ -64,16 +79,34 @@ test.describe('Admin app approvals', () => {
           amount: 1200,
           currency: 'KES',
           status: 'SUBMITTED',
+          createdByUserId: operator.id,
+          submittedByUserId: operator.id,
+          submittedAt: new Date(),
         },
       });
       await prisma.location.create({
-        data: { name: APPROVAL_LOCATION, status: 'PENDING' },
+        data: { name: APPROVAL_LOCATION, status: 'PENDING', requestedByCompanyId: company.id, requestedByUserId: operator.id },
       });
     } finally {
       await prisma.$disconnect();
     }
 
     await loginAdminWithTotpSetup(page, APPROVAL_ADMIN_PHONE);
+
+    await test.step('admin has no create forms for companies, routes or fares', async () => {
+      await page.goto(`${ADMIN_BASE}/companies`);
+      await expect(page.getByRole('heading', { name: 'Operator approvals' })).toBeVisible();
+      await expect(page.getByPlaceholder('Company name')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Create company' })).toHaveCount(0);
+      await page.goto(`${ADMIN_BASE}/routes`);
+      await expect(page.getByRole('heading', { name: 'Routes' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Create route' })).toHaveCount(0);
+      await expect(page.getByText('Routes are created by operators.')).toBeVisible();
+      await page.goto(`${ADMIN_BASE}/fares`);
+      await expect(page.getByRole('heading', { name: 'Fares' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Create fare' })).toHaveCount(0);
+      await expect(page.getByText('Fares are created by operators.')).toBeVisible();
+    });
 
     await test.step('approve company', async () => {
       await page.goto(`${ADMIN_BASE}/companies`);
@@ -102,8 +135,7 @@ test.describe('Admin app approvals', () => {
 
     await test.step('approve route', async () => {
       await page.goto(`${ADMIN_BASE}/routes`);
-      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
-      const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).first();
+      const item = page.locator('li', { hasText: 'Nairobi' }).first();
       await expect(item).toContainText('SUBMITTED');
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Route review done')).toBeVisible();

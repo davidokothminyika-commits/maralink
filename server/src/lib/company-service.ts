@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
+import { assertNotSelfOrCompanyStaff } from './separation-of-duties';
 
 /**
  * Company and office management service.
@@ -35,35 +36,47 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       ctx: SessionContext,
       input: { name: string; legalName?: string; contactEmail?: string; contactPhone?: string },
     ) {
-      if (ctx.role !== 'USER' && ctx.role !== 'OPERATOR_ADMIN' && ctx.role !== 'MARALINK_ADMIN') {
+      // Operator records are created only from the operator side.
+      if (ctx.role !== 'USER' && ctx.role !== 'OPERATOR_ADMIN') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
-          'Only operator administrators or Maralink administrators can create companies',
+          'Only operator users can create companies',
+          403,
+        );
+      }
+
+      // Separation of duties: a platform admin account cannot also be operator staff.
+      const adminAssignment = await deps.prisma.staffAssignment.findFirst({
+        where: { userId: ctx.userId, active: true, role: { name: 'MARALINK_ADMIN' } },
+        select: { id: true },
+      });
+      if (adminAssignment) {
+        throw new AppError(
+          ERROR_CODES.FORBIDDEN,
+          'A platform admin account cannot also be operator staff',
           403,
         );
       }
 
       // An operator administrator can only have one draft company.
-      if (ctx.role === 'OPERATOR_ADMIN' || ctx.role === 'USER') {
-        const existingDraft = await deps.prisma.company.findFirst({
-          where: {
-            status: 'DRAFT',
-            staffAssignments: {
-              some: {
-                userId: ctx.userId,
-                role: { name: 'OPERATOR_ADMIN' },
-              },
+      const existingDraft = await deps.prisma.company.findFirst({
+        where: {
+          status: 'DRAFT',
+          staffAssignments: {
+            some: {
+              userId: ctx.userId,
+              role: { name: 'OPERATOR_ADMIN' },
             },
           },
-        });
+        },
+      });
 
-        if (existingDraft) {
-          throw new AppError(
-            ERROR_CODES.CONFLICT,
-            'You already have a draft company',
-            409,
-          );
-        }
+      if (existingDraft) {
+        throw new AppError(
+          ERROR_CODES.CONFLICT,
+          'You already have a draft company',
+          409,
+        );
       }
 
       // Create the company.
@@ -75,6 +88,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
           contactPhone: input.contactPhone,
           status: 'DRAFT',
           isMaralink: false,
+          createdByUserId: ctx.userId,
           staffAssignments: {
             create: {
               userId: ctx.userId,
@@ -87,12 +101,10 @@ export function createCompanyService(deps: CompanyServiceDeps) {
 
       // The creator now owns a company. Reflect that in the current session so
       // the user can continue onboarding without logging out and back in.
-      if (ctx.role === 'USER' || ctx.role === 'OPERATOR_ADMIN') {
-        await deps.prisma.session.update({
-          where: { id: ctx.sessionId },
-          data: { role: 'OPERATOR_ADMIN', companyId: company.id },
-        });
-      }
+      await deps.prisma.session.update({
+        where: { id: ctx.sessionId },
+        data: { role: 'OPERATOR_ADMIN', companyId: company.id },
+      });
 
       return company;
     },
@@ -114,9 +126,14 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         );
       }
 
+      // Only operator-side owner can submit (not admin).
+      if (ctx.role === 'MARALINK_ADMIN') {
+        throw new AppError(ERROR_CODES.FORBIDDEN, 'Operator records are submitted only from the operator side', 403);
+      }
+
       return deps.prisma.company.update({
         where: { id: companyId },
-        data: { status: 'SUBMITTED' },
+        data: { status: 'SUBMITTED', submittedByUserId: ctx.userId, submittedAt: new Date() },
       });
     },
 
@@ -240,25 +257,26 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       });
 
       if (!company) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Company not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 
       if (company.status !== 'SUBMITTED') {
-        throw new AppError(
-          ERROR_CODES.INVALID_STATE,
-          'Only submitted companies can be put under review',
-          422,
-        );
+        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only submitted companies can be put under review', 422);
       }
 
-      return deps.prisma.company.update({
-        where: { id: companyId },
-        data: { status: 'UNDER_REVIEW' },
+      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        companyId: company.id,
+        createdByUserId: company.createdByUserId,
+        submittedByUserId: company.submittedByUserId,
+        actionLabel: 'review',
       });
+
+      const updated = await deps.prisma.company.update({
+        where: { id: companyId },
+        data: { status: 'UNDER_REVIEW', reviewedByUserId: ctx.userId, reviewedAt: new Date() },
+      });
+      await deps.prisma.auditLog.create({ data: { actorUserId: ctx.userId, actorRole: ctx.role, action: 'company_review_start', category: 'company', resourceType: 'Company', resourceId: companyId, companyId, summary: `Started review of company ${companyId}` } });
+      return updated;
     },
 
     /**
@@ -266,7 +284,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
      *
      * Only MARALINK_ADMIN can perform this action.
      */
-    async approveCompany(ctx: SessionContext, companyId: string) {
+    async approveCompany(ctx: SessionContext, companyId: string, reason?: string) {
       this.assertMaralinkAdmin(ctx);
 
       const company = await deps.prisma.company.findUnique({
@@ -274,25 +292,26 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       });
 
       if (!company) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Company not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 
       if (company.status !== 'UNDER_REVIEW') {
-        throw new AppError(
-          ERROR_CODES.INVALID_STATE,
-          'Only companies under review can be approved',
-          422,
-        );
+        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only companies under review can be approved', 422);
       }
 
-      return deps.prisma.company.update({
-        where: { id: companyId },
-        data: { status: 'APPROVED' },
+      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        companyId: company.id,
+        createdByUserId: company.createdByUserId,
+        submittedByUserId: company.submittedByUserId,
+        actionLabel: 'approve',
       });
+
+      const updated = await deps.prisma.company.update({
+        where: { id: companyId },
+        data: { status: 'APPROVED', reviewedByUserId: ctx.userId, reviewedAt: new Date(), decisionReason: reason ?? null },
+      });
+      await deps.prisma.auditLog.create({ data: { actorUserId: ctx.userId, actorRole: ctx.role, action: 'company_approve', category: 'company', resourceType: 'Company', resourceId: companyId, companyId, summary: `Approved company ${companyId}` } });
+      return updated;
     },
 
     /**
@@ -300,7 +319,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
      *
      * Only MARALINK_ADMIN can perform this action.
      */
-    async rejectCompany(ctx: SessionContext, companyId: string, _reason?: string) {
+    async rejectCompany(ctx: SessionContext, companyId: string, reason?: string) {
       this.assertMaralinkAdmin(ctx);
 
       const company = await deps.prisma.company.findUnique({
@@ -308,25 +327,26 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       });
 
       if (!company) {
-        throw new AppError(
-          ERROR_CODES.NOT_FOUND,
-          'Company not found',
-          404,
-        );
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 
       if (company.status !== 'UNDER_REVIEW') {
-        throw new AppError(
-          ERROR_CODES.INVALID_STATE,
-          'Only companies under review can be rejected',
-          422,
-        );
+        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only companies under review can be rejected', 422);
       }
 
-      return deps.prisma.company.update({
-        where: { id: companyId },
-        data: { status: 'REJECTED' },
+      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        companyId: company.id,
+        createdByUserId: company.createdByUserId,
+        submittedByUserId: company.submittedByUserId,
+        actionLabel: 'reject',
       });
+
+      const updated = await deps.prisma.company.update({
+        where: { id: companyId },
+        data: { status: 'REJECTED', reviewedByUserId: ctx.userId, reviewedAt: new Date(), decisionReason: reason ?? null },
+      });
+      await deps.prisma.auditLog.create({ data: { actorUserId: ctx.userId, actorRole: ctx.role, action: 'company_reject', category: 'company', resourceType: 'Company', resourceId: companyId, companyId, summary: `Rejected company ${companyId}` } });
+      return updated;
     },
 
     /**

@@ -98,9 +98,12 @@ export default function FaresPage() {
         {fares.map((f: any) => (
           <li key={f.id} className="rounded border p-3">
             <div>{f.originLocation?.name} → {f.destinationLocation?.name}: KES {f.amount} <span className="text-xs text-muted">({f.status})</span></div>
+            {(f.status === 'SUBMITTED' || f.status === 'UNDER_REVIEW') && <div className="text-xs text-muted mt-1">Waiting for Maralink review / Inasubiri ukaguzi wa Maralink</div>}
+            {f.submittedByUserId && <div className="text-xs text-muted">Submitted by: {f.submittedByUserId}{f.submittedAt ? ` · ${new Date(f.submittedAt).toLocaleString()}` : ''}</div>}
+            {f.reviewedByUserId && <div className="text-xs text-muted">Decision by: {f.reviewedByUserId}{f.reviewedAt ? ` · ${new Date(f.reviewedAt).toLocaleString()}` : ''}{f.decisionReason ? ` · ${f.decisionReason}` : ''}</div>}
             <div className="mt-2 flex gap-2 text-sm">
               {f.status === 'DRAFT' && <button onClick={() => action(f.id, 'submit')} disabled={busyId === f.id + 'submit'} className="rounded border px-2 py-1 disabled:opacity-50">Submit</button>}
-              {(f.status === 'SUBMITTED' || f.status === 'UNDER_REVIEW' || f.status === 'APPROVED' || f.status === 'REJECTED') && <span className="text-xs text-muted">No actions available</span>}
+              {(f.status === 'APPROVED' || f.status === 'REJECTED') && <span className="text-xs text-muted">No actions available</span>}
             </div>
           </li>
         ))}

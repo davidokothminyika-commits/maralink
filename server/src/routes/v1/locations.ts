@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -23,6 +23,8 @@ const requestSchema = z.object({
   region: z.string().max(128).optional(),
   companyId: z.string().min(1),
 });
+
+const decisionSchema = z.object({ reason: z.string().max(1024).optional() }).optional();
 
 export function createLocationsRouter(deps: LocationsRouterDeps) {
   const router = Router();
@@ -62,23 +64,27 @@ export function createLocationsRouter(deps: LocationsRouterDeps) {
     } catch (e) { next(e); }
   });
 
-  router.post('/:id/approve', auth, requirePermission('location:manage'), async (req, res, next) => {
+  router.post('/:id/approve', auth, requirePermission('location:manage'), validate({ body: decisionSchema }), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404));
-      const data = await svc.approve(req.auth!, id);
+      const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+      const data = await svc.approve(req.auth!, id, body?.reason);
       res.json({ data });
     } catch (e) { next(e); }
   });
 
-  router.post('/:id/reject', auth, requirePermission('location:manage'), async (req, res, next) => {
+  router.post('/:id/reject', auth, requirePermission('location:manage'), validate({ body: decisionSchema }), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404));
-      const data = await svc.reject(req.auth!, id);
+      const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+      const data = await svc.reject(req.auth!, id, body?.reason);
       res.json({ data });
     } catch (e) { next(e); }
   });
 
   return router;
 }
+
+

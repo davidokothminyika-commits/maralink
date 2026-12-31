@@ -127,6 +127,11 @@ export default function CompaniesPage() {
                 {c.legalName && c.legalName !== c.name && (
                   <p className="mt-1 font-body text-label text-muted">{c.legalName}</p>
                 )}
+                {(c.status === 'SUBMITTED' || c.status === 'UNDER_REVIEW') && (
+                  <p className="mt-1 font-body text-caption text-muted">Waiting for Maralink review / Inasubiri ukaguzi wa Maralink</p>
+                )}
+                {c.submittedByUserId && <p className="mt-1 font-body text-caption text-muted">Submitted by: {c.submittedByUserId}{c.submittedAt ? ` · ${new Date(c.submittedAt).toLocaleString()}` : ''}</p>}
+                {c.reviewedByUserId && <p className="mt-1 font-body text-caption text-muted">Decision by: {c.reviewedByUserId}{c.reviewedAt ? ` · ${new Date(c.reviewedAt).toLocaleString()}` : ''}{c.decisionReason ? ` · ${c.decisionReason}` : ''}</p>}
               </div>
               <div className="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
                 {c.status === 'DRAFT' && (
