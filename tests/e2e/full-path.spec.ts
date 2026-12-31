@@ -294,10 +294,17 @@ test.describe('Applicant before company approval', () => {
       expect(login.ok()).toBeTruthy();
       const loginBody = await login.json();
       const token = loginBody.data.accessToken as string;
-      const companiesBody = await (await page.request.get('/api/v1/companies', { headers: { Authorization: `Bearer ${token}` } })).json();
-      const companies = (companiesBody as any).data ?? companiesBody;
-      const company = (companies as any[]).find((c: any) => c.name === APPLICANT_COMPANY);
-      expect(company?.id).toBeTruthy();
+      const companiesBody: unknown = await (await page.request.get('/api/v1/companies', { headers: { Authorization: `Bearer ${token}` } })).json();
+      const list: unknown = companiesBody && typeof companiesBody === 'object' && 'data' in companiesBody
+        ? (companiesBody as { data: unknown }).data
+        : companiesBody;
+      if (!Array.isArray(list)) throw new Error('Expected companies list');
+      const company = list.find((c): c is { id: string; name: string } => {
+        return !!c && typeof c === 'object' && 'id' in c && 'name' in c
+          && typeof (c as { id: unknown }).id === 'string'
+          && (c as { name: unknown }).name === APPLICANT_COMPANY;
+      });
+      if (!company) throw new Error('Company not found');
       const approveRes = await page.request.post(`/api/v1/companies/${company.id}/approve`, { headers: { Authorization: `Bearer ${token}` } });
       expect(approveRes.status()).toBe(403);
       await expect(item).toContainText('DRAFT');

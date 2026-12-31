@@ -10,7 +10,6 @@ export default function DocumentsPage() {
   const [reference, setReference] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [busyId, setBusyId] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -28,14 +27,6 @@ export default function DocumentsPage() {
       await api(`/companies/${companyId}/documents`, { method: 'POST', body: JSON.stringify({ type, reference }) });
       setReference(''); setMsg('Document uploaded'); await load();
     } catch (e: any) { setError(e.message); } finally { setSaving(false); }
-  }
-  async function action(id: string, a: string) {
-    setBusyId(id + a); setMsg(''); setError('');
-    try {
-      await api(`/companies/${companyId}/documents/${id}/${a}`, { method: 'POST', body: JSON.stringify({ notes: 'Reviewed' }) });
-      setMsg(`Document ${a} done`);
-      await load();
-    } catch (e: any) { setError(e.message); } finally { setBusyId(''); }
   }
 
   return (
