@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, RefreshCw, Users } from 'lucide-react';
 import { api } from '../api';
 import { formatDateTime, formatMoney, statusLabel } from '../format';
 import HoldCountdown from '../HoldCountdown';
+import BookingReceipt from '../components/TicketReceipt';
 import { useLocale, t } from '../i18n';
 import { normalizeLayoutSeats } from '../SeatMap';
 
@@ -132,6 +133,10 @@ export default function BookingDetailPage() {
           {statusLabel(booking.status, locale)}
         </span>
       </div>
+
+      {booking.status === 'CONFIRMED' && (booking.tickets?.length ?? 0) > 0 && (
+        <BookingReceipt booking={booking} />
+      )}
 
       <section className="rounded-large border border-border bg-surface p-4 shadow-card" aria-label="Hold status">
         {booking.status === 'PENDING_PAYMENT' ? (

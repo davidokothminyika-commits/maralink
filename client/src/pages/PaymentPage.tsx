@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Download, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLocale, t } from '../i18n';
 import { formatMoney } from '../format';
+import BookingReceipt from '../components/TicketReceipt';
 
 type Stage = 'idle' | 'initiating' | 'waiting' | 'success' | 'failed';
 
@@ -174,10 +175,6 @@ export default function PaymentPage() {
     );
   }
 
-  const tickets = (booking?.legs ?? []).flatMap((leg: any) =>
-    (booking?.tickets ?? []).filter((tk: any) => tk.bookingLegId === leg.id),
-  );
-
   return (
     <div className="space-y-5">
       <Link to={`/bookings/${bookingId}`} className="inline-flex items-center gap-2 text-sm font-medium text-brand-strong">
@@ -240,19 +237,19 @@ export default function PaymentPage() {
       )}
 
       {stage === 'success' && (
-        <section className="rounded-large border border-success bg-success-soft p-4 shadow-card space-y-3">
-          <p className="text-sm font-medium text-success">{t(locale, 'payment.success')}</p>
-          <div className="flex flex-wrap gap-2">
-            <a href={`/api/v1/bookings/${bookingId}`} className="rounded-pill border border-brand px-3 py-1 text-xs font-medium text-brand-strong">
-              {t(locale, 'payment.receipt')}
-            </a>
-            {tickets.map((tk: any) => (
-              <a key={tk.id} href={`/api/v1/tickets/${tk.id}/pdf`} className="inline-flex items-center gap-1 rounded-pill border border-brand px-3 py-1 text-xs font-medium text-brand-strong">
-                <Download size={12} aria-hidden="true" /> {t(locale, 'payment.ticket')} {tk.reference}
-              </a>
-            ))}
-          </div>
-        </section>
+        <div className="space-y-5">
+          <section className="rounded-large border border-success bg-success-soft p-4 shadow-card">
+            <p className="text-sm font-medium text-success">{t(locale, 'payment.success')}</p>
+            <Link
+              to="/bookings"
+              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand-strong"
+            >
+              {t(locale, 'bookings.title')}
+              <span aria-hidden="true">→</span>
+            </Link>
+          </section>
+          {booking && <BookingReceipt booking={booking} />}
+        </div>
       )}
 
       {stage === 'failed' && (

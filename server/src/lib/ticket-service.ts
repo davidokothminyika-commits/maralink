@@ -105,19 +105,31 @@ export async function verifyTicket(
 }
 
 export function buildTicketPdf(ticket: any, booking: any, leg: any): Buffer {
+  const passenger =
+    (booking.passengers ?? []).find((p: any) => p.id === ticket.bookingPassengerId) ??
+    (booking.passengers ?? [])[0];
+  const allocation =
+    (leg?.allocations ?? []).find((a: any) => a.bookingPassengerId === ticket.bookingPassengerId) ??
+    (leg?.allocations ?? [])[0];
+  const payment = (booking.payments ?? []).find((p: any) => p.status === 'SUCCEEDED') ?? (booking.payments ?? [])[0];
+  const from = leg?.boardingLocation?.name ?? leg?.boardingLocationName ?? leg?.boardingLocationId ?? '';
+  const to = leg?.alightingLocation?.name ?? leg?.alightingLocationName ?? leg?.alightingLocationId ?? '';
+  const departure = leg?.departureAt ? new Date(leg.departureAt).toISOString().replace('T', ' ').slice(0, 16) : '';
+
   const lines: string[] = [];
-  lines.push('Maralink - Safari Nywee');
-  lines.push('E-Ticket');
+  lines.push('Maralink - E-Ticket / Receipt');
   lines.push('');
-  lines.push(`Ticket: ${ticket.reference}`);
-  lines.push(`Booking: ${booking.reference}`);
-  lines.push(`Passenger: ${(booking.passengers ?? []).map((p: any) => p.fullName).join(', ')}`);
-  lines.push(`Route: ${leg.boardingLocationName ?? leg.boardingLocationId} -> ${leg.alightingLocationName ?? leg.alightingLocationId}`);
-  lines.push(`Departure: ${leg.departureAt}`);
-  lines.push(`Seat: ${(leg.allocations ?? []).map((a: any) => a.seatLabel).join(', ')}`);
-  lines.push(`Total: ${leg.totalAmount} ${leg.currency}`);
+  lines.push(`Ticket ID: ${ticket.reference}`);
+  lines.push(`Booking reference: ${booking.reference}`);
+  lines.push(`Traveller: ${passenger?.fullName ?? 'Passenger'}`);
+  lines.push(`Seat: ${allocation?.seatLabel ?? 'Assigned at boarding'}`);
+  lines.push(`Trip: ${from} to ${to}`);
+  lines.push(`Departure: ${departure} UTC`);
+  lines.push(`Amount paid: ${payment?.amount ?? booking.totalAmount} ${payment?.currency ?? booking.currency}`);
+  if (payment?.providerReceipt) lines.push(`M-Pesa reference: ${payment.providerReceipt}`);
+  lines.push(`Issued: ${new Date(ticket.issuedAt ?? Date.now()).toISOString().slice(0, 10)}`);
   lines.push('');
-  lines.push('Show this QR code at boarding.');
+  lines.push('Present this QR code and your ID when boarding.');
 
   // Build QR matrix.
   const qr = (QRCode as any).create(ticket.qrPayload, { errorCorrectionLevel: 'M' });

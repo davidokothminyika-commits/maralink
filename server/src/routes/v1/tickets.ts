@@ -37,7 +37,21 @@ export function createTicketsRouter(deps: TicketsRouterDeps) {
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Ticket not found', 404));
       const ticket = await deps.prisma.ticket.findUnique({
         where: { id },
-        include: { booking: { include: { passengers: true, legs: { include: { allocations: true } } } } },
+        include: {
+          booking: {
+            include: {
+              passengers: true,
+              payments: { orderBy: { createdAt: 'desc' }, take: 1 },
+              legs: {
+                include: {
+                  allocations: true,
+                  boardingLocation: { select: { name: true } },
+                  alightingLocation: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
       });
       if (!ticket || ticket.booking.userId !== req.auth!.userId) {
         return next(new AppError(ERROR_CODES.NOT_FOUND, 'Ticket not found', 404));

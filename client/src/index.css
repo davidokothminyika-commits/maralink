@@ -432,6 +432,20 @@
   }
 }
 
+/* Ticket/receipt printing: action controls never appear on paper. The Print
+   button renders the receipt into an isolated print iframe; these rules also
+   keep direct browser printing clean. */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .ticket-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

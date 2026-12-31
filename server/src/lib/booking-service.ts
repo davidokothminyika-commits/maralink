@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import crypto from 'node:crypto';
+import QRCode from 'qrcode';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -130,6 +131,10 @@ export function serializeBooking(booking: any) {
       alightingLocationId: leg.alightingLocationId,
       boardingLocationName: leg.boardingLocation?.name ?? null,
       alightingLocationName: leg.alightingLocation?.name ?? null,
+      boardingLocationCode: (leg.boardingLocation as any)?.code ?? null,
+      alightingLocationCode: (leg.alightingLocation as any)?.code ?? null,
+      boardingLocationCountry: (leg.boardingLocation as any)?.country ?? null,
+      alightingLocationCountry: (leg.alightingLocation as any)?.country ?? null,
       boardingSequence: leg.boardingSequence,
       alightingSequence: leg.alightingSequence,
       departureAt: leg.departureAt?.toISOString?.() ?? leg.departureAt,
@@ -155,6 +160,27 @@ export function serializeBooking(booking: any) {
       fullName: p.fullName,
       phone: p.phone,
     })),
+    tickets: (booking.tickets ?? []).map((ticket: any) => ({
+      id: ticket.id,
+      reference: ticket.reference,
+      status: ticket.status,
+      bookingLegId: ticket.bookingLegId,
+      bookingPassengerId: ticket.bookingPassengerId,
+      qrPayload: ticket.qrPayload,
+      issuedAt: ticket.issuedAt?.toISOString?.() ?? ticket.issuedAt ?? null,
+    })),
+    payments: (booking.payments ?? []).map((payment: any) => ({
+      id: payment.id,
+      provider: payment.provider,
+      status: payment.status,
+      amount: String(payment.amount),
+      currency: payment.currency,
+      providerReceipt: payment.providerReceipt,
+      failureReason: payment.failureReason,
+      latePayment: payment.latePayment,
+      createdAt: payment.createdAt?.toISOString?.() ?? payment.createdAt ?? null,
+      confirmedAt: payment.confirmedAt?.toISOString?.() ?? payment.confirmedAt ?? null,
+    })),
     linkedBookings: [
       ...(booking.linksFrom ?? []).map((link: any) => serializeBooking(link.toBooking)),
       ...(booking.linksTo ?? []).map((link: any) => serializeBooking(link.fromBooking)),
@@ -167,12 +193,14 @@ const bookingInclude = {
     orderBy: { departureAt: 'asc' as const },
     include: {
       company: { select: { id: true, name: true } },
-      boardingLocation: { select: { id: true, name: true } },
-      alightingLocation: { select: { id: true, name: true } },
+      boardingLocation: { select: { id: true, name: true, code: true, country: true } },
+      alightingLocation: { select: { id: true, name: true, code: true, country: true } },
       allocations: { where: { status: { in: ['HELD', 'CONFIRMED'] as any } }, orderBy: { seatLabel: 'asc' as const } },
     },
   },
   passengers: { orderBy: { createdAt: 'asc' as const } },
+  tickets: { orderBy: { issuedAt: 'asc' as const } },
+  payments: { orderBy: { createdAt: 'desc' as const } },
   linksFrom: {
     include: {
       toBooking: {
@@ -958,7 +986,21 @@ export async function getBooking(prisma: PrismaClient, ctx: SessionContext, book
     include: bookingInclude,
   });
   if (!booking) throw new AppError(ERROR_CODES.NOT_FOUND, 'Booking not found', 404);
-  return serializeBooking(booking);
+  const serialized: any = serializeBooking(booking);
+  // Embed a printable QR image so the client can render/print the ticket
+  // without a second authenticated image request.
+  for (const ticket of serialized.tickets ?? []) {
+    try {
+      ticket.qrDataUrl = await QRCode.toDataURL(ticket.qrPayload, {
+        width: 360,
+        margin: 1,
+        errorCorrectionLevel: 'M',
+      });
+    } catch {
+      ticket.qrDataUrl = null;
+    }
+  }
+  return serialized;
 }
 
 export async function changeBookingSeats(
