@@ -122,9 +122,9 @@ test.describe('Admin app approvals', () => {
 
     await test.step('verify document', async () => {
       await page.goto(`${ADMIN_BASE}/documents`);
-      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
       const item = page.locator('li', { hasText: 'registration_certificate' }).first();
       await expect(item).toContainText('ADMIN-REF-1');
+      await expect(item).toContainText(APPROVAL_COMPANY);
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Document review done')).toBeVisible();
       await expect(item).toContainText('UNDER_REVIEW');
@@ -135,9 +135,9 @@ test.describe('Admin app approvals', () => {
 
     await test.step('approve route', async () => {
       await page.goto(`${ADMIN_BASE}/routes`);
-      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
       const item = page.locator('li', { hasText: 'Admin Approval Route' }).first();
       await expect(item).toContainText('SUBMITTED');
+      await expect(item).toContainText(APPROVAL_COMPANY);
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Route review done')).toBeVisible();
       await expect(item).toContainText('UNDER_REVIEW');
@@ -148,9 +148,9 @@ test.describe('Admin app approvals', () => {
 
     await test.step('approve fare', async () => {
       await page.goto(`${ADMIN_BASE}/fares`);
-      await page.getByLabel('Company').selectOption({ label: APPROVAL_COMPANY });
       const item = page.locator('li', { hasText: 'KES 1200' }).first();
       await expect(item).toContainText('SUBMITTED');
+      await expect(item).toContainText(APPROVAL_COMPANY);
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Fare review done')).toBeVisible();
       await expect(item).toContainText('UNDER_REVIEW');

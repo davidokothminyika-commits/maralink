@@ -40,6 +40,7 @@ async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.
 
 async function logout(page: Page) {
   await page.getByRole('button', { name: 'Logout' }).click();
+  await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
 }
 
@@ -117,7 +118,6 @@ test.describe('Full operator path', () => {
       await logout(page);
       await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
       await page.goto(`${ADMIN_BASE}/documents`);
-      await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'registration_certificate' }).first();
       await expect(item).toBeVisible();
       await expect(item).toContainText('REF123');
@@ -162,7 +162,6 @@ test.describe('Full operator path', () => {
       await logout(page);
       await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
       await page.goto(`${ADMIN_BASE}/routes`);
-      await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).first();
       await expect(item).toBeVisible();
       await item.getByRole('button', { name: 'Review' }).click();
@@ -195,7 +194,6 @@ test.describe('Full operator path', () => {
       await logout(page);
       await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
       await page.goto(`${ADMIN_BASE}/fares`);
-      await selectCompany(page, COMPANY_NAME);
       const item = page.locator('li', { hasText: 'KES 1500' }).first();
       await expect(item).toBeVisible();
       await item.getByRole('button', { name: 'Review' }).click();

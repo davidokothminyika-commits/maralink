@@ -53,7 +53,11 @@ export function createFareService(deps: { prisma: PrismaClient }) {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       }
       const where: any = companyId ? { companyId } : {};
-      return deps.prisma.fare.findMany({ where, orderBy: { createdAt: 'desc' }, include: { originLocation: true, destinationLocation: true, route: true } });
+      return deps.prisma.fare.findMany({ where, orderBy: { createdAt: 'desc' }, include: { originLocation: true, destinationLocation: true, route: true, company: true } });
+    },
+    async listAllFares(ctx: SessionContext) {
+      if (ctx.role !== 'MARALINK_ADMIN') throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
+      return deps.prisma.fare.findMany({ orderBy: { createdAt: 'desc' }, include: { originLocation: true, destinationLocation: true, route: true, company: true } });
     },
     async getFare(ctx: SessionContext, id: string) {
       const fare = await deps.prisma.fare.findUnique({ where: { id }, include: { originLocation: true, destinationLocation: true, route: true } });

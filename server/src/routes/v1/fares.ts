@@ -37,6 +37,14 @@ export function createFaresRouter(deps: FaresRouterDeps) {
     } catch (e) { next(e); }
   });
 
+  // Admin: list all fares across companies (review queue)
+  router.get('/fares', auth, requirePermission('fare:approve'), async (req, res, next) => {
+    try {
+      const data = await svc.listAllFares(req.auth!);
+      res.json({ data });
+    } catch (e) { next(e); }
+  });
+
   router.get('/fares/:id', auth, async (req, res, next) => {
     try {
       const id = req.params.id;

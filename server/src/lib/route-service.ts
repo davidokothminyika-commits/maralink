@@ -67,7 +67,7 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
     async listRoutes(ctx: SessionContext, companyId?: string) {
       if (companyId) await assertCanReadCompany(ctx, companyId);
       const where: any = companyId ? { companyId } : {};
-      return deps.prisma.route.findMany({ where, orderBy: { createdAt: 'desc' }, include: { originLocation: true, destinationLocation: true, stops: { include: { location: true }, orderBy: { sequence: 'asc' } } } });
+      return deps.prisma.route.findMany({ where, orderBy: { createdAt: 'desc' }, include: { originLocation: true, destinationLocation: true, company: true, stops: { include: { location: true }, orderBy: { sequence: 'asc' } } } });
     },
     async getRoute(ctx: SessionContext, id: string) {
       const route = await deps.prisma.route.findUnique({ where: { id }, include: { originLocation: true, destinationLocation: true, stops: { include: { location: true }, orderBy: { sequence: 'asc' } } } });

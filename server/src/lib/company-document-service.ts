@@ -91,7 +91,13 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       return deps.prisma.companyDocument.findMany({
         where: { companyId },
         orderBy: { createdAt: 'desc' },
+        include: { company: true },
       });
+    },
+
+    async listAllDocuments(ctx: SessionContext) {
+      this.assertMaralinkAdmin(ctx);
+      return deps.prisma.companyDocument.findMany({ orderBy: { createdAt: 'desc' }, include: { company: true } });
     },
 
     /**
