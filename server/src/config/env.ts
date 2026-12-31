@@ -34,6 +34,9 @@ const envSchema = z.object({
   DARAJA_CALLBACK_URL: z.string().default(''),
   DARAJA_ENVIRONMENT: z.enum(['sandbox', 'production']).default('sandbox'),
   TICKET_SIGNING_KEY: z.string().default(''),
+  // Ed25519 PKCS8 private key (base64). Dev default is deterministic and NOT approved for production.
+  MANIFEST_SIGNING_PRIVATE_KEY: z.string().default(''),
+  OFFLINE_BOARDING_ENABLED: z.enum(['true', 'false']).default('false'),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -74,4 +77,21 @@ export function parseCorsOrigins(value: string): string[] {
 export function deriveTicketSigningKey(value: string): Buffer {
   if (value && value.length >= 32) return Buffer.from(value, 'utf8');
   return crypto.createHash('sha256').update('dev-ticket-signing-key-do-not-use-in-production', 'utf8').digest();
+}
+
+/** Dev-only fallback Ed25519 key (generated per process). NOT approved for production. */
+let devManifestKey: crypto.KeyObject | null = null;
+
+export function loadManifestSigningPrivateKey(value: string): crypto.KeyObject {
+  if (value && value.trim()) {
+    const buf = Buffer.from(value.trim(), 'base64');
+    return crypto.createPrivateKey({ key: buf, format: 'der', type: 'pkcs8' });
+  }
+  if (!devManifestKey) devManifestKey = crypto.generateKeyPairSync('ed25519').privateKey;
+  return devManifestKey;
+}
+
+export function manifestPublicKeyBase64(privateKey: crypto.KeyObject): string {
+  const pub = crypto.createPublicKey(privateKey);
+  return pub.export({ format: 'der', type: 'spki' }).toString('base64');
 }

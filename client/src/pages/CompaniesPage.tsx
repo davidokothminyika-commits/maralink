@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
-import { CircleCheck, CircleX, Plus, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLocale, t } from '../i18n';
@@ -129,41 +129,11 @@ export default function CompaniesPage() {
                 )}
               </div>
               <div className="mt-3 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => action(c.id, 'submit')}
-                  disabled={busyId === c.id + 'submit'}
-                >
-                  Submit
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => action(c.id, 'review')}
-                  disabled={busyId === c.id + 'review'}
-                  icon={<Search size={15} aria-hidden="true" />}
-                >
-                  Review
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => action(c.id, 'approve')}
-                  disabled={busyId === c.id + 'approve'}
-                  icon={<CircleCheck size={15} aria-hidden="true" />}
-                >
-                  Approve
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => action(c.id, 'reject')}
-                  disabled={busyId === c.id + 'reject'}
-                  icon={<CircleX size={15} aria-hidden="true" />}
-                >
-                  Reject
-                </Button>
+                {c.status === 'DRAFT' && (
+                  <Button variant="secondary" size="sm" onClick={() => action(c.id, 'submit')} disabled={busyId === c.id + 'submit'}>
+                    Submit
+                  </Button>
+                )}
               </div>
             </li>
           ))}

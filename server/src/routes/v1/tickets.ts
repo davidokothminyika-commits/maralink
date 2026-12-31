@@ -4,6 +4,7 @@ import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
+import { requirePermission } from '../../middleware/authorization';
 import { verifyTicket, buildTicketPdf } from '../../lib/ticket-service';
 import type { PrismaClient } from '@prisma/client';
 
@@ -66,7 +67,7 @@ export function createTicketsRouter(deps: TicketsRouterDeps) {
     }
   });
 
-  router.post('/tickets/verify', validate({ body: z.object({ token: z.string().min(1) }) }), async (req, res, next) => {
+  router.post('/tickets/verify', auth, requirePermission('ticket:verify'), validate({ body: z.object({ token: z.string().min(1) }) }), async (req, res, next) => {
     try {
       const body = req.validated.body as { token: string };
       const result = await verifyTicket(deps.prisma, body.token, deps.ticketSigningKey);

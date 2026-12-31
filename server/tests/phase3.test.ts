@@ -92,9 +92,16 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
   });
 
   it('admin creates and approves a location', async () => {
+    // Admin direct-create returns an APPROVED location.
     const create = await request(testApp()).post('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`).send({ name: 'Testville' });
     expect(create.status).toBe(201);
-    const id = create.body.data.id;
+    expect(create.body.data.status).toBe('APPROVED');
+
+    // Pending requested location can be approved by admin.
+    const requested = await request(testApp()).post('/api/v1/locations/request').set('Authorization', `Bearer ${op1Token}`).send({ name: 'PendingVille', companyId: op1CompanyId });
+    expect(requested.status).toBe(201);
+    expect(requested.body.data.status).toBe('PENDING');
+    const id = requested.body.data.id;
     const approve = await request(testApp()).post(`/api/v1/locations/${id}/approve`).set('Authorization', `Bearer ${adminToken}`);
     expect(approve.status).toBe(200);
     expect(approve.body.data.status).toBe('APPROVED');

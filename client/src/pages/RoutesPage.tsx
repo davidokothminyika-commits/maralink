@@ -89,11 +89,9 @@ export default function RoutesPage() {
           <li key={r.id} className="rounded border p-3">
             <div>{r.originLocation?.name} → {r.destinationLocation?.name} <span className="text-xs text-muted">({r.status})</span></div>
             <div className="mt-2 flex gap-2 text-sm">
-              <button onClick={() => action(r.id, 'submit')} disabled={busyId === r.id + 'submit'} className="rounded border px-2 py-1 disabled:opacity-50">Submit</button>
-              <button onClick={() => action(r.id, 'review')} disabled={busyId === r.id + 'review'} className="rounded border px-2 py-1 disabled:opacity-50">Review</button>
-              <button onClick={() => action(r.id, 'approve')} disabled={busyId === r.id + 'approve'} className="rounded border px-2 py-1 disabled:opacity-50">Approve</button>
-              <button onClick={() => action(r.id, 'reject')} disabled={busyId === r.id + 'reject'} className="rounded border px-2 py-1 disabled:opacity-50">Reject</button>
-              <button onClick={() => action(r.id, 'publish')} disabled={busyId === r.id + 'publish'} className="rounded border px-2 py-1 disabled:opacity-50">Publish</button>
+              {r.status === 'DRAFT' && <button onClick={() => action(r.id, 'submit')} disabled={busyId === r.id + 'submit'} className="rounded border px-2 py-1 disabled:opacity-50">Submit</button>}
+              {r.status === 'APPROVED' && <button onClick={() => action(r.id, 'publish')} disabled={busyId === r.id + 'publish'} className="rounded border px-2 py-1 disabled:opacity-50">Publish</button>}
+              {(r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW' || r.status === 'REJECTED' || r.status === 'PUBLISHED') && <span className="text-xs text-muted">No actions available</span>}
             </div>
           </li>
         ))}

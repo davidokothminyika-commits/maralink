@@ -11,7 +11,7 @@ import { createDevToolsRouter } from './routes/v1/dev-tools';
 import { createCorsMiddleware } from './middleware/cors';
 import { MockOtpProvider } from './lib/otp-provider';
 import { MockPaymentProvider, DarajaPaymentProvider } from './lib/payment-provider';
-import { deriveTicketSigningKey } from './config/env';
+import { deriveTicketSigningKey, loadManifestSigningPrivateKey, manifestPublicKeyBase64 } from './config/env';
 import { seedRolesAndPermissions } from './lib/seed-roles';
 import { seedInitialLocations } from './lib/seed-locations';
 
@@ -35,6 +35,8 @@ export interface CreateAppOptions {
    * TOTP_ENCRYPTION_KEY, never from AUTH_SECRET. Required in production. */
   totpEncryptionKey?: Buffer;
   ticketSigningKey?: Buffer;
+  manifestSigningPrivateKey?: crypto.KeyObject;
+  manifestPublicKey?: string;
   paymentProvider?: import('./lib/payment-provider').PaymentProviderAdapter;
   /** Unguessable secret for the M-Pesa callback URL path segment. Falls back to
    * PAYMENT_CALLBACK_SECRET. Required in production; empty fails closed. */
@@ -43,6 +45,8 @@ export interface CreateAppOptions {
    * used by the production start gate so the gate can be run once at bootstrap
    * and the app can be created many times in tests without re-checking. */
   startGatePassed?: boolean;
+  /** Phase 6 is online-only for now. Offline manifest/scanning is deferred. */
+  offlineBoardingEnabled?: boolean;
 }
 
 export function createApp(options: CreateAppOptions = {}): Express {
@@ -63,6 +67,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }
 
   const ticketSigningKey = options.ticketSigningKey ?? deriveTicketSigningKey(process.env.TICKET_SIGNING_KEY ?? '');
+  const manifestSigningPrivateKey = options.manifestSigningPrivateKey ?? loadManifestSigningPrivateKey(process.env.MANIFEST_SIGNING_PRIVATE_KEY ?? '');
+  const manifestPublicKey = options.manifestPublicKey ?? manifestPublicKeyBase64(manifestSigningPrivateKey);
 
   const hasDaraja = !!(process.env.DARAJA_CONSUMER_KEY && process.env.DARAJA_CONSUMER_SECRET && process.env.DARAJA_SHORTCODE && process.env.DARAJA_PASSKEY);
   const paymentProvider = options.paymentProvider ?? (hasDaraja
@@ -82,6 +88,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   if (process.env.NODE_ENV === 'production' && paymentProvider instanceof MockPaymentProvider) {
     throw new Error('Mock payment provider is not allowed in production');
   }
+  if (process.env.NODE_ENV === 'production' && !process.env.MANIFEST_SIGNING_PRIVATE_KEY) {
+    throw new Error('MANIFEST_SIGNING_PRIVATE_KEY is required in production');
+  }
 
   const paymentCallbackSecret = options.paymentCallbackSecret ?? process.env.PAYMENT_CALLBACK_SECRET ?? '';
   if (process.env.NODE_ENV === 'production' && paymentCallbackSecret.length < 32) {
@@ -96,8 +105,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
     otpProvider: options.otpProvider ?? new MockOtpProvider(),
     totpEncryptionKey,
     ticketSigningKey,
+    manifestSigningPrivateKey,
+    manifestPublicKey,
     paymentProvider,
     callbackSecret: paymentCallbackSecret,
+    offlineBoardingEnabled: options.offlineBoardingEnabled === true,
+    getBoardingRealtime: () => (app.locals.boardingRealtime as import('./lib/boarding-realtime').BoardingRealtime | undefined) ?? undefined,
   });
 
   const devToolsEnabled =

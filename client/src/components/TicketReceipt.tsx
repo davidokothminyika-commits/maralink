@@ -145,6 +145,14 @@ function TicketCard({
               </dd>
             </div>
             <div className="flex flex-col gap-1">
+              <dt className="text-caption text-muted">Route</dt>
+              <dd className="text-label font-medium text-text" data-testid="ticket-route">{fromName} to {toName}</dd>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <dt className="text-caption text-muted">Date / Time</dt>
+              <dd className="text-label font-medium tabular-nums text-text" data-testid="ticket-datetime">{formatDay(departure)} {formatTime(departure)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
               <dt className="text-caption text-muted">{t(locale, 'ticket.bookingRef')}</dt>
               <dd className="text-label font-medium tabular-nums text-text">{booking.reference}</dd>
             </div>

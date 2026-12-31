@@ -267,11 +267,46 @@ test.describe('Applicant before company approval', () => {
       await expect(page.locator('li', { hasText: 'Nairobi → Kisumu' })).toHaveCount(0);
     });
 
-    await test.step('cannot approve own company', async () => {
+    await test.step('cannot approve own company (no admin actions in public client; server rejects)', async () => {
       await page.goto('/companies');
       const item = page.locator('li', { hasText: APPLICANT_COMPANY });
-      await item.getByRole('button', { name: 'Approve' }).click();
-      await expect(page.getByText('You do not have permission to perform this action')).toBeVisible();
+      await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+      await expect(item.getByRole('button', { name: 'Reject' })).toHaveCount(0);
+      await expect(item.getByRole('button', { name: 'Review' })).toHaveCount(0);
+
+      // Server-side enforcement still applies even if someone calls the API directly.
+      const prisma = createTestPrisma();
+      try {
+        await prisma.otpRequestLog.deleteMany();
+        await prisma.otpCooldown.deleteMany();
+      } finally {
+        await prisma.$disconnect();
+      }
+      await page.request.post('/api/v1/auth/otp/request', { data: { phone: APPLICANT_PHONE } });
+      let code: string | null = null;
+      await expect.poll(async () => {
+        const res = await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(APPLICANT_PHONE)}`);
+        const body = await res.json();
+        code = body?.data?.code ?? null;
+        return code;
+      }, { timeout: 10000 }).toBeTruthy();
+      const login = await page.request.post('/api/v1/auth/login', { data: { phone: APPLICANT_PHONE, code } });
+      expect(login.ok()).toBeTruthy();
+      const loginBody = await login.json();
+      const token = loginBody.data.accessToken as string;
+      const companiesBody: unknown = await (await page.request.get('/api/v1/companies', { headers: { Authorization: `Bearer ${token}` } })).json();
+      const list: unknown = companiesBody && typeof companiesBody === 'object' && 'data' in companiesBody
+        ? (companiesBody as { data: unknown }).data
+        : companiesBody;
+      if (!Array.isArray(list)) throw new Error('Expected companies list');
+      const company = list.find((c): c is { id: string; name: string } => {
+        return !!c && typeof c === 'object' && 'id' in c && 'name' in c
+          && typeof (c as { id: unknown }).id === 'string'
+          && (c as { name: unknown }).name === APPLICANT_COMPANY;
+      });
+      if (!company) throw new Error('Company not found');
+      const approveRes = await page.request.post(`/api/v1/companies/${company.id}/approve`, { headers: { Authorization: `Bearer ${token}` } });
+      expect(approveRes.status()).toBe(403);
       await expect(item).toContainText('DRAFT');
     });
   });

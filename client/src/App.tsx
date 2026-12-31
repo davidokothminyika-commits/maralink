@@ -16,6 +16,8 @@ import BookPage from './pages/BookPage';
 import BookingsPage from './pages/BookingsPage';
 import BookingDetailPage from './pages/BookingDetailPage';
 import PaymentPage from './pages/PaymentPage';
+import BoardingPage from './pages/BoardingPage';
+import StaffPage from './pages/StaffPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 function Home() {
@@ -36,6 +38,8 @@ function Home() {
           ['Fares', '/fares'],
           ['Trips', '/trips'],
           ['Documents', '/documents'],
+          ['Boarding', '/boarding'],
+          ['Staff', '/staff'],
           ['Dev Tools', '/dev'],
         ].map(([label, to]) => (
           <a key={to} href={to} className="rounded border p-3 text-center hover:bg-brand-soft">{label}</a>
@@ -65,6 +69,8 @@ export default function App() {
             <Route path="/fares" element={<FaresPage />} />
             <Route path="/trips" element={<TripsPage />} />
             <Route path="/documents" element={<DocumentsPage />} />
+            <Route path="/boarding" element={<BoardingPage />} />
+            <Route path="/staff" element={<StaffPage />} />
             <Route path="/dev" element={<DevPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

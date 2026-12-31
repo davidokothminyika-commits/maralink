@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -42,6 +42,11 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     },
     async approve(ctx: SessionContext, id: string) {
       if (ctx.role !== 'MARALINK_ADMIN') throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
+      const loc = await deps.prisma.location.findUnique({ where: { id } });
+      if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
+      if (loc.status !== 'PENDING') {
+        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only pending locations can be approved', 422);
+      }
       return deps.prisma.location.update({
         where: { id },
         data: { status: 'APPROVED', approvedBy: ctx.userId, approvedAt: new Date() },
@@ -49,6 +54,11 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     },
     async reject(ctx: SessionContext, id: string) {
       if (ctx.role !== 'MARALINK_ADMIN') throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
+      const loc = await deps.prisma.location.findUnique({ where: { id } });
+      if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
+      if (loc.status !== 'PENDING') {
+        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only pending locations can be rejected', 422);
+      }
       return deps.prisma.location.update({ where: { id }, data: { status: 'REJECTED' } });
     },
     async create(ctx: SessionContext, input: { name: string; code?: string; region?: string; latitude?: number; longitude?: number }) {

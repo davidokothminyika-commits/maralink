@@ -13,6 +13,7 @@ export default tseslint.config(
       '.agents/**',
       '.freebuff/**',
       'docs/mockups/**',
+      'client/src/vendor/**',
       'package-lock.json',
     ],
   },

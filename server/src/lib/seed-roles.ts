@@ -40,6 +40,24 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
       'route:propose',
       'fare:propose',
       'trip:manage',
+      'boarding:scan',
+      'boarding:manifest:issue',
+      'boarding:handover',
+      'boarding:conflict:resolve',
+      'ticket:verify',
+      'trip:assign',
+    ],
+  },
+  // Boarding staff: scans/boards tickets for assigned trips.
+  {
+    name: 'BOARDING_STAFF',
+    label: 'Boarding Staff',
+    system: true,
+    permissions: [
+      'operator:read',
+      'boarding:scan',
+      'boarding:manifest:read',
+      'ticket:verify',
     ],
   },
   // Operator staff: performs day-to-day operator operations such as boarding
@@ -77,6 +95,7 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
       'user:write',
       'location:manage',
       'stop:manage',
+      'boarding:read',
     ],
   },
 ] as const;
