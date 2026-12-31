@@ -13,3 +13,5 @@ AGENTS.md
 roadmap.md
 progress.md
 docs/*.md
+playwright-report
+test-results

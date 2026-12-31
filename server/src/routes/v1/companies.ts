@@ -1,4 +1,4 @@
-﻿import { Router } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -98,40 +98,30 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   /**
    * List companies visible to the authenticated principal.
    */
-  router.get(
-    '/',
-    authMiddleware,
-    requirePermission('operator:read'),
-    async (req, res, next) => {
-      try {
-        const companies = await companyService.listCompanies(req.auth!);
-        return res.json({ data: companies });
-      } catch (error) {
-        next(error);
-      }
-    },
-  );
+  router.get('/', authMiddleware, requirePermission('operator:read'), async (req, res, next) => {
+    try {
+      const companies = await companyService.listCompanies(req.auth!);
+      return res.json({ data: companies });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   /**
    * Get a company by ID.
    */
-  router.get(
-    '/:id',
-    authMiddleware,
-    requirePermission('operator:read'),
-    async (req, res, next) => {
-      try {
-        const id = req.params.id;
-        if (!id) {
-          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
-        }
-        const company = await companyService.getCompany(req.auth!, id);
-        return res.json({ data: company });
-      } catch (error) {
-        next(error);
+  router.get('/:id', authMiddleware, requirePermission('operator:read'), async (req, res, next) => {
+    try {
+      const id = req.params.id;
+      if (!id) {
+        return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
       }
-    },
-  );
+      const company = await companyService.getCompany(req.auth!, id);
+      return res.json({ data: company });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   /**
    * Update company details.
@@ -164,22 +154,18 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
    *
    * Transitions the company from DRAFT to SUBMITTED.
    */
-  router.post(
-    '/:id/submit',
-    authMiddleware,
-    async (req, res, next) => {
-      try {
-        const id = req.params.id;
-        if (!id) {
-          return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
-        }
-        const company = await companyService.submitCompany(req.auth!, id);
-        return res.json({ data: company });
-      } catch (error) {
-        next(error);
+  router.post('/:id/submit', authMiddleware, async (req, res, next) => {
+    try {
+      const id = req.params.id;
+      if (!id) {
+        return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
       }
-    },
-  );
+      const company = await companyService.submitCompany(req.auth!, id);
+      return res.json({ data: company });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   /**
    * Admin: move a company to UNDER_REVIEW.
@@ -340,6 +326,3 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
 
   return router;
 }
-
-
-

@@ -32,7 +32,11 @@ async function createFixtures() {
   const kisumu = loc('Kisumu');
 
   const makeUser = async (phone: string) =>
-    prisma.user.upsert({ where: { phone }, update: { status: 'ACTIVE' }, create: { phone, status: 'ACTIVE' } });
+    prisma.user.upsert({
+      where: { phone },
+      update: { status: 'ACTIVE' },
+      create: { phone, status: 'ACTIVE' },
+    });
   const userA = await makeUser('+254799000001');
   const userB = await makeUser('+254799000002');
   const userC = await makeUser('+254799000003');
@@ -112,7 +116,9 @@ async function createFixtures() {
   });
 
   const makeVehicle = (companyId: string, reg: string) =>
-    prisma.vehicle.create({ data: { companyId, registrationNumber: reg, capacity: 6, status: 'ACTIVE' } });
+    prisma.vehicle.create({
+      data: { companyId, registrationNumber: reg, capacity: 6, status: 'ACTIVE' },
+    });
   const v1 = await makeVehicle(company1.id, 'P4-001');
   const v2 = await makeVehicle(company1.id, 'P4-002');
   const v3 = await makeVehicle(company2.id, 'P4-003');
@@ -184,7 +190,12 @@ async function createFixtures() {
   await prisma.routeStop.createMany({
     data: [
       { routeId: routeCompanyDraft.id, locationId: nairobi.id, sequence: 1, stopType: 'ORIGIN' },
-      { routeId: routeCompanyDraft.id, locationId: kisumu.id, sequence: 2, stopType: 'DESTINATION' },
+      {
+        routeId: routeCompanyDraft.id,
+        locationId: kisumu.id,
+        sequence: 2,
+        stopType: 'DESTINATION',
+      },
     ],
   });
 
@@ -208,7 +219,10 @@ async function createFixtures() {
   await makeFare(companyDraft.id, routeCompanyDraft.id, nairobi.id, kisumu.id, 900);
 
   const tripStops = async (tripId: string, routeId: string) => {
-    const stops = await prisma.routeStop.findMany({ where: { routeId }, orderBy: { sequence: 'asc' } });
+    const stops = await prisma.routeStop.findMany({
+      where: { routeId },
+      orderBy: { sequence: 'asc' },
+    });
     await prisma.tripStop.createMany({
       data: stops.map((s) => ({ tripId, locationId: s.locationId, sequence: s.sequence })),
     });
@@ -561,11 +575,19 @@ describe('Phase 4 — booking and inventory engine', () => {
     );
     expect(availability.status).toBe(422);
     expect(availability.body.error.message).toMatch(/no approved fare/i);
-    await prisma.fare.update({ where: { id: fixtures.fareFull.id }, data: { status: original.status } });
+    await prisma.fare.update({
+      where: { id: fixtures.fareFull.id },
+      data: { status: original.status },
+    });
   });
 
   it('expired holds release the seat and expire the booking', async () => {
-    const created = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s3'] }));
+    const created = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, { seatIds: ['s3'] }),
+    );
     expect(created.status).toBe(201);
     const bookingId = created.body.data.booking.id;
     const past = new Date(Date.now() - 1000);
@@ -578,7 +600,12 @@ describe('Phase 4 — booking and inventory engine', () => {
     );
     expect(availabilityBefore.body.data.occupiedSeatIds).not.toContain('s3');
 
-    const next = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s3'] }));
+    const next = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.B,
+      oneLegPayload(fixtures, { seatIds: ['s3'] }),
+    );
     expect(next.status).toBe(201);
 
     const oldBooking = await api('GET', `/bookings/${bookingId}`, fixtures.tokens.A);
@@ -590,7 +617,12 @@ describe('Phase 4 — booking and inventory engine', () => {
   });
 
   it('database exclusion constraint rejects overlapping active allocations directly', async () => {
-    const created = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s4'] }));
+    const created = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, { seatIds: ['s4'] }),
+    );
     expect(created.status).toBe(201);
     const booking = await prisma.booking.findUniqueOrThrow({
       where: { id: created.body.data.booking.id },
@@ -637,11 +669,26 @@ describe('Phase 4 — booking and inventory engine', () => {
   });
 
   it('limits active holds per user (configurable, default 2 bookings)', async () => {
-    const one = await api('POST', '/bookings', fixtures.tokens.limitUser, oneLegPayload(fixtures, { seatIds: ['s1'] }));
-    const two = await api('POST', '/bookings', fixtures.tokens.limitUser, oneLegPayload(fixtures, { seatIds: ['s2'] }));
+    const one = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.limitUser,
+      oneLegPayload(fixtures, { seatIds: ['s1'] }),
+    );
+    const two = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.limitUser,
+      oneLegPayload(fixtures, { seatIds: ['s2'] }),
+    );
     expect(one.status).toBe(201);
     expect(two.status).toBe(201);
-    const three = await api('POST', '/bookings', fixtures.tokens.limitUser, oneLegPayload(fixtures, { seatIds: ['s3'] }));
+    const three = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.limitUser,
+      oneLegPayload(fixtures, { seatIds: ['s3'] }),
+    );
     expect(three.status).toBe(429);
     expect(three.body.error.message).toMatch(/at most 2 active bookings/i);
 
@@ -650,13 +697,23 @@ describe('Phase 4 — booking and inventory engine', () => {
       update: { value: { value: 3 } },
       create: { key: 'booking.maxActiveHoldsPerUser', value: { value: 3 } },
     });
-    const four = await api('POST', '/bookings', fixtures.tokens.limitUser, oneLegPayload(fixtures, { seatIds: ['s3'] }));
+    const four = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.limitUser,
+      oneLegPayload(fixtures, { seatIds: ['s3'] }),
+    );
     expect(four.status).toBe(201);
   });
 
   it('makes hold duration configurable and defaults to 10 minutes', async () => {
     const before = Date.now();
-    const created = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    const created = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, { seatIds: ['s1'] }),
+    );
     const expires = new Date(created.body.data.booking.holdExpiresAt).getTime();
     expect(expires - before).toBeGreaterThan(590_000);
     expect(expires - before).toBeLessThan(620_000);
@@ -666,36 +723,61 @@ describe('Phase 4 — booking and inventory engine', () => {
       update: { value: { value: 120 } },
       create: { key: 'booking.holdDurationSeconds', value: { value: 120 } },
     });
-    const shortRes = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s2'] }));
+    const shortRes = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.B,
+      oneLegPayload(fixtures, { seatIds: ['s2'] }),
+    );
     const shortExpires = new Date(shortRes.body.data.booking.holdExpiresAt).getTime();
     expect(shortExpires - Date.now()).toBeLessThanOrEqual(121_000);
     expect(shortExpires - Date.now()).toBeGreaterThan(100_000);
   });
 
   it('changing seats keeps the original hold expiry, releases the old seat, and rolls back on conflict', async () => {
-    const created = await api('POST', '/bookings', fixtures.tokens.changeUser, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    const created = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.changeUser,
+      oneLegPayload(fixtures, { seatIds: ['s1'] }),
+    );
     expect(created.status).toBe(201);
     const booking = created.body.data.booking;
     const originalExpiry = booking.holdExpiresAt;
     const allocation = booking.legs[0].allocations[0];
     expect(allocation.seatId).toBe('s1');
 
-    const changed = await api('PATCH', `/bookings/${booking.id}/seats`, fixtures.tokens.changeUser, {
-      changes: [{ allocationId: allocation.id, seatId: 's2' }],
-    });
+    const changed = await api(
+      'PATCH',
+      `/bookings/${booking.id}/seats`,
+      fixtures.tokens.changeUser,
+      {
+        changes: [{ allocationId: allocation.id, seatId: 's2' }],
+      },
+    );
     expect(changed.status).toBe(200);
     expect(changed.body.data.holdExpiresAt).toBe(originalExpiry);
     expect(changed.body.data.legs[0].allocations[0].seatId).toBe('s2');
     expect(changed.body.data.legs[0].allocations[0].expiresAt).toBe(originalExpiry);
 
     // Old seat is now available to another user.
-    const oldSeat = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    const oldSeat = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.B,
+      oneLegPayload(fixtures, { seatIds: ['s1'] }),
+    );
     expect(oldSeat.status).toBe(201);
 
     // Try to change to an occupied seat: it must fail and keep s2 held.
-    const conflict = await api('PATCH', `/bookings/${booking.id}/seats`, fixtures.tokens.changeUser, {
-      changes: [{ allocationId: changed.body.data.legs[0].allocations[0].id, seatId: 's1' }],
-    });
+    const conflict = await api(
+      'PATCH',
+      `/bookings/${booking.id}/seats`,
+      fixtures.tokens.changeUser,
+      {
+        changes: [{ allocationId: changed.body.data.legs[0].allocations[0].id, seatId: 's1' }],
+      },
+    );
     expect(conflict.status).toBe(409);
     const still = await api('GET', `/bookings/${booking.id}`, fixtures.tokens.changeUser);
     expect(still.body.data.legs[0].allocations[0].seatId).toBe('s2');
@@ -703,24 +785,39 @@ describe('Phase 4 — booking and inventory engine', () => {
   });
 
   it('changing seats twice releases each old seat and keeps the same hold', async () => {
-    const created = await api('POST', '/bookings', fixtures.tokens.changeUser, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    const created = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.changeUser,
+      oneLegPayload(fixtures, { seatIds: ['s1'] }),
+    );
     expect(created.status).toBe(201);
     const booking = created.body.data.booking;
     const originalExpiry = booking.holdExpiresAt;
     const firstAllocation = booking.legs[0].allocations[0];
     expect(firstAllocation.seatId).toBe('s1');
 
-    const firstChange = await api('PATCH', `/bookings/${booking.id}/seats`, fixtures.tokens.changeUser, {
-      changes: [{ allocationId: firstAllocation.id, seatId: 's2' }],
-    });
+    const firstChange = await api(
+      'PATCH',
+      `/bookings/${booking.id}/seats`,
+      fixtures.tokens.changeUser,
+      {
+        changes: [{ allocationId: firstAllocation.id, seatId: 's2' }],
+      },
+    );
     expect(firstChange.status).toBe(200);
     expect(firstChange.body.data.holdExpiresAt).toBe(originalExpiry);
     const secondAllocation = firstChange.body.data.legs[0].allocations[0];
     expect(secondAllocation.seatId).toBe('s2');
 
-    const secondChange = await api('PATCH', `/bookings/${booking.id}/seats`, fixtures.tokens.changeUser, {
-      changes: [{ allocationId: secondAllocation.id, seatId: 's3' }],
-    });
+    const secondChange = await api(
+      'PATCH',
+      `/bookings/${booking.id}/seats`,
+      fixtures.tokens.changeUser,
+      {
+        changes: [{ allocationId: secondAllocation.id, seatId: 's3' }],
+      },
+    );
     expect(secondChange.status).toBe(200);
     expect(secondChange.body.data.holdExpiresAt).toBe(originalExpiry);
     expect(secondChange.body.data.legs[0].allocations[0].seatId).toBe('s3');
@@ -729,14 +826,29 @@ describe('Phase 4 — booking and inventory engine', () => {
     expect(still.body.data.legs[0].allocations[0].seatId).toBe('s3');
     expect(still.body.data.holdExpiresAt).toBe(originalExpiry);
 
-    const releasedSeat1 = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s1'] }));
+    const releasedSeat1 = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.B,
+      oneLegPayload(fixtures, { seatIds: ['s1'] }),
+    );
     expect(releasedSeat1.status).toBe(201);
-    const releasedSeat2 = await api('POST', '/bookings', fixtures.tokens.B, oneLegPayload(fixtures, { seatIds: ['s2'] }));
+    const releasedSeat2 = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.B,
+      oneLegPayload(fixtures, { seatIds: ['s2'] }),
+    );
     expect(releasedSeat2.status).toBe(201);
   });
 
   it('multiple seats are all-or-nothing: if one seat fails, nothing stays held', async () => {
-    const holder = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s2'] }));
+    const holder = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, { seatIds: ['s2'] }),
+    );
     expect(holder.status).toBe(201);
     const before = await prisma.booking.count();
     const failed = await api(
@@ -757,7 +869,12 @@ describe('Phase 4 — booking and inventory engine', () => {
   });
 
   it('connections are one booking with multiple legs, and all-or-nothing across legs', async () => {
-    const holder = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s2'] }));
+    const holder = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, { seatIds: ['s2'] }),
+    );
     expect(holder.status).toBe(201);
     const holderSecondTrip = await api(
       'POST',
@@ -825,7 +942,17 @@ describe('Phase 4 — booking and inventory engine', () => {
   });
 
   it('return journeys are two linked bookings with different operators, all-or-nothing', async () => {
-    const holder = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { tripId: fixtures.tripReturn.id, boardingLocationId: fixtures.locations.kisumu.id, alightingLocationId: fixtures.locations.nairobi.id, seatIds: ['s2'] }));
+    const holder = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, {
+        tripId: fixtures.tripReturn.id,
+        boardingLocationId: fixtures.locations.kisumu.id,
+        alightingLocationId: fixtures.locations.nairobi.id,
+        seatIds: ['s2'],
+      }),
+    );
     expect(holder.status).toBe(201);
     const before = await prisma.booking.count();
 
@@ -874,7 +1001,12 @@ describe('Phase 4 — booking and inventory engine', () => {
   });
 
   it('users cannot see or change other users bookings', async () => {
-    const created = await api('POST', '/bookings', fixtures.tokens.A, oneLegPayload(fixtures, { seatIds: ['s4'] }));
+    const created = await api(
+      'POST',
+      '/bookings',
+      fixtures.tokens.A,
+      oneLegPayload(fixtures, { seatIds: ['s4'] }),
+    );
     expect(created.status).toBe(201);
     const bookingId = created.body.data.booking.id;
     const allocationId = created.body.data.booking.legs[0].allocations[0].id;
@@ -944,4 +1076,3 @@ describe('Phase 4 — booking and inventory engine', () => {
     expect(invalid.status).toBe(400);
   });
 });
-

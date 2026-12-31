@@ -11,10 +11,7 @@ import {
   hashOtpCode,
   recordOtpVerification,
 } from '../../lib/user.service';
-import {
-  createAuthService,
-  resolveRoleAndPermissions,
-} from '../../lib/auth.service';
+import { createAuthService, resolveRoleAndPermissions } from '../../lib/auth.service';
 import { createSessionService } from '../../lib/session-service';
 import {
   deriveEncryptionKey,
@@ -82,7 +79,9 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
     authMiddleware(req, res, (err?: unknown) => {
       if (err) return next(err);
       if (!req.auth || !req.auth.isAdmin) {
-        return next(new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403));
+        return next(
+          new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403),
+        );
       }
       next();
     });
@@ -94,9 +93,15 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
       const body = req.validated.body as { phone: string };
       const { usable, normalized } = lookupPhone(body.phone);
       const target = usable ? normalized! : body.phone;
-      const issued = await otpService.requestOtp({ phone: target, requestId: req.requestId, ip: req.ip });
+      const issued = await otpService.requestOtp({
+        phone: target,
+        requestId: req.requestId,
+        ip: req.ip,
+      });
       return res.json({ data: issued });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   // Step 1: verify the first OTP (generic, activates user if pending).
@@ -105,29 +110,55 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
       const body = req.validated.body as { phone: string; code?: string };
       const { usable, normalized } = lookupPhone(body.phone);
       if (!usable) {
-        return next(new AppError(ERROR_CODES.VALIDATION_ERROR, 'Phone must be a valid international number', 400));
+        return next(
+          new AppError(
+            ERROR_CODES.VALIDATION_ERROR,
+            'Phone must be a valid international number',
+            400,
+          ),
+        );
       }
-      const outcome = await otpService.verifyOtp({ phone: normalized!, code: body.code, requestId: req.requestId });
+      const outcome = await otpService.verifyOtp({
+        phone: normalized!,
+        code: body.code,
+        requestId: req.requestId,
+      });
       if (outcome.outcome === 'accepted') {
         await activateUserForPhone(normalized!);
         if (body.code) {
-          await recordOtpVerification({ phone: normalized!, codeHash: hashOtpCode(body.code), requestId: req.requestId, outcome });
+          await recordOtpVerification({
+            phone: normalized!,
+            codeHash: hashOtpCode(body.code),
+            requestId: req.requestId,
+            outcome,
+          });
         }
       }
       return res.json({ data: { outcome: outcome.outcome } });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   // Admin login: phone + first OTP, then TOTP (or recovery code) if enabled.
   router.post('/login', validate({ body: adminLoginSchema }), async (req, res, next) => {
     try {
-      const body = req.validated.body as { phone: string; code: string; totpCode?: string; recoveryCode?: string };
+      const body = req.validated.body as {
+        phone: string;
+        code: string;
+        totpCode?: string;
+        recoveryCode?: string;
+      };
       const { usable, normalized } = lookupPhone(body.phone);
       if (!usable) {
         return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid credentials', 401));
       }
 
-      const firstOutcome = await otpService.verifyOtp({ phone: normalized!, code: body.code, requestId: req.requestId });
+      const firstOutcome = await otpService.verifyOtp({
+        phone: normalized!,
+        code: body.code,
+        requestId: req.requestId,
+      });
       if (firstOutcome.outcome !== 'accepted') {
         return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid credentials', 401));
       }
@@ -150,7 +181,13 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
       // TOTP gate.
       if (user.totpEnabled) {
         if (isLocked(user.totpLockedUntil)) {
-          return next(new AppError(ERROR_CODES.TOO_MANY_REQUESTS, 'TOTP verification is temporarily locked', 429));
+          return next(
+            new AppError(
+              ERROR_CODES.TOO_MANY_REQUESTS,
+              'TOTP verification is temporarily locked',
+              429,
+            ),
+          );
         }
 
         let totpOk = false;
@@ -161,7 +198,11 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
             newHashes.splice(idx, 1);
             await deps.prisma.user.update({
               where: { id: user.id },
-              data: { totpRecoveryCodeHashes: newHashes, totpFailedAttempts: 0, totpLockedUntil: null },
+              data: {
+                totpRecoveryCodeHashes: newHashes,
+                totpFailedAttempts: 0,
+                totpLockedUntil: null,
+              },
             });
             totpOk = true;
           }
@@ -182,9 +223,10 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
 
         if (!totpOk) {
           const failed = user.totpFailedAttempts + 1;
-          const lock = failed >= TOTP_LIMITS.MAX_FAILED_ATTEMPTS
-            ? new Date(Date.now() + TOTP_LIMITS.LOCK_MINUTES * 60 * 1000)
-            : null;
+          const lock =
+            failed >= TOTP_LIMITS.MAX_FAILED_ATTEMPTS
+              ? new Date(Date.now() + TOTP_LIMITS.LOCK_MINUTES * 60 * 1000)
+              : null;
           await deps.prisma.user.update({
             where: { id: user.id },
             data: { totpFailedAttempts: failed, totpLockedUntil: lock },
@@ -218,7 +260,12 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
           refreshToken: credentials.refreshToken,
           sessionId: credentials.sessionId,
           expiresAt: credentials.expiresAt.toISOString(),
-          user: { id: user.id, status: user.status, companyId: assignment.companyId ?? null, officeId: assignment.officeId ?? null },
+          user: {
+            id: user.id,
+            status: user.status,
+            companyId: assignment.companyId ?? null,
+            officeId: assignment.officeId ?? null,
+          },
           role: roleGrant.role,
           permissions: roleGrant.permissions,
           companyId: assignment.companyId ?? null,
@@ -227,7 +274,9 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
           totpSetupRequired: !user.totpEnabled,
         },
       });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   // TOTP setup (requires admin session). Returns QR code + recovery codes (shown once).
@@ -256,42 +305,51 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
       });
 
       return res.json({ data: { secret, qrDataUrl, recoveryCodes } });
-    } catch (error) { next(error); }
+    } catch (error) {
+      next(error);
+    }
   });
 
   // TOTP confirm: verify a code to enable TOTP.
-  router.post('/totp/confirm', requireAdminSession, validate({ body: totpConfirmSchema }), async (req, res, next) => {
-    try {
-      const userId = req.auth!.userId;
-      const user = await deps.prisma.user.findUnique({ where: { id: userId } });
-      if (!user || !user.totpSecretEncrypted) {
-        return next(new AppError(ERROR_CODES.NOT_FOUND, 'TOTP setup not started', 404));
-      }
-      let secret: string;
-      let usedLegacyKey = false;
+  router.post(
+    '/totp/confirm',
+    requireAdminSession,
+    validate({ body: totpConfirmSchema }),
+    async (req, res, next) => {
       try {
-        const decrypted = decryptUserSecret(user.totpSecretEncrypted);
-        secret = decrypted.plain;
-        usedLegacyKey = decrypted.usedLegacyKey;
-      } catch {
-        return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid TOTP code', 401));
+        const userId = req.auth!.userId;
+        const user = await deps.prisma.user.findUnique({ where: { id: userId } });
+        if (!user || !user.totpSecretEncrypted) {
+          return next(new AppError(ERROR_CODES.NOT_FOUND, 'TOTP setup not started', 404));
+        }
+        let secret: string;
+        let usedLegacyKey = false;
+        try {
+          const decrypted = decryptUserSecret(user.totpSecretEncrypted);
+          secret = decrypted.plain;
+          usedLegacyKey = decrypted.usedLegacyKey;
+        } catch {
+          return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid TOTP code', 401));
+        }
+        const code = (req.validated.body as { code: string }).code;
+        if (!verifyTotpCode(secret, code)) {
+          return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid TOTP code', 401));
+        }
+        await deps.prisma.user.update({
+          where: { id: userId },
+          data: {
+            totpEnabled: true,
+            totpFailedAttempts: 0,
+            totpLockedUntil: null,
+            ...(usedLegacyKey ? { totpSecretEncrypted: encryptSecret(secret, encKey) } : {}),
+          },
+        });
+        return res.json({ data: { enabled: true } });
+      } catch (error) {
+        next(error);
       }
-      const code = (req.validated.body as { code: string }).code;
-      if (!verifyTotpCode(secret, code)) {
-        return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid TOTP code', 401));
-      }
-      await deps.prisma.user.update({
-        where: { id: userId },
-        data: {
-          totpEnabled: true,
-          totpFailedAttempts: 0,
-          totpLockedUntil: null,
-          ...(usedLegacyKey ? { totpSecretEncrypted: encryptSecret(secret, encKey) } : {}),
-        },
-      });
-      return res.json({ data: { enabled: true } });
-    } catch (error) { next(error); }
-  });
+    },
+  );
 
   return router;
 }

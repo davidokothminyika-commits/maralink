@@ -42,8 +42,15 @@ const messages = {
 
 export type MessageKey = keyof (typeof messages)['en'];
 
-export function translate(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
-  let text: string = (messages[locale] as Record<string, string>)[key] ?? (messages.en as Record<string, string>)[key] ?? String(key);
+export function translate(
+  locale: Locale,
+  key: MessageKey,
+  params?: Record<string, string | number>,
+): string {
+  let text: string =
+    (messages[locale] as Record<string, string>)[key] ??
+    (messages.en as Record<string, string>)[key] ??
+    String(key);
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       text = text.split(`{${k}}`).join(String(v));
@@ -73,6 +80,10 @@ export function useLocale(): LocaleContextValue {
   return ctx;
 }
 
-export function t(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
+export function t(
+  locale: Locale,
+  key: MessageKey,
+  params?: Record<string, string | number>,
+): string {
   return translate(locale, key, params);
 }

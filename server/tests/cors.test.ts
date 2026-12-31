@@ -12,9 +12,7 @@ function testApp() {
 
 describe('CORS for the web shell', () => {
   it('allows the configured web origin on the health check', async () => {
-    const response = await request(testApp())
-      .get('/api/v1/health')
-      .set('Origin', allowedOrigin);
+    const response = await request(testApp()).get('/api/v1/health').set('Origin', allowedOrigin);
 
     expect(response.status).toBe(200);
     expect(response.headers['access-control-allow-origin']).toBe(allowedOrigin);

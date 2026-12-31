@@ -90,13 +90,17 @@ async function seedAdmin(phone: string): Promise<{ userId: string; companyId: st
 describe('admin TOTP encryption key and authenticator reset', () => {
   beforeEach(async () => {
     await clearOtpState();
-    await prisma.auditLog.deleteMany({ where: { resourceType: 'User', action: 'admin_totp_reset' } });
+    await prisma.auditLog.deleteMany({
+      where: { resourceType: 'User', action: 'admin_totp_reset' },
+    });
     await prisma.user.deleteMany({ where: { phone: { in: [ADMIN_PHONE, PASSENGER_PHONE] } } });
   });
 
   afterAll(async () => {
     await clearOtpState();
-    await prisma.auditLog.deleteMany({ where: { resourceType: 'User', action: 'admin_totp_reset' } });
+    await prisma.auditLog.deleteMany({
+      where: { resourceType: 'User', action: 'admin_totp_reset' },
+    });
     await prisma.user.deleteMany({ where: { phone: { in: [ADMIN_PHONE, PASSENGER_PHONE] } } });
     await prisma.$disconnect();
   });
@@ -170,7 +174,9 @@ describe('admin TOTP encryption key and authenticator reset', () => {
 
   it('resetAdminTotp refuses a user who is not an active Maralink admin', async () => {
     await prisma.user.create({ data: { phone: PASSENGER_PHONE, status: 'ACTIVE' } });
-    await expect(resetAdminTotp(prisma, PASSENGER_PHONE)).rejects.toBeInstanceOf(AdminTotpResetError);
+    await expect(resetAdminTotp(prisma, PASSENGER_PHONE)).rejects.toBeInstanceOf(
+      AdminTotpResetError,
+    );
     const entries = await prisma.auditLog.count({
       where: { action: 'admin_totp_reset', resourceType: 'User' },
     });

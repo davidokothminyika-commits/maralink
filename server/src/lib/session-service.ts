@@ -81,14 +81,7 @@ export interface RefreshTokenIssue {
 
 export function createSessionService(prisma: PrismaClient = new PrismaClient()): SessionService {
   return {
-    async createSession(
-      userId,
-      role,
-      companyId,
-      officeId,
-      tripId,
-      isAdmin = false,
-    ) {
+    async createSession(userId, role, companyId, officeId, tripId, isAdmin = false) {
       const now = new Date();
       // Session expiry is a configuration decision. We set a placeholder
       // default here so the API can issue sessions during development.

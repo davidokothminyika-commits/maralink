@@ -1,8 +1,19 @@
 import type { PrismaClient } from '@prisma/client';
 
 const INITIAL_LOCATIONS = [
-  'Nairobi', 'Mombasa', 'Kakamega', 'Bungoma', 'Kisumu', 'Eldoret',
-  'Homa Bay', 'Kisii', 'Busia', 'Migori', 'Nyamira', 'Vihiga', 'Siaya',
+  'Nairobi',
+  'Mombasa',
+  'Kakamega',
+  'Bungoma',
+  'Kisumu',
+  'Eldoret',
+  'Homa Bay',
+  'Kisii',
+  'Busia',
+  'Migori',
+  'Nyamira',
+  'Vihiga',
+  'Siaya',
 ];
 
 export async function seedInitialLocations(prisma: PrismaClient): Promise<void> {

@@ -157,7 +157,10 @@ export default function SearchPage() {
 
         <div className="mt-4 grid grid-cols-[auto_1fr_auto] items-center gap-3">
           <div className="flex flex-col gap-1">
-            <span className="font-numeric text-numeric text-text tabular-nums">{formatDateTime(trip.departureAt).split(',')[1]?.trim() ?? formatDateTime(trip.departureAt)}</span>
+            <span className="font-numeric text-numeric text-text tabular-nums">
+              {formatDateTime(trip.departureAt).split(',')[1]?.trim() ??
+                formatDateTime(trip.departureAt)}
+            </span>
             <span className="font-caption text-caption text-muted">{trip.boarding.name}</span>
           </div>
           <div className="flex flex-col items-center gap-1 px-1">
@@ -170,7 +173,9 @@ export default function SearchPage() {
             <span className="font-caption text-caption text-muted">Est. arrival</span>
           </div>
           <div className="flex flex-col items-end gap-1">
-            <span className="font-numeric text-numeric text-text tabular-nums">{trip.alighting.name}</span>
+            <span className="font-numeric text-numeric text-text tabular-nums">
+              {trip.alighting.name}
+            </span>
             <span className="font-caption text-caption text-muted">{trip.alighting.name}</span>
           </div>
         </div>
@@ -179,10 +184,15 @@ export default function SearchPage() {
           <div className="flex items-center gap-1.5 text-muted">
             <Users size={14} className="text-brand" aria-hidden="true" />
             <span className="font-caption text-caption tabular-nums">
-              {t(locale, 'search.seatsAvailable', { available: trip.availableSeats, total: trip.totalSeats })}
+              {t(locale, 'search.seatsAvailable', {
+                available: trip.availableSeats,
+                total: trip.totalSeats,
+              })}
             </span>
           </div>
-          <span className="font-numeric text-numeric text-brand tabular-nums">{formatMoney(trip.fare.amount, trip.fare.currency)}</span>
+          <span className="font-numeric text-numeric text-brand tabular-nums">
+            {formatMoney(trip.fare.amount, trip.fare.currency)}
+          </span>
         </div>
 
         <button
@@ -213,11 +223,22 @@ export default function SearchPage() {
         </div>
       </div>
 
-      <section className="rounded-large border border-border bg-surface p-5 shadow-card sm:p-6" aria-label={t(locale, 'search.section')}>
-        <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); search(); }}>
+      <section
+        className="rounded-large border border-border bg-surface p-5 shadow-card sm:p-6"
+        aria-label={t(locale, 'search.section')}
+      >
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            search();
+          }}
+        >
           <div className="relative flex flex-col gap-4">
             <label className="flex flex-col gap-1">
-              <span className="font-caption text-caption text-muted">{t(locale, 'search.origin')}</span>
+              <span className="font-caption text-caption text-muted">
+                {t(locale, 'search.origin')}
+              </span>
               <div className="flex min-h-[48px] items-center gap-3 rounded-medium border border-border bg-surface px-4 py-2 focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
                   <MapPin size={16} aria-hidden="true" />
@@ -250,7 +271,9 @@ export default function SearchPage() {
             </button>
 
             <label className="flex flex-col gap-1">
-              <span className="font-caption text-caption text-muted">{t(locale, 'search.destination')}</span>
+              <span className="font-caption text-caption text-muted">
+                {t(locale, 'search.destination')}
+              </span>
               <div className="flex min-h-[48px] items-center gap-3 rounded-medium border border-border bg-surface px-4 py-2 focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
                   <MapPin size={16} aria-hidden="true" />
@@ -276,7 +299,9 @@ export default function SearchPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <label className="flex flex-col gap-1">
-              <span className="font-caption text-caption text-muted">{t(locale, 'search.date')}</span>
+              <span className="font-caption text-caption text-muted">
+                {t(locale, 'search.date')}
+              </span>
               <div className="flex min-h-[48px] items-center gap-2 rounded-small border border-border bg-surface px-3 py-2 focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
                 <Calendar size={16} className="shrink-0 text-brand" aria-hidden="true" />
                 <input
@@ -291,7 +316,9 @@ export default function SearchPage() {
             </label>
 
             <div className="flex flex-col gap-1">
-              <span className="font-caption text-caption text-muted">{t(locale, 'search.passengers')}</span>
+              <span className="font-caption text-caption text-muted">
+                {t(locale, 'search.passengers')}
+              </span>
               <div className="flex min-h-[48px] items-center justify-between gap-2 rounded-small border border-border bg-surface px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <Users size={16} className="shrink-0 text-brand" aria-hidden="true" />
@@ -353,7 +380,9 @@ export default function SearchPage() {
 
           {journeyType === 'RETURN' && (
             <label className="flex flex-col gap-1">
-              <span className="font-caption text-caption text-muted">{t(locale, 'search.returnDate')}</span>
+              <span className="font-caption text-caption text-muted">
+                {t(locale, 'search.returnDate')}
+              </span>
               <div className="flex min-h-[48px] items-center gap-2 rounded-small border border-border bg-surface px-3 py-2 focus-within:outline focus-within:outline-2 focus-within:outline-brand focus-within:outline-offset-2">
                 <Calendar size={16} className="shrink-0 text-brand" aria-hidden="true" />
                 <input
@@ -382,7 +411,10 @@ export default function SearchPage() {
       <RouteMapIllustration />
 
       {error && (
-        <p role="alert" className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong">
+        <p
+          role="alert"
+          className="rounded-medium border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong"
+        >
           {error}
         </p>
       )}
@@ -391,7 +423,9 @@ export default function SearchPage() {
         <section className="space-y-3" aria-label="Outbound trips">
           <div className="flex items-center justify-between">
             <h2 className="font-heading text-heading text-text">{t(locale, 'search.outbound')}</h2>
-            <span className="font-caption text-caption text-muted">{outboundResults.length} trips available</span>
+            <span className="font-caption text-caption text-muted">
+              {outboundResults.length} trips available
+            </span>
           </div>
           {outboundResults.length === 0 ? (
             <p className="rounded-medium border border-border bg-surface p-4 text-sm text-muted">

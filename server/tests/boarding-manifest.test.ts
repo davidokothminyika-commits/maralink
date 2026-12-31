@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalize, hashTicketToken, signManifestPayload, verifyManifestPayload, type ManifestPayload } from '../src/lib/boarding-service';
+import {
+  canonicalize,
+  hashTicketToken,
+  signManifestPayload,
+  verifyManifestPayload,
+  type ManifestPayload,
+} from '../src/lib/boarding-service';
 import { loadManifestSigningPrivateKey, manifestPublicKeyBase64 } from '../src/config/env';
 
 function samplePayload(): ManifestPayload {
@@ -11,9 +17,30 @@ function samplePayload(): ManifestPayload {
     issuedAt: '2026-12-30T08:00:00.000Z',
     expiresAt: '2026-12-30T20:00:00.000Z',
     isAuthoritative: true,
-    trip: { route: 'Nairobi to Kisumu', departureAt: '2026-12-30T08:00:00.000Z', operator: 'Op', vehicle: 'KDG 001A', from: 'Nairobi', to: 'Kisumu' },
+    trip: {
+      route: 'Nairobi to Kisumu',
+      departureAt: '2026-12-30T08:00:00.000Z',
+      operator: 'Op',
+      vehicle: 'KDG 001A',
+      from: 'Nairobi',
+      to: 'Kisumu',
+    },
     totals: { booked: 1, boarded: 0 },
-    tickets: [{ ticketId: 'tk1', ticketReference: 'TKT-1', bookingReference: 'BK-1', passengerName: 'Amina', seatLabel: '1A', boardingStop: 'Nairobi', alightingStop: 'Kisumu', tripId: 't1', bookingLegId: 'l1', tokenHash: hashTicketToken('token-1'), status: 'ACTIVE' }],
+    tickets: [
+      {
+        ticketId: 'tk1',
+        ticketReference: 'TKT-1',
+        bookingReference: 'BK-1',
+        passengerName: 'Amina',
+        seatLabel: '1A',
+        boardingStop: 'Nairobi',
+        alightingStop: 'Kisumu',
+        tripId: 't1',
+        bookingLegId: 'l1',
+        tokenHash: hashTicketToken('token-1'),
+        status: 'ACTIVE',
+      },
+    ],
   };
 }
 

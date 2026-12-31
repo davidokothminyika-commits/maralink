@@ -41,7 +41,10 @@ export default function BookPage() {
   const { locale } = useLocale();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const passengerCount = Math.max(1, Math.min(8, Number(searchParams.get('passengers') ?? '1') || 1));
+  const passengerCount = Math.max(
+    1,
+    Math.min(8, Number(searchParams.get('passengers') ?? '1') || 1),
+  );
 
   const [legs, setLegs] = useState<Leg[]>(() => {
     const outTrip = searchParams.get('tripId');
@@ -116,69 +119,74 @@ export default function BookPage() {
     setSelectedSeatsState(next);
   }
 
-  const loadAvailabilityForLegs = useCallback(async (targets: Leg[], opts?: { takenNotice?: boolean }) => {
-    setLegLoading((prev) => {
-      const next = { ...prev };
-      targets.forEach((leg) => {
-        next[leg.id] = true;
+  const loadAvailabilityForLegs = useCallback(
+    async (targets: Leg[], opts?: { takenNotice?: boolean }) => {
+      setLegLoading((prev) => {
+        const next = { ...prev };
+        targets.forEach((leg) => {
+          next[leg.id] = true;
+        });
+        return next;
       });
-      return next;
-    });
-    const map: Record<string, any> = {};
-    const errMap: Record<string, string> = {};
-    await Promise.all(
-      targets.map(async (leg) => {
-        try {
-          const q = new URLSearchParams({
-            boardingLocationId: leg.boardingLocationId,
-            alightingLocationId: leg.alightingLocationId,
-          });
-          map[leg.id] = await api(`/trips/${leg.tripId}/availability?${q.toString()}`);
-        } catch (e: any) {
-          errMap[leg.id] = e.message;
+      const map: Record<string, any> = {};
+      const errMap: Record<string, string> = {};
+      await Promise.all(
+        targets.map(async (leg) => {
+          try {
+            const q = new URLSearchParams({
+              boardingLocationId: leg.boardingLocationId,
+              alightingLocationId: leg.alightingLocationId,
+            });
+            map[leg.id] = await api(`/trips/${leg.tripId}/availability?${q.toString()}`);
+          } catch (e: any) {
+            errMap[leg.id] = e.message;
+          }
+        }),
+      );
+      setAvailabilities((prev) => ({ ...prev, ...map }));
+      setLegErrors((prev) => {
+        const next = { ...prev };
+        targets.forEach((leg) => {
+          if (errMap[leg.id]) next[leg.id] = errMap[leg.id]!;
+          else delete next[leg.id];
+        });
+        return next;
+      });
+      const removedLabels: string[] = [];
+      const nextSelected = { ...selectedSeatsRef.current };
+      for (const leg of targets) {
+        const avail = map[leg.id];
+        if (!avail) continue;
+        const occupied = new Set<string>(avail.occupiedSeatIds ?? []);
+        const current = selectedSeatsRef.current[leg.id] ?? [];
+        const kept = current.filter((id) => !occupied.has(id));
+        if (kept.length !== current.length) {
+          const labelById = new Map(
+            normalizeLayoutSeats(avail.trip.seatLayout.layout).map((seat) => [seat.id, seat.label]),
+          );
+          current
+            .filter((id) => occupied.has(id))
+            .forEach((id) => removedLabels.push(labelById.get(id) ?? id));
+          nextSelected[leg.id] = kept;
         }
-      }),
-    );
-    setAvailabilities((prev) => ({ ...prev, ...map }));
-    setLegErrors((prev) => {
-      const next = { ...prev };
-      targets.forEach((leg) => {
-        if (errMap[leg.id]) next[leg.id] = errMap[leg.id]!;
-        else delete next[leg.id];
-      });
-      return next;
-    });
-    const removedLabels: string[] = [];
-    const nextSelected = { ...selectedSeatsRef.current };
-    for (const leg of targets) {
-      const avail = map[leg.id];
-      if (!avail) continue;
-      const occupied = new Set<string>(avail.occupiedSeatIds ?? []);
-      const current = selectedSeatsRef.current[leg.id] ?? [];
-      const kept = current.filter((id) => !occupied.has(id));
-      if (kept.length !== current.length) {
-        const labelById = new Map(
-          normalizeLayoutSeats(avail.trip.seatLayout.layout).map((seat) => [seat.id, seat.label]),
-        );
-        current.filter((id) => occupied.has(id)).forEach((id) => removedLabels.push(labelById.get(id) ?? id));
-        nextSelected[leg.id] = kept;
       }
-    }
-    if (removedLabels.length > 0) {
-      selectedSeatsRef.current = nextSelected;
-      setSelectedSeatsState(nextSelected);
-      if (opts?.takenNotice !== false) {
-        setNotice(t(locale, 'book.notice.taken', { seats: removedLabels.join(', ') }));
+      if (removedLabels.length > 0) {
+        selectedSeatsRef.current = nextSelected;
+        setSelectedSeatsState(nextSelected);
+        if (opts?.takenNotice !== false) {
+          setNotice(t(locale, 'book.notice.taken', { seats: removedLabels.join(', ') }));
+        }
       }
-    }
-    setLegLoading((prev) => {
-      const next = { ...prev };
-      targets.forEach((leg) => {
-        next[leg.id] = false;
+      setLegLoading((prev) => {
+        const next = { ...prev };
+        targets.forEach((leg) => {
+          next[leg.id] = false;
+        });
+        return next;
       });
-      return next;
-    });
-  }, []);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (legs.length > 0) loadAvailabilityForLegs(legs);
@@ -198,7 +206,10 @@ export default function BookPage() {
     let nextAlighting = leg.alightingLocationId;
     if (!currentAlighting || currentAlighting.sequence <= boardingSeq) {
       const candidates = stops.filter((s) => s.sequence > boardingSeq);
-      nextAlighting = candidates.length > 0 ? candidates[candidates.length - 1].locationId : leg.alightingLocationId;
+      nextAlighting =
+        candidates.length > 0
+          ? candidates[candidates.length - 1].locationId
+          : leg.alightingLocationId;
     }
     updateLeg(leg.id, { boardingLocationId: newBoardingId, alightingLocationId: nextAlighting });
   }
@@ -207,11 +218,16 @@ export default function BookPage() {
     const current = selectedSeatsRef.current[legId] ?? [];
     setNotice('');
     if (current.includes(seatId)) {
-      setSelectedForLeg(legId, current.filter((id) => id !== seatId));
+      setSelectedForLeg(
+        legId,
+        current.filter((id) => id !== seatId),
+      );
       return;
     }
     if (current.length >= passengerCount) {
-      setNotice(`You can choose ${passengerCount} seat${passengerCount === 1 ? '' : 's'} for this leg.`);
+      setNotice(
+        `You can choose ${passengerCount} seat${passengerCount === 1 ? '' : 's'} for this leg.`,
+      );
       return;
     }
     setSelectedForLeg(legId, [...current, seatId]);
@@ -241,7 +257,11 @@ export default function BookPage() {
       total += Number(avail.fare.amount) * count;
     }
     const firstLeg = legs[0];
-    return { total, complete, currency: (firstLeg ? availabilities[firstLeg.id]?.fare?.currency : null) ?? 'KES' };
+    return {
+      total,
+      complete,
+      currency: (firstLeg ? availabilities[firstLeg.id]?.fare?.currency : null) ?? 'KES',
+    };
   }, [legs, availabilities, selectedSeats]);
 
   const canHold =
@@ -250,9 +270,7 @@ export default function BookPage() {
     legs.every((leg) => {
       const avail = availabilities[leg.id];
       return (
-        !!avail &&
-        !legErrors[leg.id] &&
-        (selectedSeats[leg.id] ?? []).length === passengerCount
+        !!avail && !legErrors[leg.id] && (selectedSeats[leg.id] ?? []).length === passengerCount
       );
     }) &&
     passengers.every((p) => p.fullName.trim().length > 0);
@@ -354,7 +372,7 @@ export default function BookPage() {
     });
     setShowConnection(false);
     setConnResults(null);
-            setNotice(t(locale, 'book.notice.connection'));
+    setNotice(t(locale, 'book.notice.connection'));
   }
 
   if (legs.length === 0) {
@@ -393,13 +411,13 @@ export default function BookPage() {
         const segmentEnabled = avail?.trip?.route?.segmentSalesEnabled ?? true;
         const minSeq = stops.length > 0 ? Math.min(...stops.map((s) => s.sequence)) : 1;
         const maxSeq = stops.length > 0 ? Math.max(...stops.map((s) => s.sequence)) : 1;
-        const boardingSeq = stops.find((s) => s.locationId === leg.boardingLocationId)?.sequence ?? minSeq;
+        const boardingSeq =
+          stops.find((s) => s.locationId === leg.boardingLocationId)?.sequence ?? minSeq;
         const boardingOptions = stops.filter((s) =>
           segmentEnabled ? s.sequence < maxSeq : s.sequence === minSeq,
         );
         const alightingOptions = stops.filter(
-          (s) =>
-            s.sequence > boardingSeq && (segmentEnabled ? true : s.sequence === maxSeq),
+          (s) => s.sequence > boardingSeq && (segmentEnabled ? true : s.sequence === maxSeq),
         );
         const chosenIds = selectedSeats[leg.id] ?? [];
         const legFare = avail ? Number(avail.fare.amount) * chosenIds.length : 0;
@@ -421,14 +439,18 @@ export default function BookPage() {
                   </>
                 ) : (
                   <p className="mt-1 font-body text-label text-muted">
-                    {legLoading[leg.id] ? t(locale, 'book.leg.loading') : t(locale, 'book.leg.waiting')}
+                    {legLoading[leg.id]
+                      ? t(locale, 'book.leg.loading')
+                      : t(locale, 'book.leg.waiting')}
                   </p>
                 )}
               </div>
               {avail && (
                 <p className="font-numeric text-numeric text-brand-strong">
                   {formatMoney(avail.fare.amount, avail.fare.currency)}{' '}
-                  <span className="font-body text-caption text-muted">{t(locale, 'book.perSeat')}</span>
+                  <span className="font-body text-caption text-muted">
+                    {t(locale, 'book.perSeat')}
+                  </span>
                 </p>
               )}
             </div>
@@ -480,25 +502,39 @@ export default function BookPage() {
                   maxSelected={passengerCount}
                   busy={saving}
                 />
-                <div className="rounded-medium bg-background p-3 font-body text-label" aria-label={`${leg.label} fare summary`}>
+                <div
+                  className="rounded-medium bg-background p-3 font-body text-label"
+                  aria-label={`${leg.label} fare summary`}
+                >
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="text-muted">{t(locale, 'book.leg.selectedSeats')}</span>
-                    <span className="font-medium text-text" data-testid={`selected-seats-${leg.id}`}>
-                      {chosenIds.length > 0 ? selectedLabels(leg.id) : t(locale, 'book.leg.noneYet')}
+                    <span
+                      className="font-medium text-text"
+                      data-testid={`selected-seats-${leg.id}`}
+                    >
+                      {chosenIds.length > 0
+                        ? selectedLabels(leg.id)
+                        : t(locale, 'book.leg.noneYet')}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap justify-between gap-2">
                     <span className="text-muted">{t(locale, 'book.leg.legTotal')}</span>
-                    <span className="font-medium text-brand-strong">{formatMoney(legFare, avail.fare.currency)}</span>
+                    <span className="font-medium text-brand-strong">
+                      {formatMoney(legFare, avail.fare.currency)}
+                    </span>
                   </div>
                   <p className="mt-1 font-caption text-caption text-muted">
-                    {t(locale, 'book.leg.holdTime', { min: Math.round((avail.holdDurationSeconds ?? 600) / 60) })}
+                    {t(locale, 'book.leg.holdTime', {
+                      min: Math.round((avail.holdDurationSeconds ?? 600) / 60),
+                    })}
                   </p>
                 </div>
               </>
             ) : (
               <p className="font-body text-label text-muted">
-                {legLoading[leg.id] ? t(locale, 'book.leg.loadingSeats') : t(locale, 'book.leg.seatMapUnavailable')}
+                {legLoading[leg.id]
+                  ? t(locale, 'book.leg.loadingSeats')
+                  : t(locale, 'book.leg.seatMapUnavailable')}
               </p>
             )}
           </Card>
@@ -518,8 +554,12 @@ export default function BookPage() {
           ) : (
             <Card ariaLabel="Add connecting leg" className="space-y-3">
               <div>
-                <h2 className="font-heading text-heading text-text">{t(locale, 'book.connection.title')}</h2>
-                <p className="mt-1 font-body text-label text-muted">{t(locale, 'book.connection.subtitle')}</p>
+                <h2 className="font-heading text-heading text-text">
+                  {t(locale, 'book.connection.title')}
+                </h2>
+                <p className="mt-1 font-body text-label text-muted">
+                  {t(locale, 'book.connection.subtitle')}
+                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <Field label={t(locale, 'book.connection.origin')} htmlFor="connection-origin">
@@ -537,7 +577,10 @@ export default function BookPage() {
                     ))}
                   </select>
                 </Field>
-                <Field label={t(locale, 'book.connection.destination')} htmlFor="connection-destination">
+                <Field
+                  label={t(locale, 'book.connection.destination')}
+                  htmlFor="connection-destination"
+                >
                   <select
                     id="connection-destination"
                     className={selectClass}
@@ -572,7 +615,9 @@ export default function BookPage() {
                   disabled={connSearching}
                   loading={connSearching}
                 >
-                  {connSearching ? t(locale, 'book.connection.searching') : t(locale, 'book.connection.search')}
+                  {connSearching
+                    ? t(locale, 'book.connection.searching')
+                    : t(locale, 'book.connection.search')}
                 </Button>
                 <Button variant="tertiary" onClick={() => setShowConnection(false)}>
                   {t(locale, 'book.connection.cancel')}
@@ -585,20 +630,20 @@ export default function BookPage() {
                   ) : (
                     <ul className="space-y-2">
                       {connResults.map((trip) => (
-                        <li key={trip.tripId} className="flex flex-wrap items-center justify-between gap-3 rounded-medium border border-border p-3">
+                        <li
+                          key={trip.tripId}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-medium border border-border p-3"
+                        >
                           <div className="text-sm">
                             <p className="font-medium text-text">
                               {trip.company.name} · {trip.boarding.name} → {trip.alighting.name}
                             </p>
                             <p className="text-muted">
-                              {formatDateTime(trip.departureAt)} · {formatMoney(trip.fare.amount, trip.fare.currency)}
+                              {formatDateTime(trip.departureAt)} ·{' '}
+                              {formatMoney(trip.fare.amount, trip.fare.currency)}
                             </p>
                           </div>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => addConnection(trip)}
-                          >
+                          <Button variant="secondary" size="sm" onClick={() => addConnection(trip)}>
                             {t(locale, 'book.connection.addLeg')}
                           </Button>
                         </li>
@@ -625,7 +670,10 @@ export default function BookPage() {
         <div className="space-y-3">
           {passengers.map((passenger, index) => (
             <div key={index} className="grid gap-3 sm:grid-cols-2">
-              <Field label={t(locale, 'book.passenger.name', { n: index + 1 })} htmlFor={`passenger-name-${index}`}>
+              <Field
+                label={t(locale, 'book.passenger.name', { n: index + 1 })}
+                htmlFor={`passenger-name-${index}`}
+              >
                 <input
                   id={`passenger-name-${index}`}
                   className={inputClass}
@@ -637,7 +685,10 @@ export default function BookPage() {
                   }
                 />
               </Field>
-              <Field label={t(locale, 'book.passenger.phone', { n: index + 1 })} htmlFor={`passenger-phone-${index}`}>
+              <Field
+                label={t(locale, 'book.passenger.phone', { n: index + 1 })}
+                htmlFor={`passenger-phone-${index}`}
+              >
                 <input
                   id={`passenger-phone-${index}`}
                   className={inputClass}
@@ -665,16 +716,23 @@ export default function BookPage() {
           </div>
           <p className="mt-1 font-body text-label text-muted">
             {legs
-              .map((leg) => `${leg.label}: ${selectedLabels(leg.id) || t(locale, 'book.leg.noneYet')}`)
+              .map(
+                (leg) => `${leg.label}: ${selectedLabels(leg.id) || t(locale, 'book.leg.noneYet')}`,
+              )
               .join(' · ')}
           </p>
           {!estimatedTotal.complete && (
-            <p className="mt-1 font-caption text-caption text-muted">{t(locale, 'book.fareUpdates')}</p>
+            <p className="mt-1 font-caption text-caption text-muted">
+              {t(locale, 'book.fareUpdates')}
+            </p>
           )}
         </div>
       </Card>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+      <div
+        className="mt-4 flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-3"
+        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+      >
         <Button
           onClick={holdSeats}
           disabled={!canHold}

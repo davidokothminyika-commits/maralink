@@ -10,8 +10,8 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     async list(ctx: SessionContext, status?: string) {
       const where: any = {};
       if (status) where.status = status;
-      // Operators see approved locations; admins see all.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      // Only Maralink admins can see non-approved locations. Everyone else sees approved locations.
+      if (ctx.role !== 'MARALINK_ADMIN') {
         where.status = 'APPROVED';
       }
       return deps.prisma.location.findMany({ where, orderBy: { name: 'asc' } });
@@ -19,17 +19,23 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     async get(ctx: SessionContext, id: string) {
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
-      if (ctx.role === 'OPERATOR_ADMIN' && loc.status !== 'APPROVED') {
+      if (ctx.role !== 'MARALINK_ADMIN' && loc.status !== 'APPROVED') {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
       }
       return loc;
     },
-    async requestNew(ctx: SessionContext, companyId: string, input: { name: string; region?: string }) {
+    async requestNew(
+      ctx: SessionContext,
+      companyId: string,
+      input: { name: string; region?: string },
+    ) {
       // Stop requests (location requests) are operator-side records.
       if (ctx.role !== 'OPERATOR_ADMIN') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the operator side can request stops', 403);
       }
-      const owns = await deps.prisma.staffAssignment.findFirst({ where: { userId: ctx.userId, companyId, role: { name: 'OPERATOR_ADMIN' }, active: true } });
+      const owns = await deps.prisma.staffAssignment.findFirst({
+        where: { userId: ctx.userId, companyId, role: { name: 'OPERATOR_ADMIN' }, active: true },
+      });
       if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       return deps.prisma.location.create({
         data: {
@@ -42,11 +48,16 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
       });
     },
     async approve(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN') throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
+      if (ctx.role !== 'MARALINK_ADMIN')
+        throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
       if (loc.status !== 'PENDING') {
-        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only pending locations can be approved', 422);
+        throw new AppError(
+          ERROR_CODES.INVALID_STATE,
+          'Only pending locations can be approved',
+          422,
+        );
       }
       if (loc.requestedByCompanyId) {
         await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
@@ -57,17 +68,38 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
       }
       const updated = await deps.prisma.location.update({
         where: { id },
-        data: { status: 'APPROVED', approvedBy: ctx.userId, approvedAt: new Date(), decisionReason: reason ?? null },
+        data: {
+          status: 'APPROVED',
+          approvedBy: ctx.userId,
+          approvedAt: new Date(),
+          decisionReason: reason ?? null,
+        },
       });
-      await deps.prisma.auditLog.create({ data: { actorUserId: ctx.userId, actorRole: ctx.role, action: 'location_approve', category: 'location', resourceType: 'Location', resourceId: id, companyId: loc.requestedByCompanyId ?? undefined, summary: `Approved stop request ${id}` } });
+      await deps.prisma.auditLog.create({
+        data: {
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'location_approve',
+          category: 'location',
+          resourceType: 'Location',
+          resourceId: id,
+          companyId: loc.requestedByCompanyId ?? undefined,
+          summary: `Approved stop request ${id}`,
+        },
+      });
       return updated;
     },
     async reject(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN') throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
+      if (ctx.role !== 'MARALINK_ADMIN')
+        throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
       if (loc.status !== 'PENDING') {
-        throw new AppError(ERROR_CODES.INVALID_STATE, 'Only pending locations can be rejected', 422);
+        throw new AppError(
+          ERROR_CODES.INVALID_STATE,
+          'Only pending locations can be rejected',
+          422,
+        );
       }
       if (loc.requestedByCompanyId) {
         await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
@@ -76,16 +108,61 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
           actionLabel: 'reject',
         });
       }
-      const updated = await deps.prisma.location.update({ where: { id }, data: { status: 'REJECTED', rejectedByUserId: ctx.userId, rejectedAt: new Date(), decisionReason: reason ?? null } });
-      await deps.prisma.auditLog.create({ data: { actorUserId: ctx.userId, actorRole: ctx.role, action: 'location_reject', category: 'location', resourceType: 'Location', resourceId: id, companyId: loc.requestedByCompanyId ?? undefined, summary: `Rejected stop request ${id}` } });
+      const updated = await deps.prisma.location.update({
+        where: { id },
+        data: {
+          status: 'REJECTED',
+          rejectedByUserId: ctx.userId,
+          rejectedAt: new Date(),
+          decisionReason: reason ?? null,
+        },
+      });
+      await deps.prisma.auditLog.create({
+        data: {
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'location_reject',
+          category: 'location',
+          resourceType: 'Location',
+          resourceId: id,
+          companyId: loc.requestedByCompanyId ?? undefined,
+          summary: `Rejected stop request ${id}`,
+        },
+      });
       return updated;
     },
-    async create(ctx: SessionContext, input: { name: string; code?: string; region?: string; latitude?: number; longitude?: number }) {
-      if (ctx.role !== 'MARALINK_ADMIN') throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
+    async create(
+      ctx: SessionContext,
+      input: {
+        name: string;
+        code?: string;
+        region?: string;
+        latitude?: number;
+        longitude?: number;
+      },
+    ) {
+      if (ctx.role !== 'MARALINK_ADMIN')
+        throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const created = await deps.prisma.location.create({
-        data: { ...input, status: 'APPROVED', approvedBy: ctx.userId, approvedAt: new Date(), createdByUserId: ctx.userId },
+        data: {
+          ...input,
+          status: 'APPROVED',
+          approvedBy: ctx.userId,
+          approvedAt: new Date(),
+          createdByUserId: ctx.userId,
+        },
       });
-      await deps.prisma.auditLog.create({ data: { actorUserId: ctx.userId, actorRole: ctx.role, action: 'location_create', category: 'location', resourceType: 'Location', resourceId: created.id, summary: `Admin created location ${created.name}` } });
+      await deps.prisma.auditLog.create({
+        data: {
+          actorUserId: ctx.userId,
+          actorRole: ctx.role,
+          action: 'location_create',
+          category: 'location',
+          resourceType: 'Location',
+          resourceId: created.id,
+          summary: `Admin created location ${created.name}`,
+        },
+      });
       return created;
     },
   };

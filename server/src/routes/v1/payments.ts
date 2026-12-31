@@ -37,22 +37,37 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
     phone: z.string().trim().min(1).max(32).optional(),
   });
 
-  router.post('/payments/initiate', auth, validate({ body: initiatePaymentSchema }), async (req, res, next) => {
-    try {
-      const body = req.validated.body as z.infer<typeof initiatePaymentSchema>;
-      const payment = await initiatePayment(deps.prisma, req.auth!.userId, body.bookingId, deps.paymentProvider, deps.paymentProvider.name === 'MOCK' ? 'http://localhost/callback' : (process.env.DARAJA_CALLBACK_URL || ''), body.phone);
-      res.status(201).json({ data: { payment } });
-    } catch (e) {
-      next(e);
-    }
-  });
+  router.post(
+    '/payments/initiate',
+    auth,
+    validate({ body: initiatePaymentSchema }),
+    async (req, res, next) => {
+      try {
+        const body = req.validated.body as z.infer<typeof initiatePaymentSchema>;
+        const payment = await initiatePayment(
+          deps.prisma,
+          req.auth!.userId,
+          body.bookingId,
+          deps.paymentProvider,
+          deps.paymentProvider.name === 'MOCK'
+            ? 'http://localhost/callback'
+            : process.env.DARAJA_CALLBACK_URL || '',
+          body.phone,
+        );
+        res.status(201).json({ data: { payment } });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
 
   // Public provider callback endpoint. The URL contains an unguessable secret
   // path segment (PAYMENT_CALLBACK_SECRET); without it the route is invisible
   // (404). This is the Phase 5 callback authentication control — it is not a
   // substitute for provider signature verification where Daraja provides one.
   router.post('/payments/mpesa/callback/:callbackSecret', async (req, res) => {
-    const presentedSecret = typeof req.params.callbackSecret === 'string' ? req.params.callbackSecret : '';
+    const presentedSecret =
+      typeof req.params.callbackSecret === 'string' ? req.params.callbackSecret : '';
     if (!isCallbackSecretValid(presentedSecret, deps.callbackSecret)) {
       // Do not reveal whether the callback endpoint exists or why it failed.
       res.status(404).json({ error: { code: ERROR_CODES.NOT_FOUND, message: 'Not found' } });
@@ -72,7 +87,9 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404));
       const payment = await deps.prisma.payment.findUnique({ where: { id } });
       if (!payment) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404));
-      const booking = await deps.prisma.booking.findFirst({ where: { id: payment.bookingId, userId: req.auth!.userId } });
+      const booking = await deps.prisma.booking.findFirst({
+        where: { id: payment.bookingId, userId: req.auth!.userId },
+      });
       if (!booking) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404));
       res.json({ data: { payment } });
     } catch (e) {
@@ -86,7 +103,9 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404));
       const payment = await deps.prisma.payment.findUnique({ where: { id } });
       if (!payment) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404));
-      const booking = await deps.prisma.booking.findFirst({ where: { id: payment.bookingId, userId: req.auth!.userId } });
+      const booking = await deps.prisma.booking.findFirst({
+        where: { id: payment.bookingId, userId: req.auth!.userId },
+      });
       if (!booking) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404));
       if (!payment.checkoutRequestId) {
         return res.json({ data: { payment } });
@@ -99,7 +118,12 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
         // push is still processing); keep the payment as-is.
         return res.json({ data: { payment } });
       }
-      const updated = await applyProviderResult(deps.prisma, payment.id, result, deps.ticketSigningKey);
+      const updated = await applyProviderResult(
+        deps.prisma,
+        payment.id,
+        result,
+        deps.ticketSigningKey,
+      );
       res.json({ data: { payment: updated } });
     } catch (e) {
       next(e);

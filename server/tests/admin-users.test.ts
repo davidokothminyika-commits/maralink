@@ -51,7 +51,13 @@ describe('admin user management', () => {
       create: {
         phone: ADMIN_PHONE,
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: ADMIN_PHONE, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: ADMIN_PHONE,
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
     adminUserId = adminUser.id;
@@ -63,7 +69,13 @@ describe('admin user management', () => {
       create: {
         phone: TARGET_PHONE,
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: TARGET_PHONE, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: TARGET_PHONE,
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
     targetUserId = targetUser.id;
@@ -228,14 +240,25 @@ describe('admin user management', () => {
       create: {
         phone: suspensionTargetPhone,
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: suspensionTargetPhone, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: suspensionTargetPhone,
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
 
     const sessionService = createSessionService(prisma);
     const authService = createAuthService(sessionService);
     const suspensionTargetCredentials = await authService.issueCredentialsForPhone(
-      { userId: suspensionTargetUser.id, phone: suspensionTargetPhone, code: 'test', requestId: undefined },
+      {
+        userId: suspensionTargetUser.id,
+        phone: suspensionTargetPhone,
+        code: 'test',
+        requestId: undefined,
+      },
       { role: 'USER', permissions: [] },
       TEST_AUTH_SECRET,
     );
@@ -344,7 +367,13 @@ describe('admin user management', () => {
       create: {
         phone: '+254733333333',
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: '+254733333333', codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: '+254733333333',
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
 
@@ -410,7 +439,13 @@ describe('admin user management', () => {
       create: {
         phone: '+254744444444',
         status: 'ACTIVE',
-        otpVerifications: { create: { phone: '+254744444444', codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+        otpVerifications: {
+          create: {
+            phone: '+254744444444',
+            codeHash: 'dummy',
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        },
       },
     });
 

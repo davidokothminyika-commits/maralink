@@ -24,9 +24,7 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().min(1).default('http://127.0.0.1:5173'),
   // Separate key used to encrypt TOTP secrets at rest. Required and must not
   // reuse AUTH_SECRET.
-  TOTP_ENCRYPTION_KEY: z
-    .string()
-    .min(32, 'TOTP_ENCRYPTION_KEY must be at least 32 characters'),
+  TOTP_ENCRYPTION_KEY: z.string().min(32, 'TOTP_ENCRYPTION_KEY must be at least 32 characters'),
   DARAJA_CONSUMER_KEY: z.string().default(''),
   DARAJA_CONSUMER_SECRET: z.string().default(''),
   DARAJA_SHORTCODE: z.string().default(''),
@@ -76,7 +74,10 @@ export function parseCorsOrigins(value: string): string[] {
 
 export function deriveTicketSigningKey(value: string): Buffer {
   if (value && value.length >= 32) return Buffer.from(value, 'utf8');
-  return crypto.createHash('sha256').update('dev-ticket-signing-key-do-not-use-in-production', 'utf8').digest();
+  return crypto
+    .createHash('sha256')
+    .update('dev-ticket-signing-key-do-not-use-in-production', 'utf8')
+    .digest();
 }
 
 /** Dev-only fallback Ed25519 key (generated per process). NOT approved for production. */

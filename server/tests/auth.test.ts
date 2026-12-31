@@ -65,13 +65,15 @@ async function seedRole() {
     where: {
       roleId_permissionId: {
         roleId: (await prisma.role.findUniqueOrThrow({ where: { name: 'USER' } })).id,
-        permissionId: (await prisma.permission.findUniqueOrThrow({ where: { name: 'user:read' } })).id,
+        permissionId: (await prisma.permission.findUniqueOrThrow({ where: { name: 'user:read' } }))
+          .id,
       },
     },
     update: {},
     create: {
       roleId: (await prisma.role.findUniqueOrThrow({ where: { name: 'USER' } })).id,
-      permissionId: (await prisma.permission.findUniqueOrThrow({ where: { name: 'user:read' } })).id,
+      permissionId: (await prisma.permission.findUniqueOrThrow({ where: { name: 'user:read' } }))
+        .id,
     },
   });
 }
@@ -132,16 +134,12 @@ describe.sequential('phone verification and login (Slice 1)', () => {
   it('POST /auth/otp/request accepts a valid E164 Kenyan number and rejects a non-E164 input', async () => {
     const app = testApp();
 
-    const good = await request(app)
-      .post('/api/v1/auth/otp/request')
-      .send({ phone: '0712345678' });
+    const good = await request(app).post('/api/v1/auth/otp/request').send({ phone: '0712345678' });
 
     expect(good.status).toBe(200);
     expect(good.body.data.status).toBe('pending');
 
-    const bad = await request(app)
-      .post('/api/v1/auth/otp/request')
-      .send({ phone: 'not-a-phone' });
+    const bad = await request(app).post('/api/v1/auth/otp/request').send({ phone: 'not-a-phone' });
 
     expect(bad.status).toBe(200);
     expect(bad.body.data.status).toBe('pending');
@@ -184,9 +182,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
 
     await request(app).post('/api/v1/auth/otp/request').send({ phone });
 
-    const verify = await request(app)
-      .post('/api/v1/auth/otp/verify')
-      .send({ phone });
+    const verify = await request(app).post('/api/v1/auth/otp/verify').send({ phone });
 
     expect(verify.status).toBe(200);
     expect(verify.body.data.outcome).toBe('pending');
@@ -249,15 +245,13 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     expect(recordedCode).toBeTruthy();
 
     // Immediate resend must be blocked by the cooldown.
-    const resend = await request(app)
-      .post('/api/v1/auth/otp/request')
-      .send({ phone });
+    const resend = await request(app).post('/api/v1/auth/otp/request').send({ phone });
 
     expect(resend.status).toBe(429);
     expect(resend.body.error.code).toBe(ERROR_CODES.TOO_MANY_REQUESTS);
   });
 
-    it('POST /auth/otp/request is rejected after per-phone request cap is reached', async () => {
+  it('POST /auth/otp/request is rejected after per-phone request cap is reached', async () => {
     const app = testApp();
     // Use a fresh phone per test run.
     const phone = '+254791111111';
@@ -265,9 +259,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     // The default cap is 5 requests per window. Exhaust it.
     // Clear cooldown between requests so the per-phone cap is tested in isolation.
     for (let i = 0; i < 5; i += 1) {
-      const r = await request(app)
-        .post('/api/v1/auth/otp/request')
-        .send({ phone });
+      const r = await request(app).post('/api/v1/auth/otp/request').send({ phone });
 
       expect(r.status).toBe(200);
       expect(r.body.data.status).toBe('pending');
@@ -277,9 +269,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     }
 
     // The 6th request must be rejected.
-    const overCap = await request(app)
-      .post('/api/v1/auth/otp/request')
-      .send({ phone });
+    const overCap = await request(app).post('/api/v1/auth/otp/request').send({ phone });
 
     expect(overCap.status).toBe(429);
     expect(overCap.body.error.code).toBe(ERROR_CODES.TOO_MANY_REQUESTS);
@@ -294,12 +284,8 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     // Clear cooldown between requests so the per-IP cap is tested in isolation.
     // Make 10 requests total (5 iterations x 2 phones) to exhaust the cap.
     for (let i = 0; i < 5; i += 1) {
-      const a = await request(app)
-        .post('/api/v1/auth/otp/request')
-        .send({ phone: phoneA });
-      const b = await request(app)
-        .post('/api/v1/auth/otp/request')
-        .send({ phone: phoneB });
+      const a = await request(app).post('/api/v1/auth/otp/request').send({ phone: phoneA });
+      const b = await request(app).post('/api/v1/auth/otp/request').send({ phone: phoneB });
       expect(a.status).toBe(200);
       expect(b.status).toBe(200);
       await prisma.otpCooldown.deleteMany({ where: { phone: { in: [phoneA, phoneB] } } });
@@ -307,9 +293,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
 
     // Both phones share the same IP in test, so the 21st request overall
     // (11th for phoneA) must be rejected.
-    const overIp = await request(app)
-      .post('/api/v1/auth/otp/request')
-      .send({ phone: phoneA });
+    const overIp = await request(app).post('/api/v1/auth/otp/request').send({ phone: phoneA });
 
     expect(overIp.status).toBe(429);
     expect(overIp.body.error.code).toBe(ERROR_CODES.TOO_MANY_REQUESTS);
@@ -324,9 +308,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
 
     // The default max wrong attempts is 5. Send 5 wrong codes.
     for (let i = 0; i < 5; i += 1) {
-      const r = await request(app)
-        .post('/api/v1/auth/otp/verify')
-        .send({ phone, code: '000000' });
+      const r = await request(app).post('/api/v1/auth/otp/verify').send({ phone, code: '000000' });
       expect(r.status).toBe(200);
       expect(r.body.data.outcome).toBe('rejected');
     }
@@ -352,9 +334,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     // Fire several concurrent wrong verification attempts.
     const results = await Promise.all(
       Array.from({ length: 5 }).map(async () =>
-        request(app)
-          .post('/api/v1/auth/otp/verify')
-          .send({ phone, code: wrongCode }),
+        request(app).post('/api/v1/auth/otp/verify').send({ phone, code: wrongCode }),
       ),
     );
 
@@ -422,9 +402,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     await request(app).post('/api/v1/auth/otp/request').send({ phone });
     expect(recordedCode).toBeTruthy();
 
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ phone, code: recordedCode });
+    const login = await request(app).post('/api/v1/auth/login').send({ phone, code: recordedCode });
 
     expect(login.status).toBe(200);
     expect(login.body.data).toEqual(
@@ -439,7 +417,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
           status: 'ACTIVE',
         }),
         role: 'USER',
-        permissions: expect.arrayContaining(['user:read']),
+        permissions: [],
       }),
     );
 
@@ -459,9 +437,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
 
     await request(app).post('/api/v1/auth/otp/request').send({ phone });
 
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ phone, code: '000000' });
+    const login = await request(app).post('/api/v1/auth/login').send({ phone, code: '000000' });
 
     expect(login.status).toBe(400);
     expect(login.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
@@ -509,9 +485,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     await request(app).post('/api/v1/auth/otp/request').send({ phone });
     expect(recordedCode).toBeTruthy();
 
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ phone, code: recordedCode });
+    const login = await request(app).post('/api/v1/auth/login').send({ phone, code: recordedCode });
 
     expect(login.status).toBe(200);
     const refreshToken = login.body.data.refreshToken;
@@ -536,9 +510,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     await request(app).post('/api/v1/auth/otp/request').send({ phone });
     expect(recordedCode).toBeTruthy();
 
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .send({ phone, code: recordedCode });
+    const login = await request(app).post('/api/v1/auth/login').send({ phone, code: recordedCode });
 
     const payload = await verifyAccessToken(login.body.data.accessToken, TEST_AUTH_SECRET);
 
@@ -688,9 +660,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     it('POST /auth/refresh without a refresh token returns 400', async () => {
       const app = testApp();
 
-      const refresh = await request(app)
-        .post('/api/v1/auth/refresh')
-        .send({});
+      const refresh = await request(app).post('/api/v1/auth/refresh').send({});
 
       expect(refresh.status).toBe(400);
       expect(refresh.body.error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
@@ -734,7 +704,13 @@ describe.sequential('phone verification and login (Slice 1)', () => {
         create: {
           phone,
           status: 'ACTIVE',
-          otpVerifications: { create: { phone, codeHash: 'dummy-hash', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } },
+          otpVerifications: {
+            create: {
+              phone,
+              codeHash: 'dummy-hash',
+              expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+            },
+          },
         },
       });
 

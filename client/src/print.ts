@@ -47,14 +47,13 @@ export async function printElement(element: HTMLElement, title = 'Ticket'): Prom
   const win = iframe.contentWindow;
   try {
     await Promise.all(
-      Array.from(doc.images).map(
-        (img) =>
-          img.complete
-            ? Promise.resolve()
-            : new Promise<void>((resolve) => {
-                img.onload = () => resolve();
-                img.onerror = () => resolve();
-              }),
+      Array.from(doc.images).map((img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            }),
       ),
     );
     await new Promise((resolve) => setTimeout(resolve, 150));

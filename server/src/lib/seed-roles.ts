@@ -13,7 +13,9 @@ import type { PrismaClient } from '@prisma/client';
  *
  * IMPORTANT: Permission names are part of the authorization contract. Once a
  * permission is used in production code, it should not be renamed or removed
- * without a migration plan.
+ * without a reviewed migration plan. This seed also removes stale permissions
+ * from system roles so existing databases stay aligned with the approved role
+ * contract.
  */
 
 export const SYSTEM_ROLES_AND_PERMISSIONS = [
@@ -46,6 +48,8 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
       'boarding:conflict:resolve',
       'ticket:verify',
       'trip:assign',
+      'company_document:read',
+      'company_document:write',
     ],
   },
   // Boarding staff: scans/boards tickets for assigned trips.
@@ -53,12 +57,7 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
     name: 'BOARDING_STAFF',
     label: 'Boarding Staff',
     system: true,
-    permissions: [
-      'operator:read',
-      'boarding:scan',
-      'boarding:manifest:read',
-      'ticket:verify',
-    ],
+    permissions: ['operator:read', 'boarding:scan', 'boarding:manifest:read', 'ticket:verify'],
   },
   // Operator staff: performs day-to-day operator operations such as boarding
   // and ticket verification within their operator scope.
@@ -66,11 +65,7 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
     name: 'OPERATOR_STAFF',
     label: 'Operator Staff',
     system: true,
-    permissions: [
-      'operator:read',
-      'boarding:verify',
-      'ticket:verify',
-    ],
+    permissions: ['operator:read', 'boarding:verify', 'ticket:verify'],
   },
   // Maralink system administrator: approves operators, routes, fares, and
   // performs platform-wide administrative actions.
@@ -82,20 +77,16 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
       'system:read',
       'system:write',
       'operator:read',
-      'operator:write',
       'operator:approve',
       'fleet:read',
-      'fleet:write',
-      'route:propose',
       'route:approve',
-      'fare:propose',
       'fare:approve',
-      'trip:manage',
       'user:read',
       'user:write',
       'location:manage',
       'stop:manage',
       'boarding:read',
+      'company_document:read',
     ],
   },
 ] as const;
@@ -118,16 +109,14 @@ export async function seedRolesAndPermissions(prisma: PrismaClient): Promise<voi
       },
     });
 
-    // Add missing permissions for this role. We do not remove existing
-    // permissions, because existing staff assignments may depend on them.
-    // If a permission is removed from the definition, it should be done via
-    // an explicit migration with a documented plan.
     const existingRolePermissions = await prisma.rolePermission.findMany({
       where: { roleId: role.id },
-      select: { permissionId: true },
+      select: { permissionId: true, permission: { select: { name: true } } },
     });
     const rolePermissionIds = new Set(existingRolePermissions.map((rp) => rp.permissionId));
+    const desiredNames = new Set<string>(roleDef.permissions);
 
+    // Add missing permissions for this role.
     for (const permissionName of roleDef.permissions) {
       let permissionId = permissionMap.get(permissionName);
 
@@ -147,6 +136,18 @@ export async function seedRolesAndPermissions(prisma: PrismaClient): Promise<voi
           create: { roleId: role.id, permissionId },
         });
       }
+    }
+
+    // Remove permissions no longer in the system definition for this system role.
+    // This keeps existing databases aligned with the approved role contract.
+    const stale = existingRolePermissions.filter((rp) => !desiredNames.has(rp.permission.name));
+    if (stale.length > 0) {
+      await prisma.rolePermission.deleteMany({
+        where: {
+          roleId: role.id,
+          permissionId: { in: stale.map((rp) => rp.permissionId) },
+        },
+      });
     }
   }
 }

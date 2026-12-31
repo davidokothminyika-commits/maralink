@@ -1,7 +1,22 @@
 import type { ManifestPayload } from './manifest-crypto';
 
-export type StoredManifest = { payload: ManifestPayload; signature: string; publicKey: string; storedAt: string };
-export type ScanQueueEvent = { localEventId: string; ticketReference?: string | null; tokenHash?: string; result: string; reasonCode?: string | null; scannedAt: string; passengerName?: string | null; seatLabel?: string | null; synced?: boolean };
+export type StoredManifest = {
+  payload: ManifestPayload;
+  signature: string;
+  publicKey: string;
+  storedAt: string;
+};
+export type ScanQueueEvent = {
+  localEventId: string;
+  ticketReference?: string | null;
+  tokenHash?: string;
+  result: string;
+  reasonCode?: string | null;
+  scannedAt: string;
+  passengerName?: string | null;
+  seatLabel?: string | null;
+  synced?: boolean;
+};
 
 const DB_NAME = 'maralink-boarding';
 const DB_VERSION = 1;

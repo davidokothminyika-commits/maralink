@@ -25,7 +25,8 @@ export function buttonClass(variant: ButtonVariant = 'primary', size: ButtonSize
   };
   const variants: Record<ButtonVariant, string> = {
     // Orange is the main action. Dark text keeps AA contrast on the accent.
-    primary: 'border border-accent-strong bg-accent text-text hover:bg-accent-strong hover:text-white',
+    primary:
+      'border border-accent-strong bg-accent text-text hover:bg-accent-strong hover:text-white',
     // Secondary stays quiet and uses blue only for the focus/navigation cue.
     secondary: 'border border-border bg-surface text-text hover:border-brand hover:bg-brand-soft',
     // Blue text for navigation or informational links.
@@ -83,7 +84,10 @@ export function Card({
   return (
     <Tag
       aria-label={ariaLabel}
-      className={cx('rounded-large border border-border bg-surface p-4 shadow-card sm:p-6', className)}
+      className={cx(
+        'rounded-large border border-border bg-surface p-4 shadow-card sm:p-6',
+        className,
+      )}
     >
       {children}
     </Tag>
@@ -121,8 +125,14 @@ export function PageHeader({
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0">
         <h1 className="font-display text-display text-text">{title}</h1>
-        {subtitle && <div className="mt-1 max-w-2xl font-body text-body text-muted">{subtitle}</div>}
-        {meta && <div className="mt-2 flex flex-wrap items-center gap-2 font-caption text-caption text-muted">{meta}</div>}
+        {subtitle && (
+          <div className="mt-1 max-w-2xl font-body text-body text-muted">{subtitle}</div>
+        )}
+        {meta && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 font-caption text-caption text-muted">
+            {meta}
+          </div>
+        )}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -141,11 +151,14 @@ const BADGE_TONES: Record<BadgeTone, string> = {
 
 function badgeTone(status: string): BadgeTone {
   const s = status.toUpperCase();
-  if (['APPROVED', 'VERIFIED', 'PUBLISHED', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'SUCCESS'].includes(s)) {
+  if (
+    ['APPROVED', 'VERIFIED', 'PUBLISHED', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'SUCCESS'].includes(s)
+  ) {
     return 'success';
   }
   if (['REJECTED', 'CANCELLED', 'REVOKED', 'FAILED', 'SUSPENDED'].includes(s)) return 'danger';
-  if (['SUBMITTED', 'UNDER_REVIEW', 'PENDING', 'PENDING_PAYMENT', 'EXPIRED'].includes(s)) return 'warning';
+  if (['SUBMITTED', 'UNDER_REVIEW', 'PENDING', 'PENDING_PAYMENT', 'EXPIRED'].includes(s))
+    return 'warning';
   if (['DRAFT', 'NEW'].includes(s)) return 'neutral';
   return 'info';
 }
@@ -206,7 +219,11 @@ export function Alert({
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={cx('flex items-start gap-2 rounded-medium border px-4 py-3 font-body text-label', classes, className)}
+      className={cx(
+        'flex items-start gap-2 rounded-medium border px-4 py-3 font-body text-label',
+        classes,
+        className,
+      )}
     >
       <Icon size={18} aria-hidden="true" className="mt-0.5 shrink-0" />
       <div className="min-w-0">{children}</div>

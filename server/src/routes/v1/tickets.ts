@@ -22,7 +22,10 @@ export function createTicketsRouter(deps: TicketsRouterDeps) {
     try {
       const id = req.params.id;
       if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Ticket not found', 404));
-      const ticket = await deps.prisma.ticket.findUnique({ where: { id }, include: { booking: true } });
+      const ticket = await deps.prisma.ticket.findUnique({
+        where: { id },
+        include: { booking: true },
+      });
       if (!ticket || ticket.booking.userId !== req.auth!.userId) {
         return next(new AppError(ERROR_CODES.NOT_FOUND, 'Ticket not found', 404));
       }
@@ -67,15 +70,21 @@ export function createTicketsRouter(deps: TicketsRouterDeps) {
     }
   });
 
-  router.post('/tickets/verify', auth, requirePermission('ticket:verify'), validate({ body: z.object({ token: z.string().min(1) }) }), async (req, res, next) => {
-    try {
-      const body = req.validated.body as { token: string };
-      const result = await verifyTicket(deps.prisma, body.token, deps.ticketSigningKey);
-      res.json({ data: result });
-    } catch (e) {
-      next(e);
-    }
-  });
+  router.post(
+    '/tickets/verify',
+    auth,
+    requirePermission('ticket:verify'),
+    validate({ body: z.object({ token: z.string().min(1) }) }),
+    async (req, res, next) => {
+      try {
+        const body = req.validated.body as { token: string };
+        const result = await verifyTicket(deps.prisma, body.token, deps.ticketSigningKey);
+        res.json({ data: result });
+      } catch (e) {
+        next(e);
+      }
+    },
+  );
 
   return router;
 }

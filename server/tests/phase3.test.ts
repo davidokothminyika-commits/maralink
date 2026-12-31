@@ -11,7 +11,11 @@ const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
 
 function testApp() {
-  return createApp({ logger: silentLogger, authSecret: TEST_AUTH_SECRET, otpProvider: new MockOtpProvider() });
+  return createApp({
+    logger: silentLogger,
+    authSecret: TEST_AUTH_SECRET,
+    otpProvider: new MockOtpProvider(),
+  });
 }
 
 describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
@@ -48,11 +52,21 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
     const { seedInitialLocations } = await import('../src/lib/seed-locations');
     await seedInitialLocations(prisma);
 
-    for (const [phone, setter] of [[OP1_PHONE, (u: { id: string }) => (op1UserId = u.id)], [OP2_PHONE, (u: { id: string }) => (op2UserId = u.id)], [ADMIN_PHONE, (u: { id: string }) => (adminUserId = u.id)]] as Array<[string, (u: { id: string }) => void]>) {
+    for (const [phone, setter] of [
+      [OP1_PHONE, (u: { id: string }) => (op1UserId = u.id)],
+      [OP2_PHONE, (u: { id: string }) => (op2UserId = u.id)],
+      [ADMIN_PHONE, (u: { id: string }) => (adminUserId = u.id)],
+    ] as Array<[string, (u: { id: string }) => void]>) {
       const u = await prisma.user.upsert({
         where: { phone },
         update: { status: 'ACTIVE' },
-        create: { phone, status: 'ACTIVE', otpVerifications: { create: { phone, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) } } },
+        create: {
+          phone,
+          status: 'ACTIVE',
+          otpVerifications: {
+            create: { phone, codeHash: 'dummy', expiresAt: new Date(Date.now() + 10 * 60 * 1000) },
+          },
+        },
       });
       setter(u);
     }
@@ -60,25 +74,55 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
     const sessionService = createSessionService(prisma);
     const authService = createAuthService(sessionService);
 
-    const c1 = await authService.issueCredentialsForPhone({ userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined }, { role: 'OPERATOR_ADMIN', permissions: [] }, TEST_AUTH_SECRET);
+    const c1 = await authService.issueCredentialsForPhone(
+      { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
+      { role: 'OPERATOR_ADMIN', permissions: [] },
+      TEST_AUTH_SECRET,
+    );
     op1Token = c1.accessToken;
-    const c2 = await authService.issueCredentialsForPhone({ userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined }, { role: 'OPERATOR_ADMIN', permissions: [] }, TEST_AUTH_SECRET);
+    const c2 = await authService.issueCredentialsForPhone(
+      { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
+      { role: 'OPERATOR_ADMIN', permissions: [] },
+      TEST_AUTH_SECRET,
+    );
     op2Token = c2.accessToken;
-    const ca = await authService.issueCredentialsForPhone({ userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined }, { role: 'MARALINK_ADMIN', permissions: [] }, TEST_AUTH_SECRET);
+    const ca = await authService.issueCredentialsForPhone(
+      { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
+      { role: 'MARALINK_ADMIN', permissions: [] },
+      TEST_AUTH_SECRET,
+    );
     adminToken = ca.accessToken;
 
     // create approved companies
-    const r1 = await request(testApp()).post('/api/v1/companies').set('Authorization', `Bearer ${op1Token}`).send({ name: 'Op1 Co' });
+    const r1 = await request(testApp())
+      .post('/api/v1/companies')
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ name: 'Op1 Co' });
     op1CompanyId = r1.body.data.id;
-    await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/submit`).set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/review`).set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/submit`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
 
-    const r2 = await request(testApp()).post('/api/v1/companies').set('Authorization', `Bearer ${op2Token}`).send({ name: 'Op2 Co' });
+    const r2 = await request(testApp())
+      .post('/api/v1/companies')
+      .set('Authorization', `Bearer ${op2Token}`)
+      .send({ name: 'Op2 Co' });
     op2CompanyId = r2.body.data.id;
-    await request(testApp()).post(`/api/v1/companies/${op2CompanyId}/submit`).set('Authorization', `Bearer ${op2Token}`);
-    await request(testApp()).post(`/api/v1/companies/${op2CompanyId}/review`).set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp()).post(`/api/v1/companies/${op2CompanyId}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/companies/${op2CompanyId}/submit`)
+      .set('Authorization', `Bearer ${op2Token}`);
+    await request(testApp())
+      .post(`/api/v1/companies/${op2CompanyId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/companies/${op2CompanyId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
   });
 
   it('unauthenticated request to locations is 401', async () => {
@@ -87,202 +131,375 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
   });
 
   it('operator cannot create location (403)', async () => {
-    const res = await request(testApp()).post('/api/v1/locations').set('Authorization', `Bearer ${op1Token}`).send({ name: 'X' });
+    const res = await request(testApp())
+      .post('/api/v1/locations')
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ name: 'X' });
     expect(res.status).toBe(403);
   });
 
   it('admin creates and approves a location', async () => {
     // Admin direct-create returns an APPROVED location.
-    const create = await request(testApp()).post('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`).send({ name: 'Testville' });
+    const create = await request(testApp())
+      .post('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Testville' });
     expect(create.status).toBe(201);
     expect(create.body.data.status).toBe('APPROVED');
 
     // Pending requested location can be approved by admin.
-    const requested = await request(testApp()).post('/api/v1/locations/request').set('Authorization', `Bearer ${op1Token}`).send({ name: 'PendingVille', companyId: op1CompanyId });
+    const requested = await request(testApp())
+      .post('/api/v1/locations/request')
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ name: 'PendingVille', companyId: op1CompanyId });
     expect(requested.status).toBe(201);
     expect(requested.body.data.status).toBe('PENDING');
     const id = requested.body.data.id;
-    const approve = await request(testApp()).post(`/api/v1/locations/${id}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    const approve = await request(testApp())
+      .post(`/api/v1/locations/${id}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(approve.status).toBe(200);
     expect(approve.body.data.status).toBe('APPROVED');
   });
 
   it('operator can request a new location', async () => {
-    const res = await request(testApp()).post('/api/v1/locations/request').set('Authorization', `Bearer ${op1Token}`).send({ name: 'NewStop', companyId: op1CompanyId });
+    const res = await request(testApp())
+      .post('/api/v1/locations/request')
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ name: 'NewStop', companyId: op1CompanyId });
     expect(res.status).toBe(201);
     expect(res.body.data.status).toBe('PENDING');
   });
 
   it('vehicle creation requires approved company', async () => {
     // unapproved company (create new draft)
-    const draft = await request(testApp()).post('/api/v1/companies').set('Authorization', `Bearer ${op1Token}`).send({ name: 'Draft Co' });
+    const draft = await request(testApp())
+      .post('/api/v1/companies')
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ name: 'Draft Co' });
     const draftId = draft.body.data.id;
-    const res = await request(testApp()).post(`/api/v1/companies/${draftId}/vehicles`).set('Authorization', `Bearer ${op1Token}`).send({ registrationNumber: 'KXX 1', capacity: 4 });
-    expect(res.status).toBe(422);
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${draftId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ registrationNumber: 'KXX 1', capacity: 4 });
+    // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
+    expect(res.status).toBe(403);
+    expect(String(res.body?.error?.message || '')).toContain('approved');
   });
 
   it('vehicle creation succeeds for approved company', async () => {
-    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`).send({ registrationNumber: 'KAA 1', capacity: 4 });
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ registrationNumber: 'KAA 1', capacity: 4 });
     expect(res.status).toBe(201);
   });
 
   it('seat layout capacity must match seat count', async () => {
-    const v = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`).send({ registrationNumber: 'KBB 2', capacity: 4 });
+    const v = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ registrationNumber: 'KBB 2', capacity: 4 });
     const vehicleId = v.body.data.id;
-    const bad = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`).send({ name: 'Bad', capacity: 4, layout: { seats: [{ id: 's1', label: '1' }] }, vehicleId });
+    const bad = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ name: 'Bad', capacity: 4, layout: { seats: [{ id: 's1', label: '1' }] }, vehicleId });
     expect(bad.status).toBe(400);
-    const good = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`).send({ name: 'Good', capacity: 2, layout: { seats: [{ id: 's1', label: '1' }, { id: 's2', label: '2' }] }, vehicleId });
+    const good = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({
+        name: 'Good',
+        capacity: 2,
+        layout: {
+          seats: [
+            { id: 's1', label: '1' },
+            { id: 's2', label: '2' },
+          ],
+        },
+        vehicleId,
+      });
     expect(good.status).toBe(201);
   });
 
   it('route requires stops and approval before publish', async () => {
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const origin = locs.body.data[0].id;
     const dest = locs.body.data[1].id;
-    const route = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`).send({ originLocationId: origin, destinationLocationId: dest });
+    const route = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ originLocationId: origin, destinationLocationId: dest });
     expect(route.status).toBe(201);
     const routeId = route.body.data.id;
     // add stops
-    await request(testApp()).post(`/api/v1/routes/${routeId}/stops`).set('Authorization', `Bearer ${op1Token}`).send({ locationId: origin, sequence: 1 });
-    await request(testApp()).post(`/api/v1/routes/${routeId}/stops`).set('Authorization', `Bearer ${op1Token}`).send({ locationId: dest, sequence: 2 });
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/stops`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ locationId: origin, sequence: 1 });
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/stops`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ locationId: dest, sequence: 2 });
     // submit + approve
-    await request(testApp()).post(`/api/v1/routes/${routeId}/submit`).set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp()).post(`/api/v1/routes/${routeId}/review`).set('Authorization', `Bearer ${adminToken}`);
-    const appr = await request(testApp()).post(`/api/v1/routes/${routeId}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/submit`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const appr = await request(testApp())
+      .post(`/api/v1/routes/${routeId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(appr.status).toBe(200);
     expect(appr.body.data.status).toBe('APPROVED');
   });
 
   it('fare requires approval before trip', async () => {
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const origin = locs.body.data[0].id;
     const dest = locs.body.data[1].id;
-    const routes = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`);
+    const routes = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const routeId = routes.body.data[0].id;
-    const fare = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op1Token}`).send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: 1000 });
+    const fare = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/fares`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: 1000 });
     expect(fare.status).toBe(201);
     const fareId = fare.body.data.id;
-    await request(testApp()).post(`/api/v1/fares/${fareId}/submit`).set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp()).post(`/api/v1/fares/${fareId}/review`).set('Authorization', `Bearer ${adminToken}`);
-    const appr = await request(testApp()).post(`/api/v1/fares/${fareId}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/fares/${fareId}/submit`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    await request(testApp())
+      .post(`/api/v1/fares/${fareId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const appr = await request(testApp())
+      .post(`/api/v1/fares/${fareId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(appr.status).toBe(200);
   });
 
   it('trip creation fails without approved fare (422)', async () => {
     // create a second route without fare
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const origin = locs.body.data[2].id;
     const dest = locs.body.data[3].id;
-    const route = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`).send({ originLocationId: origin, destinationLocationId: dest });
+    const route = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ originLocationId: origin, destinationLocationId: dest });
     const routeId = route.body.data.id;
-    await request(testApp()).post(`/api/v1/routes/${routeId}/stops`).set('Authorization', `Bearer ${op1Token}`).send({ locationId: origin, sequence: 1 });
-    await request(testApp()).post(`/api/v1/routes/${routeId}/stops`).set('Authorization', `Bearer ${op1Token}`).send({ locationId: dest, sequence: 2 });
-    await request(testApp()).post(`/api/v1/routes/${routeId}/submit`).set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp()).post(`/api/v1/routes/${routeId}/review`).set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp()).post(`/api/v1/routes/${routeId}/approve`).set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/stops`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ locationId: origin, sequence: 1 });
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/stops`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ locationId: dest, sequence: 2 });
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/submit`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`);
 
-    const vehicles = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`);
-    const layouts = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`);
-    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/trips`).set('Authorization', `Bearer ${op1Token}`).send({
-      routeId,
-      vehicleId: vehicles.body.data[0].id,
-      seatLayoutId: layouts.body.data[0].id,
-      departureAt: new Date(Date.now() + 86400000).toISOString(),
-    });
+    const vehicles = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    const layouts = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/trips`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({
+        routeId,
+        vehicleId: vehicles.body.data[0].id,
+        seatLayoutId: layouts.body.data[0].id,
+        departureAt: new Date(Date.now() + 86400000).toISOString(),
+      });
     expect(res.status).toBe(422);
   });
 
   it('trip creation succeeds with approved route + fare', async () => {
-    const fares = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op1Token}`);
+    const fares = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/fares`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const approvedFare = fares.body.data.find((f: { status: string }) => f.status === 'APPROVED');
-    const vehicles = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`);
-    const layouts = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`);
-    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/trips`).set('Authorization', `Bearer ${op1Token}`).send({
-      routeId: approvedFare.routeId,
-      vehicleId: vehicles.body.data[0].id,
-      seatLayoutId: layouts.body.data[0].id,
-      departureAt: new Date(Date.now() + 2 * 86400000).toISOString(),
-    });
+    const vehicles = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    const layouts = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/trips`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({
+        routeId: approvedFare.routeId,
+        vehicleId: vehicles.body.data[0].id,
+        seatLayoutId: layouts.body.data[0].id,
+        departureAt: new Date(Date.now() + 2 * 86400000).toISOString(),
+      });
     expect(res.status).toBe(201);
   });
 
   it('vehicle double-booking returns 409', async () => {
-    const fares = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op1Token}`);
+    const fares = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/fares`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const approvedFare = fares.body.data.find((f: { status: string }) => f.status === 'APPROVED');
-    const vehicles = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`);
-    const layouts = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`);
+    const vehicles = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    const layouts = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const dep = new Date(Date.now() + 3 * 86400000);
     dep.setHours(8, 0, 0, 0);
-    const first = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/trips`).set('Authorization', `Bearer ${op1Token}`).send({
-      routeId: approvedFare.routeId,
-      vehicleId: vehicles.body.data[0].id,
-      seatLayoutId: layouts.body.data[0].id,
-      departureAt: dep.toISOString(),
-    });
+    const first = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/trips`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({
+        routeId: approvedFare.routeId,
+        vehicleId: vehicles.body.data[0].id,
+        seatLayoutId: layouts.body.data[0].id,
+        departureAt: dep.toISOString(),
+      });
     expect(first.status).toBe(201);
-    const second = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/trips`).set('Authorization', `Bearer ${op1Token}`).send({
-      routeId: approvedFare.routeId,
-      vehicleId: vehicles.body.data[0].id,
-      seatLayoutId: layouts.body.data[0].id,
-      departureAt: dep.toISOString(),
-    });
+    const second = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/trips`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({
+        routeId: approvedFare.routeId,
+        vehicleId: vehicles.body.data[0].id,
+        seatLayoutId: layouts.body.data[0].id,
+        departureAt: dep.toISOString(),
+      });
     expect(second.status).toBe(409);
   });
 
   it('company isolation: op2 cannot see op1 vehicles', async () => {
-    const res = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op2Token}`);
+    const res = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op2Token}`);
     expect(res.status).toBe(403);
   });
 
   it('company isolation: op2 cannot see op1 routes', async () => {
-    const res = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op2Token}`);
+    const res = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op2Token}`);
     expect(res.status).toBe(403);
   });
 
   it('company isolation: op2 cannot see op1 trips', async () => {
-    const res = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/trips`).set('Authorization', `Bearer ${op2Token}`);
+    const res = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/trips`)
+      .set('Authorization', `Bearer ${op2Token}`);
     expect(res.status).toBe(403);
   });
 
   it('company isolation: op2 cannot see op1 fares', async () => {
-    const res = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op2Token}`);
+    const res = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/fares`)
+      .set('Authorization', `Bearer ${op2Token}`);
     expect(res.status).toBe(403);
   });
 
   it('route approval requires admin (operator gets 403)', async () => {
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const origin = locs.body.data[4].id;
     const dest = locs.body.data[5].id;
-    const route = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`).send({ originLocationId: origin, destinationLocationId: dest });
+    const route = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ originLocationId: origin, destinationLocationId: dest });
     const routeId = route.body.data.id;
-    await request(testApp()).post(`/api/v1/routes/${routeId}/stops`).set('Authorization', `Bearer ${op1Token}`).send({ locationId: origin, sequence: 1 });
-    await request(testApp()).post(`/api/v1/routes/${routeId}/stops`).set('Authorization', `Bearer ${op1Token}`).send({ locationId: dest, sequence: 2 });
-    await request(testApp()).post(`/api/v1/routes/${routeId}/submit`).set('Authorization', `Bearer ${op1Token}`);
-    const res = await request(testApp()).post(`/api/v1/routes/${routeId}/approve`).set('Authorization', `Bearer ${op1Token}`);
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/stops`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ locationId: origin, sequence: 1 });
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/stops`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ locationId: dest, sequence: 2 });
+    await request(testApp())
+      .post(`/api/v1/routes/${routeId}/submit`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    const res = await request(testApp())
+      .post(`/api/v1/routes/${routeId}/approve`)
+      .set('Authorization', `Bearer ${op1Token}`);
     expect(res.status).toBe(403);
   });
 
   it('fare rejection by admin', async () => {
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const origin = locs.body.data[6].id;
     const dest = locs.body.data[7].id;
-    const routes = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`);
+    const routes = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const routeId = routes.body.data[0].id;
-    const fare = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op1Token}`).send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: 500 });
+    const fare = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/fares`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: 500 });
     const fareId = fare.body.data.id;
-    await request(testApp()).post(`/api/v1/fares/${fareId}/submit`).set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp()).post(`/api/v1/fares/${fareId}/review`).set('Authorization', `Bearer ${adminToken}`);
-    const rej = await request(testApp()).post(`/api/v1/fares/${fareId}/reject`).set('Authorization', `Bearer ${adminToken}`);
+    await request(testApp())
+      .post(`/api/v1/fares/${fareId}/submit`)
+      .set('Authorization', `Bearer ${op1Token}`);
+    await request(testApp())
+      .post(`/api/v1/fares/${fareId}/review`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    const rej = await request(testApp())
+      .post(`/api/v1/fares/${fareId}/reject`)
+      .set('Authorization', `Bearer ${adminToken}`);
     expect(rej.status).toBe(200);
     expect(rej.body.data.status).toBe('REJECTED');
   });
 
   it('seat layout preserves seat labels', async () => {
-    const v = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/vehicles`).set('Authorization', `Bearer ${op1Token}`).send({ registrationNumber: 'KCC 9', capacity: 2 });
+    const v = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ registrationNumber: 'KCC 9', capacity: 2 });
     const vehicleId = v.body.data.id;
-    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`).send({ name: 'Labelled', capacity: 2, layout: { seats: [{ id: 's1', label: '1A' }, { id: 's2', label: '1B' }] }, vehicleId });
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({
+        name: 'Labelled',
+        capacity: 2,
+        layout: {
+          seats: [
+            { id: 's1', label: '1A' },
+            { id: 's2', label: '1B' },
+          ],
+        },
+        vehicleId,
+      });
     expect(res.status).toBe(201);
-    const layouts = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/seat-layouts`).set('Authorization', `Bearer ${op1Token}`);
+    const layouts = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/seat-layouts`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const created = layouts.body.data.find((l: { name: string }) => l.name === 'Labelled');
     expect(created).toBeDefined();
     expect(created.layout.seats[0].label).toBe('1A');
@@ -290,19 +507,31 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
   });
 
   it('route creation rejects origin equal to destination (400)', async () => {
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const locId = locs.body.data[0].id;
-    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`).send({ originLocationId: locId, destinationLocationId: locId });
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ originLocationId: locId, destinationLocationId: locId });
     expect(res.status).toBe(400);
   });
 
   it('fare creation rejects non-positive amount (400)', async () => {
-    const locs = await request(testApp()).get('/api/v1/locations').set('Authorization', `Bearer ${adminToken}`);
+    const locs = await request(testApp())
+      .get('/api/v1/locations')
+      .set('Authorization', `Bearer ${adminToken}`);
     const origin = locs.body.data[0].id;
     const dest = locs.body.data[1].id;
-    const routes = await request(testApp()).get(`/api/v1/companies/${op1CompanyId}/routes`).set('Authorization', `Bearer ${op1Token}`);
+    const routes = await request(testApp())
+      .get(`/api/v1/companies/${op1CompanyId}/routes`)
+      .set('Authorization', `Bearer ${op1Token}`);
     const routeId = routes.body.data[0].id;
-    const res = await request(testApp()).post(`/api/v1/companies/${op1CompanyId}/fares`).set('Authorization', `Bearer ${op1Token}`).send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: -100 });
+    const res = await request(testApp())
+      .post(`/api/v1/companies/${op1CompanyId}/fares`)
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ routeId, originLocationId: origin, destinationLocationId: dest, amount: -100 });
     expect(res.status).toBe(400);
   });
 });

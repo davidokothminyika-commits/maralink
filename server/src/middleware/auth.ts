@@ -32,47 +32,23 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps) {
   return async (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
-      return next(
-        new AppError(
-          ERROR_CODES.UNAUTHORIZED,
-          'Authentication is required',
-          401,
-        ),
-      );
+      return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Authentication is required', 401));
     }
 
     const token = header.slice(7);
     if (!token) {
-      return next(
-        new AppError(
-          ERROR_CODES.UNAUTHORIZED,
-          'Authentication is required',
-          401,
-        ),
-      );
+      return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Authentication is required', 401));
     }
 
     const payload = await verifyAccessToken(token, deps.authSecret);
     if (!payload) {
-      return next(
-        new AppError(
-          ERROR_CODES.UNAUTHORIZED,
-          'Invalid or expired credentials',
-          401,
-        ),
-      );
+      return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid or expired credentials', 401));
     }
 
     const sessionId = payload.sid ?? payload.sub;
     const session = await sessionService.findSession(sessionId);
     if (!session || session.revoked) {
-      return next(
-        new AppError(
-          ERROR_CODES.UNAUTHORIZED,
-          'Session is no longer active',
-          401,
-        ),
-      );
+      return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Session is no longer active', 401));
     }
 
     const permissions = await sessionService.getPermissionsForRole(session.role);
@@ -118,11 +94,7 @@ export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
       const context = req.auth;
       if (!context || !context.isAdmin) {
         return next(
-          new AppError(
-            ERROR_CODES.FORBIDDEN,
-            'Admin access requires an admin session',
-            403,
-          ),
+          new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403),
         );
       }
       next();

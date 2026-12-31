@@ -11,7 +11,11 @@ const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
 
 function testApp() {
-  return createApp({ logger: silentLogger, authSecret: TEST_AUTH_SECRET, otpProvider: new MockOtpProvider() });
+  return createApp({
+    logger: silentLogger,
+    authSecret: TEST_AUTH_SECRET,
+    otpProvider: new MockOtpProvider(),
+  });
 }
 
 describe('admin API access control', () => {
@@ -32,8 +36,14 @@ describe('admin API access control', () => {
 
   beforeEach(async () => {
     // Admin user + assignment.
-    async function ensureAssignment(userId: string, companyId: string, roleId: string): Promise<void> {
-      const existing = await prisma.staffAssignment.findFirst({ where: { userId, companyId, roleId, officeId: null } });
+    async function ensureAssignment(
+      userId: string,
+      companyId: string,
+      roleId: string,
+    ): Promise<void> {
+      const existing = await prisma.staffAssignment.findFirst({
+        where: { userId, companyId, roleId, officeId: null },
+      });
       if (existing) {
         await prisma.staffAssignment.update({ where: { id: existing.id }, data: { active: true } });
       } else {
@@ -48,7 +58,9 @@ describe('admin API access control', () => {
     });
     let maralink = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!maralink) {
-      maralink = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' } });
+      maralink = await prisma.company.create({
+        data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
+      });
     }
     const adminRole = await prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
     await ensureAssignment(adminUser.id, maralink.id, adminRole.id);
@@ -68,7 +80,9 @@ describe('admin API access control', () => {
     });
     let opCompany = await prisma.company.findFirst({ where: { name: 'OpCo' } });
     if (!opCompany) {
-      opCompany = await prisma.company.create({ data: { name: 'OpCo', status: 'APPROVED', isMaralink: false } });
+      opCompany = await prisma.company.create({
+        data: { name: 'OpCo', status: 'APPROVED', isMaralink: false },
+      });
     }
     const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
     await ensureAssignment(operatorUser.id, opCompany.id, opRole.id);
@@ -100,17 +114,23 @@ describe('admin API access control', () => {
   });
 
   it('admin can access admin users endpoint', async () => {
-    const res = await request(testApp()).get('/api/v1/admin/users').set('Authorization', `Bearer ${adminAccessToken}`);
+    const res = await request(testApp())
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${adminAccessToken}`);
     expect(res.status).toBe(200);
   });
 
   it('passenger cannot access admin users endpoint', async () => {
-    const res = await request(testApp()).get('/api/v1/admin/users').set('Authorization', `Bearer ${passengerAccessToken}`);
+    const res = await request(testApp())
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${passengerAccessToken}`);
     expect(res.status).toBe(403);
   });
 
   it('operator cannot access admin users endpoint', async () => {
-    const res = await request(testApp()).get('/api/v1/admin/users').set('Authorization', `Bearer ${operatorAccessToken}`);
+    const res = await request(testApp())
+      .get('/api/v1/admin/users')
+      .set('Authorization', `Bearer ${operatorAccessToken}`);
     expect(res.status).toBe(403);
   });
 

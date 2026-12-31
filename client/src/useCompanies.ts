@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useAuth } from './auth';
+import { hasPermission } from './access';
 
 export function useCompanies() {
   const { user } = useAuth();
@@ -11,8 +12,14 @@ export function useCompanies() {
   const [error, setError] = useState<string | null>(null);
 
   const isPlatform = false;
+  const canList = hasPermission(user, 'operator:read');
 
   async function load() {
+    if (!canList) {
+      setCompanies([]);
+      setSelectedId('');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -42,10 +49,19 @@ export function useCompanies() {
       setLoading(false);
       return;
     }
-    load();
-  }, [user?.id, user?.userId, user?.companyId, user?.role]);
+    void load();
+  }, [user?.userId, user?.companyId, user?.role, canList]);
 
   const selectedCompany = companies.find((c: any) => c.id === selectedId) ?? null;
 
-  return { companies, selectedId, setSelectedId, selectedCompany, isPlatform, loading, error, reload: load };
+  return {
+    companies,
+    selectedId,
+    setSelectedId,
+    selectedCompany,
+    isPlatform,
+    loading,
+    error,
+    reload: load,
+  };
 }

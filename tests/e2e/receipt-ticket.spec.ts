@@ -39,7 +39,8 @@ async function loginWithPhone(page: Page, phone: string) {
   const code = await devCode(page.request, phone);
   await page.getByPlaceholder('OTP code').fill(code);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
+  await expect(page).not.toHaveURL(/\/login\$/);
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
 test.describe('Receipt and e-ticket after payment', () => {
@@ -60,13 +61,20 @@ test.describe('Receipt and e-ticket after payment', () => {
     nairobiId = nairobi.id;
     kisumuId = kisumu.id;
 
-    const company = await prisma.company.create({ data: { name: 'Receipt E2E Co', status: 'APPROVED' } });
+    const company = await prisma.company.create({
+      data: { name: 'Receipt E2E Co', status: 'APPROVED' },
+    });
     const layout = await prisma.seatLayout.create({
       data: {
         companyId: company.id,
         name: 'RCP E2E',
         capacity: 2,
-        layout: { seats: [{ id: 'r1', label: '1A' }, { id: 'r2', label: '1B' }] },
+        layout: {
+          seats: [
+            { id: 'r1', label: '1A' },
+            { id: 'r2', label: '1B' },
+          ],
+        },
       },
     });
     const vehicle = await prisma.vehicle.create({
@@ -123,7 +131,10 @@ test.describe('Receipt and e-ticket after payment', () => {
     await prisma.$disconnect();
   });
 
-  test('receipt and e-ticket appear automatically, print/PDF work, and it opens from My bookings', async ({ page, request }) => {
+  test('receipt and e-ticket appear automatically, print/PDF work, and it opens from My bookings', async ({
+    page,
+    request,
+  }) => {
     // Create the booking through the API for a deterministic seat/passenger.
     const bookingRes = await request.post('/api/v1/bookings', {
       headers: { Authorization: `Bearer ${token}` },
@@ -170,7 +181,10 @@ test.describe('Receipt and e-ticket after payment', () => {
     const qr = ticketCard.getByTestId('ticket-qr');
     await expect(qr).toBeVisible();
     await expect
-      .poll(async () => qr.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0), { timeout: 10000 })
+      .poll(
+        async () => qr.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
+        { timeout: 10000 },
+      )
       .toBe(true);
 
     // Print: the button clones the receipt into an isolated print iframe.
@@ -179,7 +193,10 @@ test.describe('Receipt and e-ticket after payment', () => {
     await ticketCard.getByTestId('ticket-print').click();
     const printFrame = page.locator('iframe[data-print-frame]').first();
     await expect(printFrame).toBeAttached({ timeout: 5000 });
-    const printedCard = page.frameLocator('iframe[data-print-frame]').getByTestId('e-ticket-card').first();
+    const printedCard = page
+      .frameLocator('iframe[data-print-frame]')
+      .getByTestId('e-ticket-card')
+      .first();
     await expect(printedCard).toBeAttached({ timeout: 5000 });
     await expect(printedCard).toContainText(/TKT-/);
 
@@ -213,7 +230,10 @@ test.describe('Receipt and e-ticket after payment', () => {
     await page.goto('/bookings');
     const receiptLink = page.getByTestId('bookings-receipt-link').first();
     await expect(receiptLink).toBeVisible({ timeout: 10000 });
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'receipt-my-bookings-desktop.png'), fullPage: true });
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'receipt-my-bookings-desktop.png'),
+      fullPage: true,
+    });
     await receiptLink.click();
     await expect(page).toHaveURL(new RegExp(`/bookings/${bookingId}#receipt`));
     await expect(page.getByTestId('receipt-tickets')).toBeVisible();

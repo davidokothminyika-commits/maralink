@@ -23,13 +23,7 @@ export function requirePermission(permission: string): RequestHandler {
   return (req, res, next) => {
     const context = req.auth;
     if (!context) {
-      return next(
-        new AppError(
-          ERROR_CODES.UNAUTHORIZED,
-          'Authentication is required',
-          401,
-        ),
-      );
+      return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Authentication is required', 401));
     }
 
     if (!context.permissions.includes(permission)) {

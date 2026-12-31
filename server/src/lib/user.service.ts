@@ -136,7 +136,9 @@ const userSelectFields: Prisma.UserSelect = {
   lastSignedInAt: true,
 };
 
-function toUserRecord(user: Prisma.UserGetPayload<{ select: typeof userSelectFields }>): UserRecord {
+function toUserRecord(
+  user: Prisma.UserGetPayload<{ select: typeof userSelectFields }>,
+): UserRecord {
   return {
     id: user.id,
     phone: user.phone ?? undefined,

@@ -18,22 +18,41 @@ export default function LoginPage() {
   const [devCode, setDevCode] = useState<string | null>(null);
 
   async function requestOtp() {
-    setLoading(true); setMsg('');
+    setLoading(true);
+    setMsg('');
     try {
       await api('/admin/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) });
       setStep('verify');
-      try { const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(phone)}`); setDevCode(d?.code ?? null); } catch { setDevCode(null); }
-    } catch (e: any) { setMsg(e.message); }
-    finally { setLoading(false); }
+      try {
+        const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
+        setDevCode(d?.code ?? null);
+      } catch {
+        setDevCode(null);
+      }
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function doLogin() {
-    setLoading(true); setMsg('');
+    setLoading(true);
+    setMsg('');
     try {
-      const data = await login(phone, code, useRecovery ? undefined : totpCode, useRecovery ? recoveryCode : undefined);
-      if (data?.totpSetupRequired) nav('/totp/setup'); else nav('/');
-    } catch (e: any) { setMsg(e.message); }
-    finally { setLoading(false); }
+      const data = await login(
+        phone,
+        code,
+        useRecovery ? undefined : totpCode,
+        useRecovery ? recoveryCode : undefined,
+      );
+      if (data?.totpSetupRequired) nav('/totp/setup');
+      else nav('/');
+    } catch (e: any) {
+      setMsg(e.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -41,24 +60,60 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold">Admin Login</h1>
       {step === 'request' ? (
         <>
-          <input className="w-full rounded border p-2" placeholder="Phone (+254...)" value={phone} onChange={e => setPhone(e.target.value)} />
-          <button onClick={requestOtp} disabled={loading} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{loading ? 'Sending...' : 'Request OTP'}</button>
+          <input
+            className="w-full rounded border p-2"
+            placeholder="Phone (+254...)"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <button
+            onClick={requestOtp}
+            disabled={loading}
+            className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
+          >
+            {loading ? 'Sending...' : 'Request OTP'}
+          </button>
         </>
       ) : (
         <>
           <p className="text-sm text-muted">Enter the code sent to {phone}</p>
           {devCode && <p className="text-sm text-accent">Dev OTP: {devCode}</p>}
-          <input className="w-full rounded border p-2" placeholder="OTP code" value={code} onChange={e => setCode(e.target.value)} />
+          <input
+            className="w-full rounded border p-2"
+            placeholder="OTP code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={useRecovery} onChange={e => setUseRecovery(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={useRecovery}
+              onChange={(e) => setUseRecovery(e.target.checked)}
+            />
             Use a recovery code instead of TOTP
           </label>
           {useRecovery ? (
-            <input className="w-full rounded border p-2" placeholder="Recovery code" value={recoveryCode} onChange={e => setRecoveryCode(e.target.value)} />
+            <input
+              className="w-full rounded border p-2"
+              placeholder="Recovery code"
+              value={recoveryCode}
+              onChange={(e) => setRecoveryCode(e.target.value)}
+            />
           ) : (
-            <input className="w-full rounded border p-2" placeholder="Authenticator code" value={totpCode} onChange={e => setTotpCode(e.target.value)} />
+            <input
+              className="w-full rounded border p-2"
+              placeholder="Authenticator code"
+              value={totpCode}
+              onChange={(e) => setTotpCode(e.target.value)}
+            />
           )}
-          <button onClick={doLogin} disabled={loading} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{loading ? 'Signing in...' : 'Login'}</button>
+          <button
+            onClick={doLogin}
+            disabled={loading}
+            className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
+          >
+            {loading ? 'Signing in...' : 'Login'}
+          </button>
         </>
       )}
       {msg && <p className="text-sm text-red-600">{msg}</p>}

@@ -332,7 +332,10 @@ describe('DarajaPaymentProvider', () => {
         oauthCalls += 1;
         // First token lives 1s, which is inside the 60s refresh margin, so it
         // is treated as expired immediately; later tokens are valid an hour.
-        return jsonResponse({ access_token: `token-${oauthCalls}`, expires_in: oauthCalls === 1 ? 1 : 3599 });
+        return jsonResponse({
+          access_token: `token-${oauthCalls}`,
+          expires_in: oauthCalls === 1 ? 1 : 3599,
+        });
       }
       if (url.includes('/mpesa/stkpushquery/v1/query')) {
         return jsonResponse({ ResultCode: '0', ResultDesc: 'ok' });
@@ -348,10 +351,15 @@ describe('DarajaPaymentProvider', () => {
   it('sends the STK push phone as digits-only MSISDN without a leading plus', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     installFetch((url, init) => {
-      if (url.includes('/oauth/v1/generate')) return jsonResponse({ access_token: 'fake-access-token' });
+      if (url.includes('/oauth/v1/generate'))
+        return jsonResponse({ access_token: 'fake-access-token' });
       if (url.includes('/mpesa/stkpush/v1/processrequest')) {
         if (init?.body) bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
-        return jsonResponse({ MerchantRequestID: 'm-1', CheckoutRequestID: 'ws_1', ResponseCode: '0' });
+        return jsonResponse({
+          MerchantRequestID: 'm-1',
+          CheckoutRequestID: 'ws_1',
+          ResponseCode: '0',
+        });
       }
       throw new Error(`unexpected url ${url}`);
     });
@@ -374,9 +382,13 @@ describe('DarajaPaymentProvider', () => {
 
   it('treats ResultCode 4999 "still under processing" as indeterminate', async () => {
     installFetch((url) => {
-      if (url.includes('/oauth/v1/generate')) return jsonResponse({ access_token: 'fake-access-token' });
+      if (url.includes('/oauth/v1/generate'))
+        return jsonResponse({ access_token: 'fake-access-token' });
       if (url.includes('/mpesa/stkpushquery/v1/query')) {
-        return jsonResponse({ ResultCode: 4999, ResultDesc: 'The transaction is still under processing' });
+        return jsonResponse({
+          ResultCode: 4999,
+          ResultDesc: 'The transaction is still under processing',
+        });
       }
       throw new Error(`unexpected url ${url}`);
     });
@@ -388,7 +400,8 @@ describe('DarajaPaymentProvider', () => {
 
   it('treats a processing description with an unknown code as indeterminate', async () => {
     installFetch((url) => {
-      if (url.includes('/oauth/v1/generate')) return jsonResponse({ access_token: 'fake-access-token' });
+      if (url.includes('/oauth/v1/generate'))
+        return jsonResponse({ access_token: 'fake-access-token' });
       if (url.includes('/mpesa/stkpushquery/v1/query')) {
         return jsonResponse({ ResultCode: '9999', ResultDesc: 'Transaction is still processing' });
       }

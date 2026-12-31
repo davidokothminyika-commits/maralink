@@ -22,8 +22,13 @@ test.beforeEach(async () => {
 });
 
 test.describe('Admin app approvals', () => {
-  test('admin approves company, document, route, fare and location screens', async ({ page, request }) => {
-    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: APPROVAL_ADMIN_PHONE } });
+  test('admin approves company, document, route, fare and location screens', async ({
+    page,
+    request,
+  }) => {
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
+      data: { phone: APPROVAL_ADMIN_PHONE },
+    });
     expect(bootstrap.ok()).toBeTruthy();
 
     const prisma = createTestPrisma();
@@ -31,7 +36,11 @@ test.describe('Admin app approvals', () => {
       const nairobi = await prisma.location.findFirstOrThrow({ where: { name: 'Nairobi' } });
       const kisumu = await prisma.location.findFirstOrThrow({ where: { name: 'Kisumu' } });
       const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
-      const operator = await prisma.user.upsert({ where: { phone: OPERATOR_PHONE }, update: { status: 'ACTIVE' }, create: { phone: OPERATOR_PHONE, status: 'ACTIVE' } });
+      const operator = await prisma.user.upsert({
+        where: { phone: OPERATOR_PHONE },
+        update: { status: 'ACTIVE' },
+        create: { phone: OPERATOR_PHONE, status: 'ACTIVE' },
+      });
       const company = await prisma.company.create({
         data: {
           name: APPROVAL_COMPANY,
@@ -85,7 +94,12 @@ test.describe('Admin app approvals', () => {
         },
       });
       await prisma.location.create({
-        data: { name: APPROVAL_LOCATION, status: 'PENDING', requestedByCompanyId: company.id, requestedByUserId: operator.id },
+        data: {
+          name: APPROVAL_LOCATION,
+          status: 'PENDING',
+          requestedByCompanyId: company.id,
+          requestedByUserId: operator.id,
+        },
       });
     } finally {
       await prisma.$disconnect();
@@ -172,7 +186,9 @@ test.describe('Admin app approvals', () => {
 
 test.describe('Admin authenticator recovery codes', () => {
   test('a recovery code logs in once and cannot be reused', async ({ page, request }) => {
-    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: RECOVERY_ADMIN_PHONE } });
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
+      data: { phone: RECOVERY_ADMIN_PHONE },
+    });
     expect(bootstrap.ok()).toBeTruthy();
 
     const { recoveryCodes } = await loginAdminWithTotpSetup(page, RECOVERY_ADMIN_PHONE);
@@ -198,7 +214,9 @@ test.describe('Admin authenticator recovery codes', () => {
 
 test.describe('Admin authenticator lockout', () => {
   test('five failed TOTP attempts lock further TOTP login', async ({ page, request }) => {
-    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: LOCKOUT_ADMIN_PHONE } });
+    const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
+      data: { phone: LOCKOUT_ADMIN_PHONE },
+    });
     expect(bootstrap.ok()).toBeTruthy();
 
     const { secret } = await loginAdminWithTotpSetup(page, LOCKOUT_ADMIN_PHONE);

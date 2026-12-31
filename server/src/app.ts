@@ -11,7 +11,11 @@ import { createDevToolsRouter } from './routes/v1/dev-tools';
 import { createCorsMiddleware } from './middleware/cors';
 import { MockOtpProvider } from './lib/otp-provider';
 import { MockPaymentProvider, DarajaPaymentProvider } from './lib/payment-provider';
-import { deriveTicketSigningKey, loadManifestSigningPrivateKey, manifestPublicKeyBase64 } from './config/env';
+import {
+  deriveTicketSigningKey,
+  loadManifestSigningPrivateKey,
+  manifestPublicKeyBase64,
+} from './config/env';
 import { seedRolesAndPermissions } from './lib/seed-roles';
 import { seedInitialLocations } from './lib/seed-locations';
 
@@ -59,30 +63,49 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(createCorsMiddleware(options.allowedOrigins ?? DEFAULT_CORS_ORIGINS));
   app.use(express.json({ limit: '100kb' }));
 
-  const authSecret = options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8');
-  const devTotpKey = crypto.createHash('sha256').update('dev-totp-key-do-not-use-in-production', 'utf8').digest();
-  const totpEncryptionKey = options.totpEncryptionKey ?? (process.env.NODE_ENV === 'production' ? undefined : devTotpKey);
+  const authSecret =
+    options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8');
+  const devTotpKey = crypto
+    .createHash('sha256')
+    .update('dev-totp-key-do-not-use-in-production', 'utf8')
+    .digest();
+  const totpEncryptionKey =
+    options.totpEncryptionKey ?? (process.env.NODE_ENV === 'production' ? undefined : devTotpKey);
   if (!totpEncryptionKey) {
     throw new Error('TOTP_ENCRYPTION_KEY is required in production');
   }
 
-  const ticketSigningKey = options.ticketSigningKey ?? deriveTicketSigningKey(process.env.TICKET_SIGNING_KEY ?? '');
-  const manifestSigningPrivateKey = options.manifestSigningPrivateKey ?? loadManifestSigningPrivateKey(process.env.MANIFEST_SIGNING_PRIVATE_KEY ?? '');
-  const manifestPublicKey = options.manifestPublicKey ?? manifestPublicKeyBase64(manifestSigningPrivateKey);
+  const ticketSigningKey =
+    options.ticketSigningKey ?? deriveTicketSigningKey(process.env.TICKET_SIGNING_KEY ?? '');
+  const manifestSigningPrivateKey =
+    options.manifestSigningPrivateKey ??
+    loadManifestSigningPrivateKey(process.env.MANIFEST_SIGNING_PRIVATE_KEY ?? '');
+  const manifestPublicKey =
+    options.manifestPublicKey ?? manifestPublicKeyBase64(manifestSigningPrivateKey);
 
-  const hasDaraja = !!(process.env.DARAJA_CONSUMER_KEY && process.env.DARAJA_CONSUMER_SECRET && process.env.DARAJA_SHORTCODE && process.env.DARAJA_PASSKEY);
-  const paymentProvider = options.paymentProvider ?? (hasDaraja
-    ? new DarajaPaymentProvider({
-        consumerKey: process.env.DARAJA_CONSUMER_KEY ?? '',
-        consumerSecret: process.env.DARAJA_CONSUMER_SECRET ?? '',
-        shortcode: process.env.DARAJA_SHORTCODE ?? '',
-        passkey: process.env.DARAJA_PASSKEY ?? '',
-        callbackUrl: process.env.DARAJA_CALLBACK_URL ?? '',
-        environment: (process.env.DARAJA_ENVIRONMENT === 'production' ? 'production' : 'sandbox'),
-        logger,
-      })
-    : new MockPaymentProvider());
-  if (process.env.NODE_ENV === 'production' && (!process.env.TICKET_SIGNING_KEY || process.env.TICKET_SIGNING_KEY.length < 32)) {
+  const hasDaraja = !!(
+    process.env.DARAJA_CONSUMER_KEY &&
+    process.env.DARAJA_CONSUMER_SECRET &&
+    process.env.DARAJA_SHORTCODE &&
+    process.env.DARAJA_PASSKEY
+  );
+  const paymentProvider =
+    options.paymentProvider ??
+    (hasDaraja
+      ? new DarajaPaymentProvider({
+          consumerKey: process.env.DARAJA_CONSUMER_KEY ?? '',
+          consumerSecret: process.env.DARAJA_CONSUMER_SECRET ?? '',
+          shortcode: process.env.DARAJA_SHORTCODE ?? '',
+          passkey: process.env.DARAJA_PASSKEY ?? '',
+          callbackUrl: process.env.DARAJA_CALLBACK_URL ?? '',
+          environment: process.env.DARAJA_ENVIRONMENT === 'production' ? 'production' : 'sandbox',
+          logger,
+        })
+      : new MockPaymentProvider());
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (!process.env.TICKET_SIGNING_KEY || process.env.TICKET_SIGNING_KEY.length < 32)
+  ) {
     throw new Error('TICKET_SIGNING_KEY is required in production');
   }
   if (process.env.NODE_ENV === 'production' && paymentProvider instanceof MockPaymentProvider) {
@@ -92,7 +115,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
     throw new Error('MANIFEST_SIGNING_PRIVATE_KEY is required in production');
   }
 
-  const paymentCallbackSecret = options.paymentCallbackSecret ?? process.env.PAYMENT_CALLBACK_SECRET ?? '';
+  const paymentCallbackSecret =
+    options.paymentCallbackSecret ?? process.env.PAYMENT_CALLBACK_SECRET ?? '';
   if (process.env.NODE_ENV === 'production' && paymentCallbackSecret.length < 32) {
     throw new Error('PAYMENT_CALLBACK_SECRET (at least 32 characters) is required in production');
   }
@@ -110,26 +134,35 @@ export function createApp(options: CreateAppOptions = {}): Express {
     paymentProvider,
     callbackSecret: paymentCallbackSecret,
     offlineBoardingEnabled: options.offlineBoardingEnabled === true,
-    getBoardingRealtime: () => (app.locals.boardingRealtime as import('./lib/boarding-realtime').BoardingRealtime | undefined) ?? undefined,
+    getBoardingRealtime: () =>
+      (app.locals.boardingRealtime as
+        import('./lib/boarding-realtime').BoardingRealtime | undefined) ?? undefined,
   });
 
   const devToolsEnabled =
-    process.env.NODE_ENV === 'development' &&
-    process.env.ENABLE_DEV_TOOLS === 'true';
+    process.env.NODE_ENV === 'development' && process.env.ENABLE_DEV_TOOLS === 'true';
 
   if (devToolsEnabled) {
-    v1.use('/dev', (req, res, next) => {
-      const ip = req.ip || req.socket.remoteAddress || '';
-      const isLocal =
-        ip === '127.0.0.1' ||
-        ip === '::1' ||
-        ip === '::ffff:127.0.0.1' ||
-        req.hostname === 'localhost';
-      if (!isLocal) {
-        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
-      }
-      next();
-    }, createDevToolsRouter({ prisma, authSecret: options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8') }));
+    v1.use(
+      '/dev',
+      (req, res, next) => {
+        const ip = req.ip || req.socket.remoteAddress || '';
+        const isLocal =
+          ip === '127.0.0.1' ||
+          ip === '::1' ||
+          ip === '::ffff:127.0.0.1' ||
+          req.hostname === 'localhost';
+        if (!isLocal) {
+          return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
+        }
+        next();
+      },
+      createDevToolsRouter({
+        prisma,
+        authSecret:
+          options.authSecret ?? Buffer.from('dev-secret-do-not-use-in-production', 'utf-8'),
+      }),
+    );
   }
 
   app.use(API_BASE_PATH, v1);

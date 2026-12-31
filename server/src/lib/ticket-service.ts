@@ -30,7 +30,10 @@ export async function issueTicketsForBooking(
   for (const leg of booking.legs) {
     for (const allocation of leg.allocations) {
       const existing = await tx.ticket.findFirst({
-        where: { bookingLegId: leg.id, bookingPassengerId: allocation.bookingPassengerId ?? undefined },
+        where: {
+          bookingLegId: leg.id,
+          bookingPassengerId: allocation.bookingPassengerId ?? undefined,
+        },
       });
       if (existing) {
         issued.push({ id: existing.id, reference: existing.reference });
@@ -54,7 +57,10 @@ export async function issueTicketsForBooking(
         // Concurrent issuance: reuse the existing ticket for this leg/passenger.
         if (err?.code === 'P2002') {
           const existingTicket = await tx.ticket.findFirst({
-            where: { bookingLegId: leg.id, bookingPassengerId: allocation.bookingPassengerId ?? undefined },
+            where: {
+              bookingLegId: leg.id,
+              bookingPassengerId: allocation.bookingPassengerId ?? undefined,
+            },
           });
           if (existingTicket) {
             issued.push({ id: existingTicket.id, reference: existingTicket.reference });
@@ -100,7 +106,8 @@ export async function verifyTicket(
   if (!ticket) return { valid: false, reason: 'NOT_FOUND' };
   if (ticket.qrPayload !== token) return { valid: false, reason: 'TOKEN_MISMATCH' };
   if (ticket.status !== 'ACTIVE') return { valid: false, reason: ticket.status };
-  if (ticket.booking.status !== 'CONFIRMED') return { valid: false, reason: 'BOOKING_NOT_CONFIRMED' };
+  if (ticket.booking.status !== 'CONFIRMED')
+    return { valid: false, reason: 'BOOKING_NOT_CONFIRMED' };
   return { valid: true, ticket };
 }
 
@@ -111,12 +118,20 @@ export function buildTicketPdf(ticket: any, booking: any, leg: any): Buffer {
   const allocation =
     (leg?.allocations ?? []).find((a: any) => a.bookingPassengerId === ticket.bookingPassengerId) ??
     (leg?.allocations ?? [])[0];
-  const payment = (booking.payments ?? []).find((p: any) => p.status === 'SUCCEEDED') ?? (booking.payments ?? [])[0];
-  const from = leg?.boardingLocation?.name ?? leg?.boardingLocationName ?? leg?.boardingLocationId ?? '';
-  const to = leg?.alightingLocation?.name ?? leg?.alightingLocationName ?? leg?.alightingLocationId ?? '';
+  const payment =
+    (booking.payments ?? []).find((p: any) => p.status === 'SUCCEEDED') ??
+    (booking.payments ?? [])[0];
+  const from =
+    leg?.boardingLocation?.name ?? leg?.boardingLocationName ?? leg?.boardingLocationId ?? '';
+  const to =
+    leg?.alightingLocation?.name ?? leg?.alightingLocationName ?? leg?.alightingLocationId ?? '';
 
-  const departureDate = leg?.departureAt ? new Date(leg.departureAt).toISOString().slice(0, 10) : '';
-  const departureTime = leg?.departureAt ? new Date(leg.departureAt).toISOString().slice(11, 16) : '';
+  const departureDate = leg?.departureAt
+    ? new Date(leg.departureAt).toISOString().slice(0, 10)
+    : '';
+  const departureTime = leg?.departureAt
+    ? new Date(leg.departureAt).toISOString().slice(11, 16)
+    : '';
 
   const lines: string[] = [];
   lines.push('Maralink - E-Ticket / Receipt');
@@ -128,7 +143,9 @@ export function buildTicketPdf(ticket: any, booking: any, leg: any): Buffer {
   lines.push(`Date: ${departureDate} (UTC)`);
   lines.push(`Time: ${departureTime} UTC`);
   lines.push(`Seat: ${allocation?.seatLabel ?? 'Assigned at boarding'}`);
-  lines.push(`Amount paid: ${payment?.amount ?? booking.totalAmount} ${payment?.currency ?? booking.currency}`);
+  lines.push(
+    `Amount paid: ${payment?.amount ?? booking.totalAmount} ${payment?.currency ?? booking.currency}`,
+  );
   if (payment?.providerReceipt) lines.push(`M-Pesa reference: ${payment.providerReceipt}`);
   lines.push(`Issued: ${new Date(ticket.issuedAt ?? Date.now()).toISOString().slice(0, 10)}`);
   lines.push('');
@@ -180,7 +197,9 @@ export function buildTicketPdf(ticket: any, booking: any, leg: any): Buffer {
     `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`,
   );
   objects.push('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
-  objects.push(`5 0 obj\n<< /Length ${Buffer.byteLength(content, 'utf8')} >>\nstream\n${content}endstream\nendobj\n`);
+  objects.push(
+    `5 0 obj\n<< /Length ${Buffer.byteLength(content, 'utf8')} >>\nstream\n${content}endstream\nendobj\n`,
+  );
 
   let pdf = '%PDF-1.4\n';
   const offsets: number[] = [0];

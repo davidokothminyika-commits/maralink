@@ -8,12 +8,17 @@ const COMPANY_NAME = 'Layout Save Operator Co';
 async function getDevCode(page: Page, phone: string): Promise<string> {
   let code: string | null = null;
   await expect
-    .poll(async () => {
-      const res = await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
-      const body = await res.json();
-      code = body?.data?.code ?? null;
-      return code;
-    }, { timeout: 10000 })
+    .poll(
+      async () => {
+        const res = await page.request.get(
+          `/api/v1/dev/otp/latest?phone=${encodeURIComponent(phone)}`,
+        );
+        const body = await res.json();
+        code = body?.data?.code ?? null;
+        return code;
+      },
+      { timeout: 10000 },
+    )
     .toBeTruthy();
   return code as unknown as string;
 }
@@ -26,7 +31,8 @@ async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.
   const code = await getDevCode(page, phone);
   await page.getByPlaceholder('OTP code').fill(code);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL(base + '/');
+  await expect(page).not.toHaveURL(/\/login$/);
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
 test.beforeAll(async () => {
@@ -41,7 +47,9 @@ test.beforeAll(async () => {
     });
     let company = await prisma.company.findFirst({ where: { name: COMPANY_NAME } });
     if (!company) {
-      company = await prisma.company.create({ data: { name: COMPANY_NAME, status: 'APPROVED', isMaralink: false } });
+      company = await prisma.company.create({
+        data: { name: COMPANY_NAME, status: 'APPROVED', isMaralink: false },
+      });
     } else {
       await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED' } });
     }

@@ -15,6 +15,8 @@ export default tseslint.config(
       'docs/mockups/**',
       'client/src/vendor/**',
       'package-lock.json',
+      'playwright-report/**',
+      'test-results/**',
     ],
   },
   js.configs.recommended,

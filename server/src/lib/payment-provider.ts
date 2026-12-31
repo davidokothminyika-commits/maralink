@@ -79,7 +79,8 @@ function extractSafaricomError(data: unknown): { errorCode?: string; errorMessag
   const obj = data as Record<string, unknown>;
 
   if (typeof obj.error === 'string') {
-    const errorMessage = typeof obj.error_description === 'string' ? obj.error_description : undefined;
+    const errorMessage =
+      typeof obj.error_description === 'string' ? obj.error_description : undefined;
     return { errorCode: obj.error, ...(errorMessage ? { errorMessage } : {}) };
   }
 
@@ -392,7 +393,11 @@ export class DarajaPaymentProvider implements PaymentProviderAdapter {
       MpesaReceiptNumber?: string;
     };
     if (parsed.ResultCode === undefined && parsed.ResultDesc === undefined) {
-      return { resultCode: '1', resultDesc: 'Status query returned no result', indeterminate: true };
+      return {
+        resultCode: '1',
+        resultDesc: 'Status query returned no result',
+        indeterminate: true,
+      };
     }
     const resultCode = parsed.ResultCode === undefined ? '' : String(parsed.ResultCode);
     const resultDesc = parsed.ResultDesc ?? 'The service request is processed successfully.';

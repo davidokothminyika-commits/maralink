@@ -33,7 +33,9 @@ async function fetchDevCode(page: Page, phone: string): Promise<string> {
   await expect
     .poll(
       async () => {
-        const res = await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
+        const res = await page.request.get(
+          `/api/v1/dev/otp/latest?phone=${encodeURIComponent(phone)}`,
+        );
         const body = await res.json();
         code = body?.data?.code ?? null;
         return code;
@@ -88,7 +90,11 @@ export async function loginAdminWithTotp(page: Page, phone: string, secret: stri
 }
 
 /** Submit one admin login attempt with a given TOTP code (may be invalid). */
-export async function attemptAdminTotpLogin(page: Page, phone: string, totpCode: string): Promise<void> {
+export async function attemptAdminTotpLogin(
+  page: Page,
+  phone: string,
+  totpCode: string,
+): Promise<void> {
   await requestAdminOtp(page, phone);
   await page.getByPlaceholder('Authenticator code').fill(totpCode);
   await page.getByRole('button', { name: 'Login' }).click();

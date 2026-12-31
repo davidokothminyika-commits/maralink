@@ -105,7 +105,10 @@ export async function applyProviderResult(
   providerResult: QueryStatusResult,
   ticketSigningKey: Buffer,
 ): Promise<unknown> {
-  const payment = await prisma.payment.findUnique({ where: { id: paymentId }, include: { booking: true } });
+  const payment = await prisma.payment.findUnique({
+    where: { id: paymentId },
+    include: { booking: true },
+  });
   if (!payment) throw new AppError(ERROR_CODES.NOT_FOUND, 'Payment not found', 404);
 
   if (providerResult.indeterminate) {
@@ -129,7 +132,11 @@ export async function applyProviderResult(
   if (!amountMatch || !phoneMatch) {
     await prisma.payment.update({
       where: { id: payment.id },
-      data: { status: 'REQUIRES_RECONCILIATION', failureReason: 'Amount or phone mismatch', reconciliationRequired: true },
+      data: {
+        status: 'REQUIRES_RECONCILIATION',
+        failureReason: 'Amount or phone mismatch',
+        reconciliationRequired: true,
+      },
     });
     return prisma.payment.findUnique({ where: { id: payment.id } });
   }
@@ -191,9 +198,18 @@ export async function applyProviderResult(
       },
     });
     if (booking.status === 'PENDING_PAYMENT') {
-      await prisma.booking.update({ where: { id: booking.id }, data: { status: 'EXPIRED', expiredAt: now } });
-      await prisma.bookingLeg.updateMany({ where: { bookingId: booking.id }, data: { status: 'EXPIRED' } });
-      await prisma.seatAllocation.updateMany({ where: { bookingId: booking.id, status: 'HELD' }, data: { status: 'EXPIRED', releasedAt: now } });
+      await prisma.booking.update({
+        where: { id: booking.id },
+        data: { status: 'EXPIRED', expiredAt: now },
+      });
+      await prisma.bookingLeg.updateMany({
+        where: { bookingId: booking.id },
+        data: { status: 'EXPIRED' },
+      });
+      await prisma.seatAllocation.updateMany({
+        where: { bookingId: booking.id, status: 'HELD' },
+        data: { status: 'EXPIRED', releasedAt: now },
+      });
     }
     await createNotification(prisma, {
       userId: booking.userId,
@@ -213,14 +229,21 @@ export async function applyProviderResult(
       where: { id: booking.id },
       data: { status: 'CONFIRMED' },
     });
-    await tx.bookingLeg.updateMany({ where: { bookingId: booking.id }, data: { status: 'CONFIRMED' } });
+    await tx.bookingLeg.updateMany({
+      where: { bookingId: booking.id },
+      data: { status: 'CONFIRMED' },
+    });
     await tx.seatAllocation.updateMany({
       where: { bookingId: booking.id, status: 'HELD' },
       data: { status: 'CONFIRMED', confirmedAt: now, expiresAt: null },
     });
     await tx.payment.update({
       where: { id: payment.id },
-      data: { status: 'SUCCEEDED', confirmedAt: now, providerReceipt: providerResult.mpesaReceiptNumber },
+      data: {
+        status: 'SUCCEEDED',
+        confirmedAt: now,
+        providerReceipt: providerResult.mpesaReceiptNumber,
+      },
     });
     await issueTicketsForBooking(tx, booking.id, ticketSigningKey);
   });
@@ -316,11 +339,16 @@ export async function processCallback(
     // the query omits them.
     if (amount && !statusResult.amount) statusResult.amount = amount;
     if (phone && !statusResult.phone) statusResult.phone = phone;
-    if (mpesaReceipt && !statusResult.mpesaReceiptNumber) statusResult.mpesaReceiptNumber = mpesaReceipt;
+    if (mpesaReceipt && !statusResult.mpesaReceiptNumber)
+      statusResult.mpesaReceiptNumber = mpesaReceipt;
     // An explicit failure callback forces failure even when the query would
     // otherwise report success (for example a user-cancellation callback).
     if (resultCode !== '' && resultCode !== '0') {
-      statusResult = { ...statusResult, resultCode, resultDesc: resultDesc || statusResult.resultDesc };
+      statusResult = {
+        ...statusResult,
+        resultCode,
+        resultDesc: resultDesc || statusResult.resultDesc,
+      };
     }
   } else if (resultCode !== '' && resultCode !== '0') {
     // The query is indeterminate, but the callback carries an explicit

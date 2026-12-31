@@ -12,13 +12,7 @@ const LABEL_KEY: Record<Step, MessageKey> = {
   receipt: 'progress.receipt',
 };
 
-export default function ProgressSteps({
-  current,
-  loggedIn,
-}: {
-  current: Step;
-  loggedIn: boolean;
-}) {
+export default function ProgressSteps({ current, loggedIn }: { current: Step; loggedIn: boolean }) {
   const { locale } = useLocale();
   const currentIndex = STEPS.indexOf(current);
   return (

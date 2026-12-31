@@ -29,8 +29,20 @@ describe('invalid status transitions are rejected (server)', () => {
   let vehicleId: string;
   let layoutId: string;
 
-  async function ctxFor(userId: string, role: string, companyIdValue?: string, isAdmin = false): Promise<SessionContext> {
-    const session = await sessions.createSession(userId, role, companyIdValue, undefined, undefined, isAdmin);
+  async function ctxFor(
+    userId: string,
+    role: string,
+    companyIdValue?: string,
+    isAdmin = false,
+  ): Promise<SessionContext> {
+    const session = await sessions.createSession(
+      userId,
+      role,
+      companyIdValue,
+      undefined,
+      undefined,
+      isAdmin,
+    );
     const grant = await resolveRoleAndPermissions(role);
     return {
       userId: session.userId,
@@ -48,30 +60,68 @@ describe('invalid status transitions are rejected (server)', () => {
   beforeAll(async () => {
     await prisma.company.deleteMany({ where: { name: { startsWith: 'STT ' } } });
     await prisma.location.deleteMany({ where: { name: { startsWith: 'STT Loc' } } });
-    const adminUser = await prisma.user.upsert({ where: { phone: '+254700009991' }, update: { status: 'ACTIVE' }, create: { phone: '+254700009991', status: 'ACTIVE' } });
-    const opUser = await prisma.user.upsert({ where: { phone: '+254700009993' }, update: { status: 'ACTIVE' }, create: { phone: '+254700009993', status: 'ACTIVE' } });
-    const company = await prisma.company.create({ data: { name: 'STT Company', status: 'DRAFT', isMaralink: false } });
+    const adminUser = await prisma.user.upsert({
+      where: { phone: '+254700009991' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254700009991', status: 'ACTIVE' },
+    });
+    const opUser = await prisma.user.upsert({
+      where: { phone: '+254700009993' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254700009993', status: 'ACTIVE' },
+    });
+    const company = await prisma.company.create({
+      data: { name: 'STT Company', status: 'DRAFT', isMaralink: false },
+    });
     companyId = company.id;
     const role = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
     if (!role) throw new Error('OPERATOR_ADMIN role missing');
-    await prisma.staffAssignment.create({ data: { userId: opUser.id, companyId, roleId: role.id, active: true } });
+    await prisma.staffAssignment.create({
+      data: { userId: opUser.id, companyId, roleId: role.id, active: true },
+    });
 
     admin = await ctxFor(adminUser.id, 'MARALINK_ADMIN', undefined, true);
     opCtx = await ctxFor(opUser.id, 'OPERATOR_ADMIN', companyId, false);
 
-    const origin = await prisma.location.create({ data: { name: 'STT Loc A', status: 'APPROVED' } });
+    const origin = await prisma.location.create({
+      data: { name: 'STT Loc A', status: 'APPROVED' },
+    });
     const dest = await prisma.location.create({ data: { name: 'STT Loc B', status: 'APPROVED' } });
-    originId = origin.id; destId = dest.id;
-    const layout = await prisma.seatLayout.create({ data: { companyId, name: 'STT L', capacity: 2, layout: { seats: [{id:'s1',label:'1A'},{id:'s2',label:'1B'}] } } });
+    originId = origin.id;
+    destId = dest.id;
+    const layout = await prisma.seatLayout.create({
+      data: {
+        companyId,
+        name: 'STT L',
+        capacity: 2,
+        layout: {
+          seats: [
+            { id: 's1', label: '1A' },
+            { id: 's2', label: '1B' },
+          ],
+        },
+      },
+    });
     layoutId = layout.id;
-    const vehicle = await prisma.vehicle.create({ data: { companyId, registrationNumber: 'STT-001', capacity: 2, status: 'ACTIVE' } });
+    const vehicle = await prisma.vehicle.create({
+      data: { companyId, registrationNumber: 'STT-001', capacity: 2, status: 'ACTIVE' },
+    });
     vehicleId = vehicle.id;
-    const route = await prisma.route.create({ data: { companyId, originLocationId: originId, destinationLocationId: destId, status: 'DRAFT' } });
+    const route = await prisma.route.create({
+      data: {
+        companyId,
+        originLocationId: originId,
+        destinationLocationId: destId,
+        status: 'DRAFT',
+      },
+    });
     routeId = route.id;
-    await prisma.routeStop.createMany({ data: [
-      { routeId, locationId: originId, sequence: 1, stopType: 'ORIGIN' },
-      { routeId, locationId: destId, sequence: 2, stopType: 'DESTINATION' },
-    ]});
+    await prisma.routeStop.createMany({
+      data: [
+        { routeId, locationId: originId, sequence: 1, stopType: 'ORIGIN' },
+        { routeId, locationId: destId, sequence: 2, stopType: 'DESTINATION' },
+      ],
+    });
   });
 
   it('company: rejects invalid transitions', async () => {
@@ -91,19 +141,40 @@ describe('invalid status transitions are rejected (server)', () => {
   });
 
   it('document: rejects invalid transitions', async () => {
-    const doc = await prisma.companyDocument.create({ data: { companyId, type: 'registration_certificate', reference: 'STT-DOC-1', status: 'PENDING' } });
-    await expect(docs.verifyDocument(admin, companyId, doc.id)).rejects.toMatchObject({ status: 422 });
-    await expect(docs.rejectDocument(admin, companyId, doc.id)).rejects.toMatchObject({ status: 422 });
+    const doc = await prisma.companyDocument.create({
+      data: {
+        companyId,
+        type: 'registration_certificate',
+        reference: 'STT-DOC-1',
+        status: 'PENDING',
+      },
+    });
+    await expect(docs.verifyDocument(admin, companyId, doc.id)).rejects.toMatchObject({
+      status: 422,
+    });
+    await expect(docs.rejectDocument(admin, companyId, doc.id)).rejects.toMatchObject({
+      status: 422,
+    });
     await docs.startDocumentReview(admin, companyId, doc.id);
-    await expect(docs.startDocumentReview(admin, companyId, doc.id)).rejects.toMatchObject({ status: 422 });
+    await expect(docs.startDocumentReview(admin, companyId, doc.id)).rejects.toMatchObject({
+      status: 422,
+    });
     await docs.verifyDocument(admin, companyId, doc.id);
-    await expect(docs.verifyDocument(admin, companyId, doc.id)).rejects.toMatchObject({ status: 422 });
-    await expect(docs.rejectDocument(admin, companyId, doc.id)).rejects.toMatchObject({ status: 422 });
+    await expect(docs.verifyDocument(admin, companyId, doc.id)).rejects.toMatchObject({
+      status: 422,
+    });
+    await expect(docs.rejectDocument(admin, companyId, doc.id)).rejects.toMatchObject({
+      status: 422,
+    });
 
-    const doc2 = await prisma.companyDocument.create({ data: { companyId, type: 'insurance_certificate', reference: 'STT-DOC-2', status: 'PENDING' } });
+    const doc2 = await prisma.companyDocument.create({
+      data: { companyId, type: 'insurance_certificate', reference: 'STT-DOC-2', status: 'PENDING' },
+    });
     await docs.startDocumentReview(admin, companyId, doc2.id);
     await docs.rejectDocument(admin, companyId, doc2.id);
-    await expect(docs.verifyDocument(admin, companyId, doc2.id)).rejects.toMatchObject({ status: 422 });
+    await expect(docs.verifyDocument(admin, companyId, doc2.id)).rejects.toMatchObject({
+      status: 422,
+    });
   });
 
   it('route: rejects invalid transitions', async () => {
@@ -121,7 +192,17 @@ describe('invalid status transitions are rejected (server)', () => {
   });
 
   it('fare: rejects invalid transitions', async () => {
-    const fare = await prisma.fare.create({ data: { companyId, routeId, originLocationId: originId, destinationLocationId: destId, amount: 500, currency: 'KES', status: 'DRAFT' } });
+    const fare = await prisma.fare.create({
+      data: {
+        companyId,
+        routeId,
+        originLocationId: originId,
+        destinationLocationId: destId,
+        amount: 500,
+        currency: 'KES',
+        status: 'DRAFT',
+      },
+    });
     await expect(fares.reviewFare(admin, fare.id)).rejects.toMatchObject({ status: 422 });
     await expect(fares.approveFare(admin, fare.id)).rejects.toMatchObject({ status: 422 });
     await fares.submitFare(opCtx, fare.id);
@@ -133,11 +214,15 @@ describe('invalid status transitions are rejected (server)', () => {
   });
 
   it('location: rejects invalid transitions', async () => {
-    const loc = await prisma.location.create({ data: { name: 'STT Loc Pending', status: 'PENDING' } });
+    const loc = await prisma.location.create({
+      data: { name: 'STT Loc Pending', status: 'PENDING' },
+    });
     await locations.approve(admin, loc.id);
     await expect(locations.approve(admin, loc.id)).rejects.toMatchObject({ status: 422 });
     await expect(locations.reject(admin, loc.id)).rejects.toMatchObject({ status: 422 });
-    const loc2 = await prisma.location.create({ data: { name: 'STT Loc Pending2', status: 'PENDING' } });
+    const loc2 = await prisma.location.create({
+      data: { name: 'STT Loc Pending2', status: 'PENDING' },
+    });
     await locations.reject(admin, loc2.id);
     await expect(locations.approve(admin, loc2.id)).rejects.toMatchObject({ status: 422 });
     await expect(locations.reject(admin, loc2.id)).rejects.toMatchObject({ status: 422 });
@@ -145,10 +230,29 @@ describe('invalid status transitions are rejected (server)', () => {
 
   it('trip: rejects invalid transitions', async () => {
     const fare = await prisma.fare.findFirst({ where: { companyId, routeId, status: 'APPROVED' } });
-    if (!fare) await prisma.fare.create({ data: { companyId, routeId, originLocationId: originId, destinationLocationId: destId, amount: 700, currency: 'KES', status: 'APPROVED' } });
-    const trip = await prisma.trip.create({ data: { companyId, routeId, vehicleId, seatLayoutId: layoutId, departureAt: new Date('2027-05-01T08:00:00.000Z'), status: 'DRAFT' } });
+    if (!fare)
+      await prisma.fare.create({
+        data: {
+          companyId,
+          routeId,
+          originLocationId: originId,
+          destinationLocationId: destId,
+          amount: 700,
+          currency: 'KES',
+          status: 'APPROVED',
+        },
+      });
+    const trip = await prisma.trip.create({
+      data: {
+        companyId,
+        routeId,
+        vehicleId,
+        seatLayoutId: layoutId,
+        departureAt: new Date('2027-05-01T08:00:00.000Z'),
+        status: 'DRAFT',
+      },
+    });
     await trips.publishTrip(opCtx, trip.id);
     await expect(trips.publishTrip(opCtx, trip.id)).rejects.toMatchObject({ status: 422 });
   });
 });
-

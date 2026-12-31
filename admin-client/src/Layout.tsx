@@ -32,7 +32,10 @@ export default function Layout() {
             <Link to="/companies" className="font-semibold text-text">
               Maralink
             </Link>
-            <nav aria-label="Admin navigation" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <nav
+              aria-label="Admin navigation"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1"
+            >
               {NAV_LINKS.map(([label, to]) => (
                 <Link key={to} to={to} className="text-sm font-medium text-brand-strong">
                   {label}

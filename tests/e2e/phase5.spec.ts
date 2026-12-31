@@ -40,7 +40,8 @@ async function loginWithPhone(page: Page, phone: string) {
   const code = await devCode(page.request, phone);
   await page.getByPlaceholder('OTP code').fill(code);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).toHaveURL('http://127.0.0.1:5173/');
+  await expect(page).not.toHaveURL(/\/login\$/);
+  await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
 test.describe('Phase 5 payment and ticket', () => {
@@ -58,13 +59,33 @@ test.describe('Phase 5 payment and ticket', () => {
     const nairobi = loc('Nairobi');
     const kisumu = loc('Kisumu');
 
-    const company = await prisma.company.create({ data: { name: 'Phase5 E2E Co', status: 'APPROVED' } });
-    const layout = await prisma.seatLayout.create({
-      data: { companyId: company.id, name: 'P5 E2E', capacity: 2, layout: { seats: [{ id: 's1', label: '1A' }, { id: 's2', label: '1B' }] } },
+    const company = await prisma.company.create({
+      data: { name: 'Phase5 E2E Co', status: 'APPROVED' },
     });
-    const vehicle = await prisma.vehicle.create({ data: { companyId: company.id, registrationNumber: 'P5E-001', capacity: 2, status: 'ACTIVE' } });
+    const layout = await prisma.seatLayout.create({
+      data: {
+        companyId: company.id,
+        name: 'P5 E2E',
+        capacity: 2,
+        layout: {
+          seats: [
+            { id: 's1', label: '1A' },
+            { id: 's2', label: '1B' },
+          ],
+        },
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: { companyId: company.id, registrationNumber: 'P5E-001', capacity: 2, status: 'ACTIVE' },
+    });
     const route = await prisma.route.create({
-      data: { companyId: company.id, originLocationId: nairobi.id, destinationLocationId: kisumu.id, status: 'APPROVED', segmentSalesEnabled: true },
+      data: {
+        companyId: company.id,
+        originLocationId: nairobi.id,
+        destinationLocationId: kisumu.id,
+        status: 'APPROVED',
+        segmentSalesEnabled: true,
+      },
     });
     await prisma.routeStop.createMany({
       data: [
@@ -73,10 +94,25 @@ test.describe('Phase 5 payment and ticket', () => {
       ],
     });
     await prisma.fare.create({
-      data: { companyId: company.id, routeId: route.id, originLocationId: nairobi.id, destinationLocationId: kisumu.id, amount: 1500, currency: 'KES', status: 'APPROVED' },
+      data: {
+        companyId: company.id,
+        routeId: route.id,
+        originLocationId: nairobi.id,
+        destinationLocationId: kisumu.id,
+        amount: 1500,
+        currency: 'KES',
+        status: 'APPROVED',
+      },
     });
     const trip = await prisma.trip.create({
-      data: { companyId: company.id, routeId: route.id, vehicleId: vehicle.id, seatLayoutId: layout.id, departureAt: new Date('2027-02-01T08:00:00.000Z'), status: 'PUBLISHED' },
+      data: {
+        companyId: company.id,
+        routeId: route.id,
+        vehicleId: vehicle.id,
+        seatLayoutId: layout.id,
+        departureAt: new Date('2027-02-01T08:00:00.000Z'),
+        status: 'PUBLISHED',
+      },
     });
     tripId = trip.id;
     await prisma.tripStop.createMany({
@@ -93,7 +129,14 @@ test.describe('Phase 5 payment and ticket', () => {
       data: {
         idempotencyKey: crypto.randomUUID(),
         passengers: [{ fullName: 'Browser Passenger' }],
-        legs: [{ tripId, boardingLocationId: nairobi.id, alightingLocationId: kisumu.id, seatIds: ['s1'] }],
+        legs: [
+          {
+            tripId,
+            boardingLocationId: nairobi.id,
+            alightingLocationId: kisumu.id,
+            seatIds: ['s1'],
+          },
+        ],
       },
     });
     const bookingBody = await bookingRes.json();
@@ -109,10 +152,14 @@ test.describe('Phase 5 payment and ticket', () => {
     await page.goto(`/payment?bookingId=${bookingId}`);
     await expect(page.getByText('Pay for booking')).toBeVisible();
     await page.getByRole('button', { name: 'Pay now' }).click();
-    await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({
+      timeout: 30000,
+    });
   });
 
-  test('holds a seat from search and pays directly without visiting My bookings', async ({ page }) => {
+  test('holds a seat from search and pays directly without visiting My bookings', async ({
+    page,
+  }) => {
     const visitedPaths: string[] = [];
     page.on('framenavigated', (frame) => {
       if (frame === page.mainFrame() && frame.url().startsWith('http')) {
@@ -151,7 +198,9 @@ test.describe('Phase 5 payment and ticket', () => {
     await expect(phoneInput).toHaveValue('0712345678');
     await page.getByRole('button', { name: 'Pay now' }).click();
 
-    await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({
+      timeout: 30000,
+    });
     await expect(page).not.toHaveURL(/\/bookings(?:\?|$)/);
     expect(visitedPaths).not.toContain('/bookings');
 

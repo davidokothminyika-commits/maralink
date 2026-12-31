@@ -58,7 +58,14 @@ export function generateTotpSecret(): string {
 }
 
 export function buildTotpUri(secret: string, account: string, issuer = 'Maralink'): string {
-  const totp = new TOTP({ issuer, label: account, algorithm: 'SHA1', digits: 6, period: 30, secret: Secret.fromBase32(secret) });
+  const totp = new TOTP({
+    issuer,
+    label: account,
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    secret: Secret.fromBase32(secret),
+  });
   return totp.toString();
 }
 
@@ -67,7 +74,14 @@ export async function buildQrDataUrl(uri: string): Promise<string> {
 }
 
 export function verifyTotpCode(secret: string, code: string): boolean {
-  const totp = new TOTP({ issuer: 'Maralink', label: 'admin', algorithm: 'SHA1', digits: 6, period: 30, secret: Secret.fromBase32(secret) });
+  const totp = new TOTP({
+    issuer: 'Maralink',
+    label: 'admin',
+    algorithm: 'SHA1',
+    digits: 6,
+    period: 30,
+    secret: Secret.fromBase32(secret),
+  });
   const delta = totp.validate({ token: code, window: TOTP_WINDOW });
   return delta !== null;
 }
@@ -75,7 +89,14 @@ export function verifyTotpCode(secret: string, code: string): boolean {
 export function generateRecoveryCodes(count = RECOVERY_CODE_COUNT): string[] {
   const codes: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    codes.push(crypto.randomBytes(5).toString('hex').toUpperCase().match(/.{1,4}/g)!.join('-'));
+    codes.push(
+      crypto
+        .randomBytes(5)
+        .toString('hex')
+        .toUpperCase()
+        .match(/.{1,4}/g)!
+        .join('-'),
+    );
   }
   return codes;
 }
