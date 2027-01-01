@@ -1,11 +1,10 @@
-﻿import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createAuthService } from '../src/lib/auth.service';
-import { createSessionService } from '../src/lib/session-service';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -18,17 +17,15 @@ function testApp() {
   });
 }
 
-describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
+describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
   const OP1_PHONE = '+254711111111';
   const OP2_PHONE = '+254722222222';
   const ADMIN_PHONE = '+254733333333';
 
   let op1Token: string;
   let op2Token: string;
-  let adminToken: string;
   let op1UserId: string;
   let op2UserId: string;
-  let adminUserId: string;
   let op1CompanyId: string;
   let op2CompanyId: string;
 
@@ -55,7 +52,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     for (const [phone, setter] of [
       [OP1_PHONE, (u: { id: string }) => (op1UserId = u.id)],
       [OP2_PHONE, (u: { id: string }) => (op2UserId = u.id)],
-      [ADMIN_PHONE, (u: { id: string }) => (adminUserId = u.id)],
+      [ADMIN_PHONE, (_u: { id: string }) => { void _u; }],
     ] as Array<[string, (u: { id: string }) => void]>) {
       const u = await prisma.user.upsert({
         where: { phone },
@@ -71,27 +68,12 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
       setter(u);
     }
 
-    const sessionService = createSessionService(prisma);
-    const authService = createAuthService(sessionService);
-
-    const c1 = await authService.issueCredentialsForPhone(
-      { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
-    op1Token = c1.accessToken;
-    const c2 = await authService.issueCredentialsForPhone(
-      { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
-    op2Token = c2.accessToken;
-    const ca = await authService.issueCredentialsForPhone(
-      { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'ADMINISTRATOR', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
-    adminToken = ca.accessToken;
+    op1Token = (
+      await loginAsRole({ userId: op1UserId, phone: OP1_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET })
+    ).accessToken;
+    op2Token = (
+      await loginAsRole({ userId: op2UserId, phone: OP2_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET })
+    ).accessToken;
 
     // Single-company mode: use Maralink company as op1; hidden company as op2.
     const { ensureMaralinkCompany, ensureStaffAssignment } = await import('./test-database');
@@ -99,11 +81,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     op1CompanyId = maralink.id;
     await ensureStaffAssignment(prisma, { userId: op1UserId, companyId: op1CompanyId, roleName: 'OPERATIONS' });
     op1Token = (
-      await authService.issueCredentialsForPhone(
-        { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
-        { role: 'OPERATIONS', permissions: [] },
-        TEST_AUTH_SECRET,
-      )
+      await loginAsRole({ userId: op1UserId, phone: OP1_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET, companyId: op1CompanyId })
     ).accessToken;
 
     // hidden second company for isolation checks (not bookable/searchable)
@@ -111,11 +89,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     op2CompanyId = hidden.id;
     await ensureStaffAssignment(prisma, { userId: op2UserId, companyId: op2CompanyId, roleName: 'OPERATIONS' });
     op2Token = (
-      await authService.issueCredentialsForPhone(
-        { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
-        { role: 'OPERATIONS', permissions: [] },
-        TEST_AUTH_SECRET,
-      )
+      await loginAsRole({ userId: op2UserId, phone: OP2_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET, companyId: op2CompanyId })
     ).accessToken;
   });
 
@@ -124,24 +98,25 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     expect(res.status).toBe(401);
   });
 
-  it('operator cannot create location (403)', async () => {
+  it('OPERATIONS can create location (S4 permission table)', async () => {
+    // S4: OPERATIONS has location:manage (was admin-only in old model).
     const res = await request(testApp())
       .post('/api/v1/locations')
       .set('Authorization', `Bearer ${op1Token}`)
       .send({ name: 'X' });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(201);
   });
 
-  it('admin creates and approves a location', async () => {
-    // Admin direct-create returns an APPROVED location.
+  it('operations creates and approves a location', async () => {
+    // S4 permission table: location:manage belongs to OPERATIONS (not ADMINISTRATOR).
     const create = await request(testApp())
       .post('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`)
+      .set('Authorization', `Bearer ${op1Token}`)
       .send({ name: 'Testville' });
     expect(create.status).toBe(201);
     expect(create.body.data.status).toBe('APPROVED');
 
-    // Pending requested location can be approved by admin.
+    // Pending requested location can be approved by OPERATIONS (location:manage).
     const requested = await request(testApp())
       .post('/api/v1/locations/request')
       .set('Authorization', `Bearer ${op1Token}`)
@@ -151,7 +126,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     const id = requested.body.data.id;
     const approve = await request(testApp())
       .post(`/api/v1/locations/${id}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     expect(approve.status).toBe(200);
     expect(approve.body.data.status).toBe('APPROVED');
   });
@@ -217,7 +192,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
   it('route requires stops and approval before publish', async () => {
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const origin = locs.body.data[0].id;
     const dest = locs.body.data[1].id;
     const route = await request(testApp())
@@ -241,10 +216,10 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const appr = await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     expect(appr.status).toBe(200);
     expect(appr.body.data.status).toBe('APPROVED');
   });
@@ -252,7 +227,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
   it('fare requires approval before trip', async () => {
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const origin = locs.body.data[0].id;
     const dest = locs.body.data[1].id;
     const routes = await request(testApp())
@@ -270,10 +245,10 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const appr = await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     expect(appr.status).toBe(200);
   });
 
@@ -281,7 +256,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     // create a second route without fare
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const origin = locs.body.data[2].id;
     const dest = locs.body.data[3].id;
     const route = await request(testApp())
@@ -302,10 +277,10 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
 
     const vehicles = await request(testApp())
       .get(`/api/v1/companies/${op1CompanyId}/vehicles`)
@@ -411,10 +386,11 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     expect(res.status).toBe(403);
   });
 
-  it('route approval requires admin (operator gets 403)', async () => {
+  it('route approval requires route:approve permission (USER gets 403)', async () => {
+    // S4 permission table: route:approve belongs to OPERATIONS.
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const origin = locs.body.data[4].id;
     const dest = locs.body.data[5].id;
     const route = await request(testApp())
@@ -433,16 +409,29 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/submit`)
       .set('Authorization', `Bearer ${op1Token}`);
+
+    const noPerm = await prisma.user.upsert({
+      where: { phone: '+254700009999' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254700009999', status: 'ACTIVE' },
+    });
+    const noPermLogin = await loginAsRole({
+      userId: noPerm.id,
+      phone: '+254700009999',
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    });
+
     const res = await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(res.status).toBe(403);
   });
 
   it('fare rejection by admin', async () => {
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const origin = locs.body.data[6].id;
     const dest = locs.body.data[7].id;
     const routes = await request(testApp())
@@ -459,10 +448,10 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const rej = await request(testApp())
       .post(`/api/v1/fares/${fareId}/reject`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     expect(rej.status).toBe(200);
     expect(rej.body.data.status).toBe('REJECTED');
   });
@@ -500,7 +489,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
   it('route creation rejects origin equal to destination (400)', async () => {
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const locId = locs.body.data[0].id;
     const res = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/routes`)
@@ -512,7 +501,7 @@ describe('Phase 3 â€” locations, fleet, routes, trips, fares', () => {
   it('fare creation rejects non-positive amount (400)', async () => {
     const locs = await request(testApp())
       .get('/api/v1/locations')
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`);
     const origin = locs.body.data[0].id;
     const dest = locs.body.data[1].id;
     const routes = await request(testApp())

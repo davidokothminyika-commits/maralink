@@ -1,4 +1,4 @@
-﻿import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -27,7 +27,6 @@ describe('auth-only endpoint access control', () => {
   let passengerToken = '';
   let op1Token = '';
   let op2Token = '';
-  let adminToken = '';
   let op1CompanyId = '';
   let op2CompanyId = '';
   let op1TripId = '';
@@ -102,7 +101,6 @@ describe('auth-only endpoint access control', () => {
     const authService = createAuthService(sessionService);
     const grantUser = await resolveRoleAndPermissions('USER');
     const grantOps = await resolveRoleAndPermissions('OPERATIONS');
-    const grantAdmin = await resolveRoleAndPermissions('ADMINISTRATOR');
     passengerToken = (
       await authService.issueCredentialsForPhone(
         { userId: ids.p!, phone: PASSENGER_PHONE, code: 't' },
@@ -124,14 +122,7 @@ describe('auth-only endpoint access control', () => {
         TEST_AUTH_SECRET,
       )
     ).accessToken;
-    adminToken = (
-      await authService.issueCredentialsForPhone(
-        { userId: ids.a!, phone: ADMIN_PHONE, code: 't' },
-        grantAdmin,
-        TEST_AUTH_SECRET,
-        { isAdmin: true },
-      )
-    ).accessToken;
+    // adminToken not needed in this test
 
     // Single-company mode: use Maralink company as op1; hidden company as op2.
     let maralink = await prisma.company.findFirst({ where: { isMaralink: true } });

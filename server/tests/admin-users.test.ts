@@ -47,10 +47,11 @@ describe('admin user management', () => {
     // Ensure admin user exists.
     const adminUser = await prisma.user.upsert({
       where: { phone: ADMIN_PHONE },
-      update: { status: 'ACTIVE' },
+      update: { status: 'ACTIVE', totpEnabled: true },
       create: {
         phone: ADMIN_PHONE,
         status: 'ACTIVE',
+        totpEnabled: true,
         otpVerifications: {
           create: {
             phone: ADMIN_PHONE,
@@ -85,7 +86,19 @@ describe('admin user management', () => {
     const authService = createAuthService(sessionService);
     const adminCredentials = await authService.issueCredentialsForPhone(
       { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'ADMINISTRATOR', permissions: [] },
+      {
+        role: 'ADMINISTRATOR',
+        permissions: [
+          'system:read',
+          'system:write',
+          'user:read',
+          'user:write',
+          'staff:read',
+          'staff:write',
+          'company_document:read',
+          'company_document:write',
+        ],
+      },
       TEST_AUTH_SECRET,
       { isAdmin: true },
     );
@@ -319,6 +332,69 @@ describe('admin user management', () => {
       .set('Authorization', `Bearer ${adminAccessToken}`);
 
     expect(response.status).toBe(403);
+  });
+
+  it('blocks suspending the last active Administrator with TOTP', async () => {
+    // Ensure the acting admin does NOT count as an active Administrator with TOTP
+    // (no ADMINISTRATOR staff assignment), but keep TOTP enabled so the session passes the gate.
+    await prisma.staffAssignment.deleteMany({ where: { userId: adminUserId } });
+    await prisma.user.update({
+      where: { id: adminUserId },
+      data: { totpEnabled: true, status: 'ACTIVE' },
+    });
+
+    const company =
+      (await prisma.company.findFirst({ where: { isMaralink: true } })) ??
+      (await prisma.company.create({
+        data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
+      }));
+
+    const adminRole = await prisma.role.upsert({
+      where: { name: 'ADMINISTRATOR' },
+      update: {},
+      create: { name: 'ADMINISTRATOR', system: true },
+    });
+
+    const lastAdmin = await prisma.user.upsert({
+      where: { phone: '+254799000001' },
+      update: { status: 'ACTIVE', totpEnabled: true },
+      create: { phone: '+254799000001', status: 'ACTIVE', totpEnabled: true },
+    });
+
+    await prisma.staffAssignment.deleteMany({ where: { userId: lastAdmin.id } });
+    await prisma.staffAssignment.create({
+      data: {
+        userId: lastAdmin.id,
+        companyId: company.id,
+        roleId: adminRole.id,
+        active: true,
+      },
+    });
+
+    // Make sure no other active admin with TOTP exists.
+    const otherAdmins = await prisma.user.findMany({
+      where: {
+        id: { not: lastAdmin.id },
+        status: 'ACTIVE',
+        totpEnabled: true,
+        staffAssignments: { some: { active: true, role: { name: 'ADMINISTRATOR' } } },
+      },
+      select: { id: true },
+    });
+    for (const other of otherAdmins) {
+      await prisma.user.update({ where: { id: other.id }, data: { totpEnabled: false } });
+    }
+
+    const response = await request(testApp())
+      .post(`/api/v1/admin/users/${lastAdmin.id}/suspend`)
+      .set('Authorization', `Bearer ${adminAccessToken}`);
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe(ERROR_CODES.CONFLICT);
+    expect(response.body.error.message).toContain('last active Administrator with TOTP');
+
+    const persisted = await prisma.user.findUnique({ where: { id: lastAdmin.id } });
+    expect(persisted?.status).toBe('ACTIVE');
   });
 
   it('admin can activate a suspended user', async () => {

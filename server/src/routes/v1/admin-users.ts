@@ -40,6 +40,43 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
   // All routes require ADMINISTRATOR permission
   const adminOnly = requirePermission('system:write');
 
+  async function assertNotLastActiveAdministratorWithTotp(userId: string) {
+    const target = await deps.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        status: true,
+        totpEnabled: true,
+        staffAssignments: {
+          where: { active: true, role: { name: 'ADMINISTRATOR' } },
+          select: { id: true },
+        },
+      },
+    });
+    if (!target) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404);
+    }
+    const isActiveAdminWithTotp =
+      target.status === 'ACTIVE' && target.totpEnabled && target.staffAssignments.length > 0;
+    if (!isActiveAdminWithTotp) return;
+
+    const otherActiveAdminsWithTotp = await deps.prisma.user.count({
+      where: {
+        id: { not: userId },
+        status: 'ACTIVE',
+        totpEnabled: true,
+        staffAssignments: { some: { active: true, role: { name: 'ADMINISTRATOR' } } },
+      },
+    });
+    if (otherActiveAdminsWithTotp === 0) {
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        'Cannot suspend the last active Administrator with TOTP enabled',
+        409,
+      );
+    }
+  }
+
   /**
    * List users.
    */
@@ -207,6 +244,10 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
           updateData.status = body.status;
         }
 
+        if (body.status === 'SUSPENDED' || body.status === 'DEACTIVATED') {
+          await assertNotLastActiveAdministratorWithTotp(id);
+        }
+
         const updated = await deps.prisma.user.update({
           where: { id },
           data: updateData,
@@ -266,6 +307,8 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
       if (user.status === 'SUSPENDED') {
         return next(new AppError(ERROR_CODES.CONFLICT, 'User is already suspended', 409));
       }
+
+      await assertNotLastActiveAdministratorWithTotp(id);
 
       const updated = await deps.prisma.user.update({
         where: { id },

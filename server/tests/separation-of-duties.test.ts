@@ -20,6 +20,10 @@ function testApp() {
 }
 
 async function tokenFor(userId: string, phone: string, role: string, companyId?: string) {
+  const TOTP_REQUIRED_ROLES = new Set(['ADMINISTRATOR', 'OPERATIONS', 'FINANCE']);
+  if (TOTP_REQUIRED_ROLES.has(role)) {
+    await prisma.user.update({ where: { id: userId }, data: { totpEnabled: true } });
+  }
   const sessionService = createSessionService(prisma);
   const authService = createAuthService(sessionService);
   const grant = await resolveRoleAndPermissions(role);

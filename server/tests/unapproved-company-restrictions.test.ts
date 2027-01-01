@@ -4,9 +4,8 @@ import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createSessionService } from '../src/lib/session-service';
 import { seedRolesAndPermissions } from '../src/lib/seed-roles';
-import { signAccessToken } from '../src/lib/token';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -19,26 +18,19 @@ function testApp() {
 }
 
 async function tokenFor(phone: string, role: string, companyId?: string) {
-  const sessionService = createSessionService(prisma);
   const user = await prisma.user.upsert({
     where: { phone },
-    update: {},
+    update: { status: 'ACTIVE' },
     create: { phone, status: 'ACTIVE' },
   });
-  const session = await sessionService.createSession(
-    user.id,
+  const creds = await loginAsRole({
+    userId: user.id,
+    phone,
     role,
+    authSecret: TEST_AUTH_SECRET,
     companyId,
-    undefined,
-    undefined,
-    false,
-  );
-  const token = await signAccessToken(
-    { sub: user.id, sid: session.id, role, companyId },
-    TEST_AUTH_SECRET,
-    '1h',
-  );
-  return { token, userId: user.id };
+  });
+  return { token: creds.accessToken, userId: user.id };
 }
 
 async function assignStaff(userId: string, companyId: string, roleName: string) {

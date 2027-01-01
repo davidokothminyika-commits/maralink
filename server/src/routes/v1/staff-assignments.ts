@@ -139,10 +139,50 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
         await assertCompanyApprovedForWork(deps.prisma, companyId);
         const existing = await deps.prisma.staffAssignment.findUnique({
           where: { id: assignmentId },
+          include: { role: { select: { name: true } } },
         });
         if (!existing || existing.companyId !== companyId)
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Assignment not found', 404));
         const body = req.validated.body as { active: boolean };
+
+        if (body.active === false && existing.role.name === 'ADMINISTRATOR') {
+          const target = await deps.prisma.user.findUnique({
+            where: { id: existing.userId },
+            select: {
+              status: true,
+              totpEnabled: true,
+              staffAssignments: {
+                where: { active: true, role: { name: 'ADMINISTRATOR' } },
+                select: { id: true },
+              },
+            },
+          });
+          const isActiveAdminWithTotp =
+            !!target &&
+            target.status === 'ACTIVE' &&
+            target.totpEnabled &&
+            target.staffAssignments.length > 0;
+          if (isActiveAdminWithTotp) {
+            const otherActiveAdminsWithTotp = await deps.prisma.user.count({
+              where: {
+                id: { not: existing.userId },
+                status: 'ACTIVE',
+                totpEnabled: true,
+                staffAssignments: { some: { active: true, role: { name: 'ADMINISTRATOR' } } },
+              },
+            });
+            if (otherActiveAdminsWithTotp === 0) {
+              return next(
+                new AppError(
+                  ERROR_CODES.CONFLICT,
+                  'Cannot disable the last active Administrator with TOTP enabled',
+                  409,
+                ),
+              );
+            }
+          }
+        }
+
         const assignment = await deps.prisma.staffAssignment.update({
           where: { id: assignmentId },
           data: { active: body.active },
@@ -160,6 +200,9 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
       const tripId = String(req.params.tripId);
       const trip = await deps.prisma.trip.findUnique({ where: { id: tripId } });
       if (!trip) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404));
+      if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== trip.companyId) {
+        return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
+      }
       await assertCompanyApprovedForWork(deps.prisma, trip.companyId);
       const assignments = await (deps.prisma as any).tripAssignment.findMany({
         where: { tripId },

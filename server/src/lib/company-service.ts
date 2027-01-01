@@ -1,4 +1,4 @@
-﻿import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
@@ -122,11 +122,8 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         throw new AppError(ERROR_CODES.INVALID_STATE, 'Only draft companies can be submitted', 422);
       }
 
-      // Only the company's operator administrator can submit.
-      const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
-      );
-      if (!isOwner) {
+      // Only the company administrator can submit.
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only the company administrator can submit this company',
@@ -209,10 +206,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       }
 
       // Only the company's operator administrator can update.
-      const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
-      );
-      if (!isOwner) {
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only the company administrator can update this company',
@@ -389,7 +383,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * Create a booking office for a company.
      *
-     * Only the company's operator administrator can create offices.
+     * Only the company administrator can create offices.
      */
     async createOffice(
       ctx: SessionContext,
@@ -398,11 +392,8 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     ) {
       const company = await this.getCompanyForUpdate(ctx, companyId);
 
-      // Only the company's operator administrator can create offices.
-      const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
-      );
-      if (!isOwner) {
+      // Only the company administrator can create offices.
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only the company administrator can create offices for this company',
@@ -457,7 +448,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * Update a booking office.
      *
-     * Only the company's operator administrator can update offices.
+     * Only the company administrator can update offices.
      */
     async updateOffice(
       ctx: SessionContext,
@@ -471,13 +462,10 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         active?: boolean;
       },
     ) {
-      const company = await this.getCompanyForUpdate(ctx, companyId);
+      await this.getCompanyForUpdate(ctx, companyId);
 
-      // Only the company's operator administrator can update offices.
-      const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
-      );
-      if (!isOwner) {
+      // Only the company administrator can update offices.
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only the company administrator can update offices for this company',
@@ -502,16 +490,13 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * Delete a booking office.
      *
-     * Only the company's operator administrator can delete offices.
+     * Only the company administrator can delete offices.
      */
     async deleteOffice(ctx: SessionContext, companyId: string, officeId: string) {
-      const company = await this.getCompanyForUpdate(ctx, companyId);
+      await this.getCompanyForUpdate(ctx, companyId);
 
-      // Only the company's operator administrator can delete offices.
-      const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
-      );
-      if (!isOwner) {
+      // Only the company administrator can delete offices.
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only the company administrator can delete offices for this company',

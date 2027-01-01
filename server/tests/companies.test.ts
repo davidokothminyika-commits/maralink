@@ -4,9 +4,8 @@ import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createAuthService } from '../src/lib/auth.service';
-import { createSessionService } from '../src/lib/session-service';
 import { ERROR_CODES } from '@maralink/shared';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -25,8 +24,10 @@ describe('companies and offices (Slice 4)', () => {
 
   let operatorAccessToken: string;
   let adminAccessToken: string;
+  let admin2AccessToken: string;
   let operatorUserId: string;
   let adminUserId: string;
+  let admin2UserId: string;
   let companyId: string;
 
   function recordingProvider() {
@@ -98,22 +99,37 @@ describe('companies and offices (Slice 4)', () => {
     });
     adminUserId = adminUser.id;
 
-    const sessionService = createSessionService(prisma);
-    const authService = createAuthService(sessionService);
-
-    const operatorCredentials = await authService.issueCredentialsForPhone(
-      { userId: operatorUserId, phone: TEST_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    const operatorCredentials = await loginAsRole({
+      userId: operatorUserId,
+      phone: TEST_PHONE,
+      role: 'OPERATIONS',
+      authSecret: TEST_AUTH_SECRET,
+    });
     operatorAccessToken = operatorCredentials.accessToken;
 
-    const adminCredentials = await authService.issueCredentialsForPhone(
-      { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'ADMINISTRATOR', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    const adminCredentials = await loginAsRole({
+      userId: adminUserId,
+      phone: ADMIN_PHONE,
+      role: 'ADMINISTRATOR',
+      authSecret: TEST_AUTH_SECRET,
+      isAdmin: true,
+    });
     adminAccessToken = adminCredentials.accessToken;
+
+    const admin2User = await prisma.user.upsert({
+      where: { phone: '+254788888889' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254788888889', status: 'ACTIVE' },
+    });
+    admin2UserId = admin2User.id;
+    const admin2Credentials = await loginAsRole({
+      userId: admin2UserId,
+      phone: '+254788888889',
+      role: 'ADMINISTRATOR',
+      authSecret: TEST_AUTH_SECRET,
+      isAdmin: true,
+    });
+    admin2AccessToken = admin2Credentials.accessToken;
   });
 
   afterEach(async () => {
@@ -160,13 +176,12 @@ describe('companies and offices (Slice 4)', () => {
       },
     });
 
-    const sessionService = createSessionService(prisma);
-    const authService = createAuthService(sessionService);
-    const credentials = await authService.issueCredentialsForPhone(
-      { userId: user.id, phone: '+254799999999', code: 'test', requestId: undefined },
-      { role: 'USER', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    const credentials = await loginAsRole({
+      userId: user.id,
+      phone: '+254799999999',
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    });
 
     const response = await request(testApp())
       .post('/api/v1/companies')
@@ -198,7 +213,7 @@ describe('companies and offices (Slice 4)', () => {
   it('PATCH /companies/:id updates company details', async () => {
     const response = await request(testApp())
       .patch(`/api/v1/companies/${companyId}`)
-      .set('Authorization', `Bearer ${operatorAccessToken}`)
+      .set('Authorization', `Bearer ${adminAccessToken}`)
       .send({ legalName: 'Test Operator Ltd' });
 
     expect(response.status).toBe(200);
@@ -235,7 +250,7 @@ describe('companies and offices (Slice 4)', () => {
   it('POST /companies/:id/offices creates a booking office', async () => {
     const response = await request(testApp())
       .post(`/api/v1/companies/${companyId}/offices`)
-      .set('Authorization', `Bearer ${operatorAccessToken}`)
+      .set('Authorization', `Bearer ${adminAccessToken}`)
       .send({ name: 'Nairobi Office' });
 
     expect(response.status).toBe(201);
@@ -273,13 +288,12 @@ describe('companies and offices (Slice 4)', () => {
       },
     });
 
-    const otherSessionService = createSessionService(prisma);
-    const otherAuthService = createAuthService(otherSessionService);
-    await otherAuthService.issueCredentialsForPhone(
-      { userId: otherUser.id, phone: '+254766666666', code: 'test', requestId: undefined },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    await loginAsRole({
+      userId: otherUser.id,
+      phone: '+254766666666',
+      role: 'OPERATIONS',
+      authSecret: TEST_AUTH_SECRET,
+    });
 
     const otherCompany = await prisma.company.create({
       data: {
@@ -321,13 +335,12 @@ describe('companies and offices (Slice 4)', () => {
       },
     });
 
-    const otherSessionService = createSessionService(prisma);
-    const otherAuthService = createAuthService(otherSessionService);
-    await otherAuthService.issueCredentialsForPhone(
-      { userId: otherUser.id, phone: '+254755555555', code: 'test', requestId: undefined },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    await loginAsRole({
+      userId: otherUser.id,
+      phone: '+254755555555',
+      role: 'OPERATIONS',
+      authSecret: TEST_AUTH_SECRET,
+    });
 
     // Create a second company for the other operator.
     const otherCompany = await prisma.company.create({
@@ -379,7 +392,7 @@ describe('companies and offices (Slice 4)', () => {
 
     const response = await request(testApp())
       .delete(`/api/v1/companies/${companyId}/offices/${office.id}`)
-      .set('Authorization', `Bearer ${operatorAccessToken}`);
+      .set('Authorization', `Bearer ${adminAccessToken}`);
 
     expect(response.status).toBe(204);
 
@@ -396,7 +409,7 @@ describe('companies and offices (Slice 4)', () => {
     it('POST /companies/:id/documents uploads a document for an approved company', async () => {
       const response = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents`)
-        .set('Authorization', `Bearer ${operatorAccessToken}`)
+        .set('Authorization', `Bearer ${adminAccessToken}`)
         .send({ type: 'registration_certificate', reference: 'cert-123' });
 
       expect(response.status).toBe(201);
@@ -427,13 +440,12 @@ describe('companies and offices (Slice 4)', () => {
         },
       });
 
-      const otherSessionService = createSessionService(prisma);
-      const otherAuthService = createAuthService(otherSessionService);
-      const otherCredentials = await otherAuthService.issueCredentialsForPhone(
-        { userId: otherUser.id, phone: '+254711111111', code: 'test', requestId: undefined },
-        { role: 'OPERATIONS', permissions: [] },
-        TEST_AUTH_SECRET,
-      );
+      const otherCredentials = await loginAsRole({
+        userId: otherUser.id,
+        phone: '+254711111111',
+        role: 'OPERATIONS',
+        authSecret: TEST_AUTH_SECRET,
+      });
 
       const response = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents`)
@@ -447,7 +459,7 @@ describe('companies and offices (Slice 4)', () => {
     it('POST /companies/:id/documents/:docId/review starts document review (admin only)', async () => {
       const response = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents/${documentId}/review`)
-        .set('Authorization', `Bearer ${adminAccessToken}`);
+        .set('Authorization', `Bearer ${admin2AccessToken}`);
 
       expect(response.status).toBe(200);
       expect(response.body.data.status).toBe('UNDER_REVIEW');
@@ -456,19 +468,19 @@ describe('companies and offices (Slice 4)', () => {
     it('POST /companies/:id/documents/:docId/verify verifies a document (admin only)', async () => {
       const response = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents/${documentId}/verify`)
-        .set('Authorization', `Bearer ${adminAccessToken}`)
+        .set('Authorization', `Bearer ${admin2AccessToken}`)
         .send({ notes: 'Document verified' });
 
       expect(response.status).toBe(200);
       expect(response.body.data.status).toBe('VERIFIED');
-      expect(response.body.data.reviewedBy).toBe(adminUserId);
+      expect(response.body.data.reviewedBy).toBe(admin2UserId);
     });
 
     it('POST /companies/:id/documents/:docId/reject rejects a document (admin only)', async () => {
       // Upload a new document to reject.
       const upload = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents`)
-        .set('Authorization', `Bearer ${operatorAccessToken}`)
+        .set('Authorization', `Bearer ${adminAccessToken}`)
         .send({ type: 'insurance_certificate' });
 
       const docId = upload.body.data.id;
@@ -476,24 +488,24 @@ describe('companies and offices (Slice 4)', () => {
       // First move to UNDER_REVIEW.
       await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents/${docId}/review`)
-        .set('Authorization', `Bearer ${adminAccessToken}`);
+        .set('Authorization', `Bearer ${admin2AccessToken}`);
 
       // Then reject.
       const rejectResponse = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents/${docId}/reject`)
-        .set('Authorization', `Bearer ${adminAccessToken}`)
+        .set('Authorization', `Bearer ${admin2AccessToken}`)
         .send({ notes: 'Document rejected' });
 
       expect(rejectResponse.status).toBe(200);
       expect(rejectResponse.body.data.status).toBe('REJECTED');
-      expect(rejectResponse.body.data.reviewedBy).toBe(adminUserId);
+      expect(rejectResponse.body.data.reviewedBy).toBe(admin2UserId);
     });
 
     it('audit events are recorded for document review actions', async () => {
       // Upload a document.
       const upload = await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents`)
-        .set('Authorization', `Bearer ${operatorAccessToken}`)
+        .set('Authorization', `Bearer ${adminAccessToken}`)
         .send({ type: 'tax_certificate' });
 
       const docId = upload.body.data.id;
@@ -501,12 +513,13 @@ describe('companies and offices (Slice 4)', () => {
       // Start review (should record audit event).
       await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents/${docId}/review`)
-        .set('Authorization', `Bearer ${adminAccessToken}`);
+        .set('Authorization', `Bearer ${admin2AccessToken}`);
 
       // Verify (should record audit event).
       await request(testApp())
         .post(`/api/v1/companies/${companyId}/documents/${docId}/verify`)
-        .set('Authorization', `Bearer ${adminAccessToken}`);
+        .set('Authorization', `Bearer ${admin2AccessToken}`)
+        .send({ notes: 'Verified' });
 
       // Check audit events.
       const auditEvents = await prisma.auditLog.findMany({
@@ -521,7 +534,8 @@ describe('companies and offices (Slice 4)', () => {
       const [reviewEvent, verifyEvent] = auditEvents;
       expect(reviewEvent?.action).toBe('document_review_start');
       expect(verifyEvent?.action).toBe('document_verify');
-      expect(verifyEvent?.actorUserId).toBe(adminUserId);
+      expect(reviewEvent?.actorUserId).toBe(admin2UserId);
+      expect(verifyEvent?.actorUserId).toBe(admin2UserId);
     });
   });
 });

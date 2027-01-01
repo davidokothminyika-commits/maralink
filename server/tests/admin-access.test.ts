@@ -4,8 +4,7 @@ import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createAuthService } from '../src/lib/auth.service';
-import { createSessionService } from '../src/lib/session-service';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -87,29 +86,30 @@ describe('admin API access control', () => {
     const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     await ensureAssignment(operatorUser.id, opCompany.id, opRole.id);
 
-    const sessionService = createSessionService(prisma);
-    const authService = createAuthService(sessionService);
-
-    const adminCreds = await authService.issueCredentialsForPhone(
-      { userId: adminUser.id, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'ADMINISTRATOR', permissions: [] },
-      TEST_AUTH_SECRET,
-      { isAdmin: true },
-    );
+    const adminCreds = await loginAsRole({
+      userId: adminUser.id,
+      phone: ADMIN_PHONE,
+      role: 'ADMINISTRATOR',
+      authSecret: TEST_AUTH_SECRET,
+      isAdmin: true,
+    });
     adminAccessToken = adminCreds.accessToken;
 
-    const passengerCreds = await authService.issueCredentialsForPhone(
-      { userId: passengerUser.id, phone: PASSENGER_PHONE, code: 'test', requestId: undefined },
-      { role: 'USER', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    const passengerCreds = await loginAsRole({
+      userId: passengerUser.id,
+      phone: PASSENGER_PHONE,
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    });
     passengerAccessToken = passengerCreds.accessToken;
 
-    const operatorCreds = await authService.issueCredentialsForPhone(
-      { userId: operatorUser.id, phone: OPERATOR_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
+    const operatorCreds = await loginAsRole({
+      userId: operatorUser.id,
+      phone: OPERATOR_PHONE,
+      role: 'OPERATIONS',
+      authSecret: TEST_AUTH_SECRET,
+      companyId: opCompany.id,
+    });
     operatorAccessToken = operatorCreds.accessToken;
   });
 

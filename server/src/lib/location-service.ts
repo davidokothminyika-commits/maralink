@@ -145,7 +145,7 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
         longitude?: number;
       },
     ) {
-      if (ctx.role !== 'ADMINISTRATOR')
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const created = await deps.prisma.location.create({
         data: {

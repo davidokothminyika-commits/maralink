@@ -6,8 +6,8 @@ const prisma = new PrismaClient();
 
 (async () => {
   // Ensure new roles/permissions exist (safe/idempotent) but do NOT auto-migrate assignments.
-  await seedRolesAndPermissions(prisma as any);
-  const result = await migrateLegacyRoleNames(prisma as any, { apply });
+  await seedRolesAndPermissions(prisma);
+  const result = await migrateLegacyRoleNames(prisma, { apply });
   console.log(JSON.stringify(result, null, 2));
   if (!apply) {
     console.log('\nDry run only. Re-run with --apply to perform the migration.');

@@ -33,14 +33,11 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
     ) {
       const company = await this.getCompanyForUpdate(ctx, companyId);
 
-      // Only the company's operator administrator can upload documents.
-      const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
-      );
-      if (!isOwner) {
+      // Only an administrator can upload documents.
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
-          'Only the company administrator can upload documents for this company',
+          'Only an administrator can upload documents for this company',
           403,
         );
       }

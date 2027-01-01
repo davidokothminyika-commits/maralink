@@ -746,7 +746,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
 
     it('GET /auth/me returns the authenticated principal context with permissions', async () => {
       const app = testApp();
-      const phone = '+254733333333';
+      const phone = '+254733333334';
 
       await request(app).post('/api/v1/auth/otp/request').send({ phone });
       expect(recordedCode).toBeTruthy();
