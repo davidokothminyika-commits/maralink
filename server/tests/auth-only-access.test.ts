@@ -186,10 +186,12 @@ describe('auth-only endpoint access control', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${op1RouteId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
     await request(testApp())
       .post(`/api/v1/routes/${op1RouteId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
 
     const fareRes = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/fares`)
@@ -206,10 +208,12 @@ describe('auth-only endpoint access control', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${op1FareId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
     await request(testApp())
       .post(`/api/v1/fares/${op1FareId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
 
     const v = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/vehicles`)

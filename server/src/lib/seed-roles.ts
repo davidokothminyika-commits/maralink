@@ -91,33 +91,80 @@ export const SYSTEM_ROLES_AND_PERMISSIONS = [
   },
 ] as const;
 
-// Legacy role names mapped during seeding/migration.
-export const LEGACY_ROLE_MAP: Record<string, string> = {
+// Legacy role names mapped during explicit migration command only.
+// OPERATOR_STAFF is intentionally NOT auto-mapped (manual assignment required).
+export const LEGACY_ROLE_MAP: Record<string, string | null> = {
   MARALINK_ADMIN: 'ADMINISTRATOR',
   ADMIN: 'ADMINISTRATOR',
   OPERATOR_ADMIN: 'OPERATIONS',
   BOARDING_STAFF: 'BOARDING',
-  OPERATOR_STAFF: 'BOARDING',
+  OPERATOR_STAFF: null,
 };
 
-async function migrateLegacyRoleNames(prisma: PrismaClient): Promise<void> {
-  const mapping: Record<string, string> = {
+export type LegacyRoleMigrationRow = {
+  userId: string;
+  phone: string | null;
+  fromRole: string;
+  toRole: string | null;
+  action: 'MAP' | 'NO_ROLE_ASSIGNMENT_NEEDED';
+  active: boolean;
+  companyId: string | null;
+};
+
+/**
+ * S4 role migration (explicit command only; NOT run at startup).
+ * - MARALINK_ADMIN/ADMIN -> ADMINISTRATOR
+ * - OPERATOR_ADMIN -> OPERATIONS
+ * - BOARDING_STAFF -> BOARDING
+ * - OPERATOR_STAFF -> NO automatic mapping (give no staff role; list for manual assignment)
+ */
+export async function migrateLegacyRoleNames(
+  prisma: PrismaClient,
+  opts: { apply: boolean },
+): Promise<{ dryRun: boolean; rows: LegacyRoleMigrationRow[]; applied: number }> {
+  const mapping: Record<string, string | null> = {
     MARALINK_ADMIN: 'ADMINISTRATOR',
     ADMIN: 'ADMINISTRATOR',
     OPERATOR_ADMIN: 'OPERATIONS',
     BOARDING_STAFF: 'BOARDING',
-    OPERATOR_STAFF: 'BOARDING',
+    OPERATOR_STAFF: null,
   };
+
+  const rows: LegacyRoleMigrationRow[] = [];
+  let applied = 0;
 
   for (const [fromName, toName] of Object.entries(mapping)) {
     const fromRole = await prisma.role.findUnique({ where: { name: fromName } });
     if (!fromRole) continue;
-    const toRole = await prisma.role.findUnique({ where: { name: toName } });
-    if (!toRole) continue;
-    if (fromRole.id === toRole.id) continue;
+    const assignments = await prisma.staffAssignment.findMany({
+      where: { roleId: fromRole.id },
+      include: { user: { select: { phone: true } } },
+    });
 
-    const assignments = await prisma.staffAssignment.findMany({ where: { roleId: fromRole.id } });
     for (const a of assignments) {
+      const row: LegacyRoleMigrationRow = {
+        userId: a.userId,
+        phone: a.user.phone ?? null,
+        fromRole: fromName,
+        toRole: toName,
+        action: toName ? 'MAP' : 'NO_ROLE_ASSIGNMENT_NEEDED',
+        active: a.active,
+        companyId: a.companyId ?? null,
+      };
+      rows.push(row);
+
+      if (!opts.apply) continue;
+
+      if (!toName) {
+        // OPERATOR_STAFF: remove legacy staff assignment (no automatic Boarding mapping).
+        await prisma.staffAssignment.delete({ where: { id: a.id } }).catch(() => undefined);
+        await prisma.session.updateMany({ where: { userId: a.userId, role: fromName }, data: { role: 'USER' } });
+        applied += 1;
+        continue;
+      }
+
+      const toRole = await prisma.role.findUnique({ where: { name: toName } });
+      if (!toRole) continue;
       const existing = await prisma.staffAssignment.findFirst({
         where: { userId: a.userId, companyId: a.companyId, roleId: toRole.id, officeId: a.officeId },
       });
@@ -130,11 +177,12 @@ async function migrateLegacyRoleNames(prisma: PrismaClient): Promise<void> {
       } else {
         await prisma.staffAssignment.update({ where: { id: a.id }, data: { roleId: toRole.id } });
       }
+      await prisma.session.updateMany({ where: { role: fromName }, data: { role: toName } });
+      applied += 1;
     }
-
-    // Move any remaining references (sessions store role name; no FK). Update sessions by role name.
-    await prisma.session.updateMany({ where: { role: fromName }, data: { role: toName } });
   }
+
+  return { dryRun: !opts.apply, rows, applied };
 }
 
 export async function seedRolesAndPermissions(prisma: PrismaClient): Promise<void> {
@@ -196,9 +244,6 @@ export async function seedRolesAndPermissions(prisma: PrismaClient): Promise<voi
       });
     }
   }
-
-  // S4: migrate legacy role assignments/sessions to new role names.
-  await migrateLegacyRoleNames(prisma);
 }
 
 

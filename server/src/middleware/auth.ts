@@ -76,34 +76,49 @@ declare module 'express-serve-static-core' {
   }
 }
 
+const TOTP_REQUIRED_ROLES = new Set(['ADMINISTRATOR', 'OPERATIONS', 'FINANCE']);
+
+function isTotpSetupPath(req: Request): boolean {
+  const p = (req.originalUrl || req.url || '').split('?')[0] ?? '';
+  // Only TOTP setup/confirm endpoints are reachable before TOTP is enabled.
+  return p.endsWith('/admin/auth/totp/setup') || p.endsWith('/admin/auth/totp/confirm');
+}
+
 /**
  * Middleware that requires an admin session.
  *
- * It first runs the normal authentication check (token verification + active
- * session lookup), then requires that the session was created through the admin
- * login flow (isAdmin === true). Passengers and operators therefore cannot
- * reach admin endpoints even if their token carries other permissions.
- *
- * S4: Administrator/Operations/Finance must use TOTP. If TOTP is not enabled
- * yet, only TOTP setup/confirm/status/me/logout auth endpoints are allowed so
- * the user can enroll without being locked out.
+ * S4: Administrator/Operations/Finance must use TOTP. Without TOTP enabled, a
+ * login may only reach TOTP setup; every other endpoint is refused. This applies
+ * to admin-app sessions (including accounts that also hold other roles).
  */
 export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
   const auth = createAuthMiddleware(deps);
   return (req: Request, res: Response, next: NextFunction) => {
     auth(req, res, async (err?: unknown) => {
-      if (err) {
-        return next(err);
-      }
+      if (err) return next(err);
       const context = req.auth;
       if (!context || !context.isAdmin) {
-        return next(
-          new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403),
-        );
+        return next(new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403));
       }
-      // S4: Administrator/Operations/Finance must use TOTP. Login already enforces
-      // TOTP when enabled. If not enabled, allow access so admins can enroll/setup
-      // and so existing accounts are not locked out; clients should prompt setup.
+      if (TOTP_REQUIRED_ROLES.has(context.role)) {
+        try {
+          const user = await deps.prisma.user.findUnique({
+            where: { id: context.userId },
+            select: { totpEnabled: true },
+          });
+          if (!user?.totpEnabled && !isTotpSetupPath(req)) {
+            return next(
+              new AppError(
+                ERROR_CODES.FORBIDDEN,
+                'TOTP setup is required before accessing admin features',
+                403,
+              ),
+            );
+          }
+        } catch (e) {
+          return next(e);
+        }
+      }
       next();
     });
   };
