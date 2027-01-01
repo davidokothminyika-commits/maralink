@@ -1,10 +1,10 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES, normalizeKenyanPhone } from '@maralink/shared';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
-import { requirePermission } from '../../middleware/authorization';
+import { requirePermission, requireAnyPermission } from '../../middleware/authorization';
 import { createCompanyService } from '../../lib/company-service';
 import type { PrismaClient } from '@prisma/client';
 /**
@@ -13,22 +13,22 @@ import type { PrismaClient } from '@prisma/client';
  * Slice 4: Company + BookingOffice CRUD with tenant isolation.
  *
  * Endpoints:
- * - POST   /companies              Create a draft company (OPERATOR_ADMIN or MARALINK_ADMIN)
+ * - POST   /companies              Create a draft company (OPERATIONS or ADMINISTRATOR)
  * - GET    /companies              List companies visible to the principal
  * - GET    /companies/:id          Get a company by ID
  * - PATCH  /companies/:id          Update company details (operator admin)
  * - POST   /companies/:id/submit   Submit a draft company for review
- * - POST   /companies/:id/review   Move to UNDER_REVIEW (MARALINK_ADMIN)
- * - POST   /companies/:id/approve  Approve a company (MARALINK_ADMIN)
- * - POST   /companies/:id/reject   Reject a company (MARALINK_ADMIN)
+ * - POST   /companies/:id/review   Move to UNDER_REVIEW (ADMINISTRATOR)
+ * - POST   /companies/:id/approve  Approve a company (ADMINISTRATOR)
+ * - POST   /companies/:id/reject   Reject a company (ADMINISTRATOR)
  * - POST   /companies/:id/offices  Create a booking office
  * - GET    /companies/:id/offices  List booking offices
  * - PATCH  /companies/:id/offices/:officeId  Update a booking office
  * - DELETE /companies/:id/offices/:officeId  Delete a booking office
  *
  * Tenant isolation:
- * - OPERATOR_ADMIN can only manage their own company and its offices.
- * - MARALINK_ADMIN can manage all companies and approve/reject them.
+ * - OPERATIONS can only manage their own company and its offices.
+ * - ADMINISTRATOR can manage all companies and approve/reject them.
  */
 
 export interface CompaniesRouterDeps {
@@ -116,7 +116,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   /**
    * List companies visible to the authenticated principal.
    */
-  router.get('/', authMiddleware, requirePermission('operator:read'), async (req, res, next) => {
+  router.get('/', authMiddleware, requireAnyPermission('system:read','staff:read','fleet:read','company_document:read'), async (req, res, next) => {
     try {
       const companies = await companyService.listCompanies(req.auth!);
       return res.json({ data: companies });
@@ -128,7 +128,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   /**
    * Get a company by ID.
    */
-  router.get('/:id', authMiddleware, requirePermission('operator:read'), async (req, res, next) => {
+  router.get('/:id', authMiddleware, requireAnyPermission('system:read','staff:read','fleet:read','company_document:read'), async (req, res, next) => {
     try {
       const id = req.params.id;
       if (!id) {
@@ -150,7 +150,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.patch(
     '/:id',
     authMiddleware,
-    requirePermission('operator:write'),
+    requireAnyPermission('system:write','staff:write'),
     validate({ body: updateCompanySchema }),
     async (req, res, next) => {
       try {
@@ -191,7 +191,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.post(
     '/:id/review',
     authMiddleware,
-    requirePermission('route:approve'),
+    requirePermission('system:write'),
     async (req, res, next) => {
       try {
         const id = req.params.id;
@@ -212,7 +212,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.post(
     '/:id/approve',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('system:write'),
     validate({ body: decisionSchema }),
     async (req, res, next) => {
       try {
@@ -235,7 +235,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.post(
     '/:id/reject',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('system:write'),
     validate({ body: decisionSchema }),
     async (req, res, next) => {
       try {
@@ -258,7 +258,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.post(
     '/:id/offices',
     authMiddleware,
-    requirePermission('operator:write'),
+    requireAnyPermission('system:write','staff:write'),
     validate({ body: createOfficeSchema }),
     async (req, res, next) => {
       try {
@@ -281,7 +281,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.get(
     '/:id/offices',
     authMiddleware,
-    requirePermission('operator:read'),
+    requireAnyPermission('system:read','staff:read','fleet:read','company_document:read'),
     async (req, res, next) => {
       try {
         const id = req.params.id;
@@ -302,7 +302,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.patch(
     '/:id/offices/:officeId',
     authMiddleware,
-    requirePermission('operator:write'),
+    requireAnyPermission('system:write','staff:write'),
     validate({ body: updateOfficeSchema }),
     async (req, res, next) => {
       try {
@@ -326,7 +326,7 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
   router.delete(
     '/:id/offices/:officeId',
     authMiddleware,
-    requirePermission('operator:write'),
+    requireAnyPermission('system:write','staff:write'),
     async (req, res, next) => {
       try {
         const companyId = req.params.id;
@@ -344,3 +344,5 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
 
   return router;
 }
+
+

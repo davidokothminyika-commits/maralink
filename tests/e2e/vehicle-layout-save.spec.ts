@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+﻿import { test, expect, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 
 const OPERATOR_PHONE = '+254788888888';
@@ -37,7 +37,7 @@ async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.
 test.beforeAll(async () => {
   const prisma = createTestPrisma();
   try {
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     const user = await prisma.user.upsert({
       where: { phone: OPERATOR_PHONE },
       update: { status: 'ACTIVE' },
@@ -55,7 +55,7 @@ test.beforeAll(async () => {
     } else {
       await prisma.staffAssignment.update({ where: { id: existing.id }, data: { active: true } });
     }
-    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: company.id, role: 'OPERATOR_ADMIN' } });
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: company.id, role: 'OPERATIONS' } });
   } finally {
     await prisma.$disconnect();
   }
@@ -83,3 +83,4 @@ test('approved operator saves a generated seat layout', async ({ page }) => {
   await expect(page.getByText('Seat layout saved (new version).')).toBeVisible();
   await expect(page.getByText(/layout v\d+ \(cap 26\)/i)).toBeVisible();
 });
+

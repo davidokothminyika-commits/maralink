@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+﻿import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
@@ -35,7 +35,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
 
       // Only the company's operator administrator can upload documents.
       const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
       );
       if (!isOwner) {
         throw new AppError(
@@ -68,16 +68,16 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
     /**
      * List documents for a company.
      *
-     * Tenant isolation: OPERATOR_ADMIN sees only their company's documents.
-     * MARALINK_ADMIN sees all documents (or can be scoped to a company).
+     * Tenant isolation: OPERATIONS sees only their company's documents.
+     * ADMINISTRATOR sees all documents (or can be scoped to a company).
      */
     async listDocuments(ctx: SessionContext, companyId: string) {
       const company = await this.getCompanyForUpdate(ctx, companyId);
 
       // Tenant isolation.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATIONS') {
         const isOwner = company.staffAssignments.some(
-          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
         );
         if (!isOwner) {
           throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
@@ -106,9 +106,9 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       const company = await this.getCompanyForUpdate(ctx, companyId);
 
       // Tenant isolation.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATIONS') {
         const isOwner = company.staffAssignments.some(
-          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
         );
         if (!isOwner) {
           throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
@@ -129,7 +129,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
     /**
      * Move a document to UNDER_REVIEW.
      *
-     * Only MARALINK_ADMIN can perform this action.
+     * Only ADMINISTRATOR can perform this action.
      */
     async startDocumentReview(ctx: SessionContext, companyId: string, documentId: string) {
       this.assertMaralinkAdmin(ctx);
@@ -178,7 +178,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
     /**
      * Verify (approve) a document.
      *
-     * Only MARALINK_ADMIN can perform this action.
+     * Only ADMINISTRATOR can perform this action.
      */
     async verifyDocument(
       ctx: SessionContext,
@@ -237,7 +237,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
     /**
      * Reject a document.
      *
-     * Only MARALINK_ADMIN can perform this action.
+     * Only ADMINISTRATOR can perform this action.
      */
     async rejectDocument(
       ctx: SessionContext,
@@ -326,10 +326,10 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 
-      // Tenant isolation: OPERATOR_ADMIN can only access their own company.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      // Tenant isolation: OPERATIONS can only access their own company.
+      if (ctx.role === 'OPERATIONS') {
         const isOwner = company.staffAssignments.some(
-          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
         );
         if (!isOwner) {
           throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
@@ -343,7 +343,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
      * Assert that the principal is a Maralink administrator.
      */
     assertMaralinkAdmin(ctx: SessionContext) {
-      if (ctx.role !== 'MARALINK_ADMIN') {
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only Maralink administrators can perform this action',
@@ -353,3 +353,5 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
     },
   };
 }
+
+

@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+﻿import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -62,7 +62,7 @@ describe('admin API access control', () => {
         data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
       });
     }
-    const adminRole = await prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
+    const adminRole = await prisma.role.findUniqueOrThrow({ where: { name: 'ADMINISTRATOR' } });
     await ensureAssignment(adminUser.id, maralink.id, adminRole.id);
 
     // Passenger user (no assignment).
@@ -84,7 +84,7 @@ describe('admin API access control', () => {
         data: { name: 'OpCo', status: 'APPROVED', isMaralink: false },
       });
     }
-    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     await ensureAssignment(operatorUser.id, opCompany.id, opRole.id);
 
     const sessionService = createSessionService(prisma);
@@ -92,7 +92,7 @@ describe('admin API access control', () => {
 
     const adminCreds = await authService.issueCredentialsForPhone(
       { userId: adminUser.id, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'MARALINK_ADMIN', permissions: [] },
+      { role: 'ADMINISTRATOR', permissions: [] },
       TEST_AUTH_SECRET,
       { isAdmin: true },
     );
@@ -107,7 +107,7 @@ describe('admin API access control', () => {
 
     const operatorCreds = await authService.issueCredentialsForPhone(
       { userId: operatorUser.id, phone: OPERATOR_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
     );
     operatorAccessToken = operatorCreds.accessToken;
@@ -139,3 +139,4 @@ describe('admin API access control', () => {
     expect(res.status).toBe(401);
   });
 });
+

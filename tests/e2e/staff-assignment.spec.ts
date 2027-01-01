@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+﻿import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 import { clearOtpRateLimits } from './admin-helpers';
 
@@ -115,8 +115,8 @@ test.describe('Staff assignment and registration', () => {
 
     // Ensure operator admin exists and is assigned to company
     const admin = await apiLogin(request, ADMIN_PHONE);
-    const opRole = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
-    if (!opRole) throw new Error('OPERATOR_ADMIN role missing');
+    const opRole = await prisma.role.findUnique({ where: { name: 'OPERATIONS' } });
+    if (!opRole) throw new Error('OPERATIONS role missing');
     await prisma.staffAssignment
       .upsert({
         where: {
@@ -154,7 +154,7 @@ test.describe('Staff assignment and registration', () => {
 
     // Add staff (registration/assignment by phone)
     await page.getByLabel('Staff phone / Simu ya mfanyakazi').fill(STAFF_PHONE);
-    await page.getByLabel('Role').selectOption('BOARDING_STAFF');
+    await page.getByLabel('Role').selectOption('BOARDING');
     await page.getByRole('button', { name: 'Add staff' }).click();
     await expect(page.getByText('Staff added.')).toBeVisible();
     await expect(page.getByText(STAFF_PHONE).first()).toBeVisible();
@@ -195,3 +195,4 @@ test.describe('Staff assignment and registration', () => {
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
   });
 });
+

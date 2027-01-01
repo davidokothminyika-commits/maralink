@@ -47,7 +47,7 @@ export default function VehiclesPage() {
     selectedId: companyId,
     setSelectedId: setCompanyId,
     selectedCompany,
-    isAdmin: isPlatform,
+    isPlatform,
     loading: cLoading,
     error: cError,
   } = useCompanies();

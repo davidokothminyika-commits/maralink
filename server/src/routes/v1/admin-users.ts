@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -37,7 +37,7 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
   const authMiddleware = createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret });
   const auditService = createAuditService(deps.prisma);
 
-  // All routes require MARALINK_ADMIN permission
+  // All routes require ADMINISTRATOR permission
   const adminOnly = requirePermission('system:write');
 
   /**
@@ -358,7 +358,7 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
       }
       // Separation of duties: a platform admin account cannot also be operator staff.
       const operatorStaff = await deps.prisma.staffAssignment.findFirst({
-        where: { userId: user.id, active: true, role: { name: { not: 'MARALINK_ADMIN' } } },
+        where: { userId: user.id, active: true, role: { name: { not: 'ADMINISTRATOR' } } },
         select: { id: true, role: { select: { name: true } }, companyId: true },
       });
       if (operatorStaff) {
@@ -376,7 +376,7 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
           data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
         });
       }
-      const role = await deps.prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
+      const role = await deps.prisma.role.findUniqueOrThrow({ where: { name: 'ADMINISTRATOR' } });
       let assignment = await deps.prisma.staffAssignment.findFirst({
         where: { userId: user.id, roleId: role.id },
       });
@@ -398,9 +398,9 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
         resourceType: 'User',
         resourceId: user.id,
         companyId: company.id,
-        summary: 'Promoted user ' + id + ' to MARALINK_ADMIN',
+        summary: 'Promoted user ' + id + ' to ADMINISTRATOR',
       });
-      return res.json({ data: { userId: user.id, role: 'MARALINK_ADMIN' } });
+      return res.json({ data: { userId: user.id, role: 'ADMINISTRATOR' } });
     } catch (error) {
       next(error);
     }
@@ -408,3 +408,4 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
 
   return router;
 }
+

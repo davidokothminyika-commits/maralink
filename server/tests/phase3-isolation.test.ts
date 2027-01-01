@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+﻿import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -18,7 +18,7 @@ function testApp() {
   });
 }
 
-describe('Phase 3 — tenant isolation', () => {
+describe('Phase 3 â€” tenant isolation', () => {
   const OP1_PHONE = '+254744444444';
   const OP2_PHONE = '+254755555555';
   const ADMIN_PHONE = '+254766666666';
@@ -75,19 +75,19 @@ describe('Phase 3 — tenant isolation', () => {
 
     const c1 = await authService.issueCredentialsForPhone(
       { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
     );
     op1Token = c1.accessToken;
     const c2 = await authService.issueCredentialsForPhone(
       { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
     );
     op2Token = c2.accessToken;
     const ca = await authService.issueCredentialsForPhone(
       { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'MARALINK_ADMIN', permissions: [] },
+      { role: 'ADMINISTRATOR', permissions: [] },
       TEST_AUTH_SECRET,
     );
     adminToken = ca.accessToken;
@@ -96,22 +96,22 @@ describe('Phase 3 — tenant isolation', () => {
     const { ensureMaralinkCompany, ensureStaffAssignment } = await import('./test-database');
     const maralink = await ensureMaralinkCompany(prisma, { status: 'APPROVED' });
     op1CompanyId = maralink.id;
-    await ensureStaffAssignment(prisma, { userId: op1UserId, companyId: op1CompanyId, roleName: 'OPERATOR_ADMIN' });
+    await ensureStaffAssignment(prisma, { userId: op1UserId, companyId: op1CompanyId, roleName: 'OPERATIONS' });
     op1Token = (
       await authService.issueCredentialsForPhone(
         { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        { role: 'OPERATIONS', permissions: [] },
         TEST_AUTH_SECRET,
       )
     ).accessToken;
 
     const hidden = await prisma.company.create({ data: { name: 'Iso Op2 Hidden', isMaralink: false, status: 'APPROVED' } });
     op2CompanyId = hidden.id;
-    await ensureStaffAssignment(prisma, { userId: op2UserId, companyId: op2CompanyId, roleName: 'OPERATOR_ADMIN' });
+    await ensureStaffAssignment(prisma, { userId: op2UserId, companyId: op2CompanyId, roleName: 'OPERATIONS' });
     op2Token = (
       await authService.issueCredentialsForPhone(
         { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        { role: 'OPERATIONS', permissions: [] },
         TEST_AUTH_SECRET,
       )
     ).accessToken;
@@ -662,3 +662,4 @@ describe('Phase 3 — tenant isolation', () => {
     expect(rejectRes.status).toBe(403);
   });
 });
+

@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useAuth } from './auth';
@@ -10,7 +10,9 @@ export function useCompanies() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isAdmin = user?.role === 'MARALINK_ADMIN';
+  const isAdmin = user?.role === 'ADMINISTRATOR';
+  const isPlatform = user?.role === 'ADMINISTRATOR' || user?.role === 'FINANCE';
+  const isOperations = user?.role === 'OPERATIONS';
 
   async function load() {
     setLoading(true);
@@ -53,8 +55,11 @@ export function useCompanies() {
     setSelectedId,
     selectedCompany,
     isAdmin,
+    isPlatform,
+    isOperations,
     loading,
     error,
     reload: load,
   };
 }
+

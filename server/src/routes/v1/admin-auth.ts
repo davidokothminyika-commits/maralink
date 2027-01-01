@@ -1,4 +1,4 @@
-import { Router, type NextFunction, type Request, type Response } from 'express';
+﻿import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -167,16 +167,17 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
       if (!user) {
         return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid credentials', 401));
       }
+      const ADMIN_APP_ROLES = new Set(['ADMINISTRATOR', 'OPERATIONS', 'FINANCE']);
       const assignment = await deps.prisma.staffAssignment.findFirst({
         where: { userId: user.id, active: true },
         include: { role: true },
         orderBy: { createdAt: 'asc' },
       });
-      if (!assignment || assignment.role.name !== 'MARALINK_ADMIN') {
+      if (!assignment || !ADMIN_APP_ROLES.has(assignment.role.name)) {
         return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid credentials', 401));
       }
 
-      const roleGrant = await resolveRoleAndPermissions('MARALINK_ADMIN');
+      const roleGrant = await resolveRoleAndPermissions(assignment.role.name);
 
       // TOTP gate.
       if (user.totpEnabled) {
@@ -353,3 +354,4 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
 
   return router;
 }
+

@@ -20,13 +20,13 @@ describe('location approval guards', () => {
     });
     const session = await sessions.createSession(
       user.id,
-      'MARALINK_ADMIN',
+      'ADMINISTRATOR',
       undefined,
       undefined,
       undefined,
       true,
     );
-    const grant = await resolveRoleAndPermissions('MARALINK_ADMIN');
+    const grant = await resolveRoleAndPermissions('ADMINISTRATOR');
     adminCtx = {
       userId: session.userId,
       sessionId: session.id,
@@ -62,3 +62,4 @@ describe('location approval guards', () => {
     expect(out.status).toBe('APPROVED');
   });
 });
+

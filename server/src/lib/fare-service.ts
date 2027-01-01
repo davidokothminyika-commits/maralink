@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -7,7 +7,7 @@ import { assertNotSelfOrCompanyStaff } from './separation-of-duties';
 
 export function createFareService(deps: { prisma: PrismaClient }) {
   async function assertOperatorOwner(ctx: SessionContext, companyId: string) {
-    if (ctx.role !== 'OPERATOR_ADMIN') {
+    if (ctx.role !== 'OPERATIONS') {
       throw new AppError(
         ERROR_CODES.FORBIDDEN,
         'Only the operator side can perform this action',
@@ -15,7 +15,7 @@ export function createFareService(deps: { prisma: PrismaClient }) {
       );
     }
     const owns = await deps.prisma.staffAssignment.findFirst({
-      where: { userId: ctx.userId, companyId, role: { name: 'OPERATOR_ADMIN' }, active: true },
+      where: { userId: ctx.userId, companyId, role: { name: 'OPERATIONS' }, active: true },
     });
     if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
     const company = await deps.prisma.company.findUnique({ where: { id: companyId } });
@@ -63,12 +63,12 @@ export function createFareService(deps: { prisma: PrismaClient }) {
       });
     },
     async listFares(ctx: SessionContext, companyId: string) {
-      if (ctx.role === 'MARALINK_ADMIN') {
+      if (ctx.role === 'ADMINISTRATOR') {
         // admin ok
       } else if (
-        ctx.role === 'OPERATOR_ADMIN' ||
-        ctx.role === 'OPERATOR_STAFF' ||
-        ctx.role === 'BOARDING_STAFF'
+        ctx.role === 'OPERATIONS' ||
+        ctx.role === 'BOARDING' ||
+        ctx.role === 'BOARDING'
       ) {
         const owns = await deps.prisma.staffAssignment.findFirst({
           where: { userId: ctx.userId, companyId, active: true },
@@ -96,7 +96,7 @@ export function createFareService(deps: { prisma: PrismaClient }) {
       });
     },
     async listAllFares(ctx: SessionContext) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       return deps.prisma.fare.findMany({
         orderBy: { createdAt: 'desc' },
@@ -109,13 +109,13 @@ export function createFareService(deps: { prisma: PrismaClient }) {
         include: { originLocation: true, destinationLocation: true, route: true },
       });
       if (!fare) throw new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404);
-      if (ctx.role === 'MARALINK_ADMIN') {
+      if (ctx.role === 'ADMINISTRATOR') {
         return fare;
       }
       if (
-        ctx.role === 'OPERATOR_ADMIN' ||
-        ctx.role === 'OPERATOR_STAFF' ||
-        ctx.role === 'BOARDING_STAFF'
+        ctx.role === 'OPERATIONS' ||
+        ctx.role === 'BOARDING' ||
+        ctx.role === 'BOARDING'
       ) {
         const owns = await deps.prisma.staffAssignment.findFirst({
           where: { userId: ctx.userId, companyId: fare.companyId, active: true },
@@ -136,22 +136,23 @@ export function createFareService(deps: { prisma: PrismaClient }) {
       }
       throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
     },
-    async reviewFare(ctx: SessionContext, id: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+    async reviewFare(ctx: SessionContext, id: string, reason?: string) {
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const fare = await deps.prisma.fare.findUnique({ where: { id } });
       if (!fare) throw new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404);
       if (fare.status !== 'SUBMITTED')
         throw new AppError(ERROR_CODES.INVALID_STATE, 'Only submitted fares can be reviewed', 422);
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: fare.companyId,
         createdByUserId: fare.createdByUserId,
         submittedByUserId: fare.submittedByUserId,
         actionLabel: 'review',
+        reason,
       });
       const updated = await deps.prisma.fare.update({
         where: { id },
-        data: { status: 'UNDER_REVIEW', reviewedByUserId: ctx.userId, reviewedAt: new Date() },
+        data: { status: 'UNDER_REVIEW', reviewedByUserId: ctx.userId, reviewedAt: new Date(), decisionReason: reason ?? null },
       });
       await deps.prisma.auditLog.create({
         data: {
@@ -162,13 +163,13 @@ export function createFareService(deps: { prisma: PrismaClient }) {
           resourceType: 'Fare',
           resourceId: id,
           companyId: fare.companyId,
-          summary: `Started review of fare ${id}`,
+          summary: `Started review of fare ${id}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
     },
     async approveFare(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const fare = await deps.prisma.fare.findUnique({ where: { id } });
       if (!fare) throw new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404);
@@ -178,11 +179,12 @@ export function createFareService(deps: { prisma: PrismaClient }) {
           'Only fares under review can be approved',
           422,
         );
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: fare.companyId,
         createdByUserId: fare.createdByUserId,
         submittedByUserId: fare.submittedByUserId,
         actionLabel: 'approve',
+        reason,
       });
       const updated = await deps.prisma.fare.update({
         where: { id },
@@ -202,13 +204,13 @@ export function createFareService(deps: { prisma: PrismaClient }) {
           resourceType: 'Fare',
           resourceId: id,
           companyId: fare.companyId,
-          summary: `Approved fare ${id}`,
+          summary: `Approved fare ${id}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
     },
     async rejectFare(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const fare = await deps.prisma.fare.findUnique({ where: { id } });
       if (!fare) throw new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404);
@@ -218,11 +220,12 @@ export function createFareService(deps: { prisma: PrismaClient }) {
           'Only fares under review can be rejected',
           422,
         );
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const _guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: fare.companyId,
         createdByUserId: fare.createdByUserId,
         submittedByUserId: fare.submittedByUserId,
         actionLabel: 'reject',
+        reason,
       });
       const updated = await deps.prisma.fare.update({
         where: { id },
@@ -255,3 +258,5 @@ export function createFareService(deps: { prisma: PrismaClient }) {
     },
   };
 }
+
+

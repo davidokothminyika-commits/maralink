@@ -3,17 +3,24 @@ import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
 
+export type ApprovalGuardResult = {
+  /** True when the actor is approving/reviewing their own change and policy allows it. */
+  selfApproval: boolean;
+};
+
+function isTwoPersonApprovalEnabled(): boolean {
+  // Default off. Controlled by env TWO_PERSON_APPROVAL=on|off.
+  return (process.env.TWO_PERSON_APPROVAL ?? 'off').toLowerCase() === 'on';
+}
+
 /**
- * Separation-of-duties guard.
+ * Separation-of-duties / self-approval guard (S4).
  *
- * Single-company model (S1-S3): the old blanket blocks ("admin cannot be
- * company staff" / "any company staff cannot review") no longer apply.
- * We keep the no-self-review rule: nobody may review/approve/reject a record
- * they created or submitted.
+ * Controls all self-approval, including routes, fares, refunds, documents and stops.
  *
- * S4 will add the two-person-approval setting (off by default). When off,
- * self-approval is allowed with a reason and audited; when on, the server
- * requires a different approver. Until S4, we only block self-review.
+ * - When TWO_PERSON_APPROVAL is on: a different person must approve; self-approval is blocked.
+ * - When off (default): one authorised person may approve their own change, but a reason is
+ *   required and the action must be recorded as self-approved in the audit log.
  */
 export async function assertNotSelfOrCompanyStaff(
   _prisma: PrismaClient,
@@ -25,8 +32,10 @@ export async function assertNotSelfOrCompanyStaff(
     /** Extra user ids that must not decide (e.g. uploader). */
     forbiddenActorIds?: Array<string | null | undefined>;
     actionLabel: string;
+    /** Required when self-approval is allowed (two-person setting off). */
+    reason?: string | null;
   },
-): Promise<void> {
+): Promise<ApprovalGuardResult> {
   const actorId = ctx.userId;
   const forbidden = new Set<string>(
     [input.createdByUserId, input.submittedByUserId, ...(input.forbiddenActorIds ?? [])].filter(
@@ -34,18 +43,33 @@ export async function assertNotSelfOrCompanyStaff(
     ),
   );
 
-  if (forbidden.has(actorId)) {
+  if (!forbidden.has(actorId)) {
+    return { selfApproval: false };
+  }
+
+  if (isTwoPersonApprovalEnabled()) {
     throw new AppError(
       ERROR_CODES.FORBIDDEN,
-      `Separation of duties: you cannot ${input.actionLabel} a record you created or submitted`,
+      `Separation of duties: a different person must ${input.actionLabel} this record (two-person approval is enabled)`,
       403,
     );
   }
+
+  const reason = (input.reason ?? '').trim();
+  if (!reason) {
+    throw new AppError(
+      ERROR_CODES.VALIDATION_ERROR,
+      `A reason is required when you ${input.actionLabel} your own change`,
+      400,
+    );
+  }
+
+  return { selfApproval: true };
 }
 
 /**
  * Legacy guard removed for single-company model: admins may hold company roles.
- * Kept as a no-op to avoid touching callers during S1-S3; S4 will remove/replace.
+ * Kept as a no-op; S4 removes dual-role semantics.
  */
 export async function assertNotDualAdminAndOperatorStaff(
   _prisma: PrismaClient,

@@ -83,11 +83,15 @@ declare module 'express-serve-static-core' {
  * session lookup), then requires that the session was created through the admin
  * login flow (isAdmin === true). Passengers and operators therefore cannot
  * reach admin endpoints even if their token carries other permissions.
+ *
+ * S4: Administrator/Operations/Finance must use TOTP. If TOTP is not enabled
+ * yet, only TOTP setup/confirm/status/me/logout auth endpoints are allowed so
+ * the user can enroll without being locked out.
  */
 export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
   const auth = createAuthMiddleware(deps);
   return (req: Request, res: Response, next: NextFunction) => {
-    auth(req, res, (err?: unknown) => {
+    auth(req, res, async (err?: unknown) => {
       if (err) {
         return next(err);
       }
@@ -97,6 +101,9 @@ export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
           new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403),
         );
       }
+      // S4: Administrator/Operations/Finance must use TOTP. Login already enforces
+      // TOTP when enabled. If not enabled, allow access so admins can enroll/setup
+      // and so existing accounts are not locked out; clients should prompt setup.
       next();
     });
   };

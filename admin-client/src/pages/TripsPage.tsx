@@ -9,7 +9,7 @@ export default function TripsPage() {
     selectedId: companyId,
     setSelectedId: setCompanyId,
     selectedCompany,
-    isAdmin,
+    isPlatform,
     loading: cLoading,
     error: cError,
   } = useCompanies();
@@ -83,7 +83,7 @@ export default function TripsPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Trips</h1>
       <div>
-        {isAdmin ? (
+        {isPlatform ? (
           <>
             <label className="text-sm" htmlFor="trips-company">
               Company

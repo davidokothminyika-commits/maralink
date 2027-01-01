@@ -9,10 +9,10 @@ async function main() {
   });
   const dual = users.filter((u) => {
     const roles = u.staffAssignments.map((a) => a.role?.name);
-    return roles.includes('MARALINK_ADMIN') && roles.some((r) => r && r !== 'MARALINK_ADMIN');
+    return roles.includes('ADMINISTRATOR') && roles.some((r) => r && r !== 'ADMINISTRATOR');
   });
   if (dual.length === 0) {
-    console.log('No existing accounts are both MARALINK_ADMIN and operator staff.');
+    console.log('No existing accounts are both ADMINISTRATOR and operator staff.');
   } else {
     console.log(`Found ${dual.length} dual-role account(s) (NOT changed):`);
     for (const u of dual) {
@@ -36,3 +36,4 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+

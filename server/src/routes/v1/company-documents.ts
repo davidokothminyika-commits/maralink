@@ -112,7 +112,7 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   router.post(
     '/:id/documents/:docId/review',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('company_document:write'),
     async (req, res, next) => {
       try {
         const companyId = req.params.id;
@@ -138,7 +138,7 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   router.post(
     '/:id/documents/:docId/verify',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('company_document:write'),
     validate({ body: reviewDocumentSchema }),
     async (req, res, next) => {
       try {
@@ -167,7 +167,7 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   router.post(
     '/:id/documents/:docId/reject',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('company_document:write'),
     validate({ body: reviewDocumentSchema }),
     async (req, res, next) => {
       try {

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+﻿import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
@@ -10,12 +10,12 @@ import { assertNotSelfOrCompanyStaff } from './separation-of-duties';
  * Covers:
  * - Company CRUD with tenant isolation.
  * - Self-propose/submit flow for company owners.
- * - Admin review state machine (MARALINK_ADMIN only).
+ * - Admin review state machine (ADMINISTRATOR only).
  * - Booking office CRUD scoped to the company.
  *
  * Tenant isolation rules:
- * - OPERATOR_ADMIN can only manage their own company and its offices.
- * - MARALINK_ADMIN can manage all companies and approve/reject them.
+ * - OPERATIONS can only manage their own company and its offices.
+ * - ADMINISTRATOR can manage all companies and approve/reject them.
  * - Unauthenticated or unauthorized requests are rejected.
  */
 
@@ -29,7 +29,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
      * Create a new company in DRAFT state.
      *
      * The authenticated user becomes the company's operator administrator
-     * (staff assignment with OPERATOR_ADMIN role). Only one draft company
+     * (staff assignment with OPERATIONS role). Only one draft company
      * per user is allowed.
      */
     async createCompany(
@@ -43,13 +43,13 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         403,
       );
       // Operator records are created only from the operator side.
-      if (ctx.role !== 'USER' && ctx.role !== 'OPERATOR_ADMIN') {
+      if (ctx.role !== 'USER' && ctx.role !== 'OPERATIONS') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Only operator users can create companies', 403);
       }
 
       // Separation of duties: a platform admin account cannot also be operator staff.
       const adminAssignment = await deps.prisma.staffAssignment.findFirst({
-        where: { userId: ctx.userId, active: true, role: { name: 'MARALINK_ADMIN' } },
+        where: { userId: ctx.userId, active: true, role: { name: 'ADMINISTRATOR' } },
         select: { id: true },
       });
       if (adminAssignment) {
@@ -67,7 +67,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
           staffAssignments: {
             some: {
               userId: ctx.userId,
-              role: { name: 'OPERATOR_ADMIN' },
+              role: { name: 'OPERATIONS' },
             },
           },
         },
@@ -91,7 +91,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
             create: {
               userId: ctx.userId,
               roleId: (
-                await deps.prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } })
+                await deps.prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } })
               ).id,
             },
           },
@@ -103,7 +103,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       // the user can continue onboarding without logging out and back in.
       await deps.prisma.session.update({
         where: { id: ctx.sessionId },
-        data: { role: 'OPERATOR_ADMIN', companyId: company.id },
+        data: { role: 'OPERATIONS', companyId: company.id },
       });
 
       return company;
@@ -124,7 +124,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
 
       // Only the company's operator administrator can submit.
       const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
       );
       if (!isOwner) {
         throw new AppError(
@@ -143,8 +143,8 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * List companies visible to the authenticated principal.
      *
-     * - OPERATOR_ADMIN sees their own company.
-     * - MARALINK_ADMIN sees all companies.
+     * - OPERATIONS sees their own company.
+     * - ADMINISTRATOR sees all companies.
      */
     async listCompanies(_ctx: SessionContext) {
       // Single-company configuration: only the Maralink company is visible.
@@ -174,10 +174,10 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 
-      // Tenant isolation: OPERATOR_ADMIN can only see their own company.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      // Tenant isolation: OPERATIONS can only see their own company.
+      if (ctx.role === 'OPERATIONS') {
         const isOwner = company.staffAssignments.some(
-          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
         );
         if (!isOwner) {
           throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
@@ -210,7 +210,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
 
       // Only the company's operator administrator can update.
       const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
       );
       if (!isOwner) {
         throw new AppError(
@@ -229,7 +229,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * Admin review: move a company to UNDER_REVIEW.
      *
-     * Only MARALINK_ADMIN can perform this action.
+     * Only ADMINISTRATOR can perform this action.
      */
     async startReview(ctx: SessionContext, companyId: string) {
       this.assertMaralinkAdmin(ctx);
@@ -279,7 +279,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * Admin review: approve a company.
      *
-     * Only MARALINK_ADMIN can perform this action.
+     * Only ADMINISTRATOR can perform this action.
      */
     async approveCompany(ctx: SessionContext, companyId: string, reason?: string) {
       this.assertMaralinkAdmin(ctx);
@@ -334,7 +334,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * Admin review: reject a company.
      *
-     * Only MARALINK_ADMIN can perform this action.
+     * Only ADMINISTRATOR can perform this action.
      */
     async rejectCompany(ctx: SessionContext, companyId: string, reason?: string) {
       this.assertMaralinkAdmin(ctx);
@@ -400,7 +400,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
 
       // Only the company's operator administrator can create offices.
       const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
       );
       if (!isOwner) {
         throw new AppError(
@@ -432,16 +432,16 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     /**
      * List booking offices for a company.
      *
-     * Tenant isolation: OPERATOR_ADMIN sees only their company's offices.
-     * MARALINK_ADMIN sees all offices (or can be scoped to a company).
+     * Tenant isolation: OPERATIONS sees only their company's offices.
+     * ADMINISTRATOR sees all offices (or can be scoped to a company).
      */
     async listOffices(ctx: SessionContext, companyId: string) {
       const company = await this.getCompanyForUpdate(ctx, companyId);
 
       // Tenant isolation.
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATIONS') {
         const isOwner = company.staffAssignments.some(
-          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+          (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
         );
         if (!isOwner) {
           throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
@@ -475,7 +475,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
 
       // Only the company's operator administrator can update offices.
       const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
       );
       if (!isOwner) {
         throw new AppError(
@@ -509,7 +509,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
 
       // Only the company's operator administrator can delete offices.
       const isOwner = company.staffAssignments.some(
-        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATOR_ADMIN',
+        (sa) => sa.userId === ctx.userId && sa.role?.name === 'OPERATIONS',
       );
       if (!isOwner) {
         throw new AppError(
@@ -545,7 +545,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       }
 
       // Tenant isolation: non-admin users can only access their own company.
-      if (ctx.role !== 'MARALINK_ADMIN') {
+      if (ctx.role !== 'ADMINISTRATOR') {
         const isOwner = company.staffAssignments.some((sa) => sa.userId === ctx.userId);
         if (!isOwner) {
           throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this company', 403);
@@ -559,7 +559,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
      * Assert that the principal is a Maralink administrator.
      */
     assertMaralinkAdmin(ctx: SessionContext) {
-      if (ctx.role !== 'MARALINK_ADMIN') {
+      if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(
           ERROR_CODES.FORBIDDEN,
           'Only Maralink administrators can perform this action',
@@ -569,3 +569,5 @@ export function createCompanyService(deps: CompanyServiceDeps) {
     },
   };
 }
+
+

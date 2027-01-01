@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -10,9 +10,9 @@ export function createVehicleService(deps: { prisma: PrismaClient }) {
     const company = await deps.prisma.company.findUnique({ where: { id: companyId } });
     if (!company) throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
     if (
-      ctx.role === 'OPERATOR_ADMIN' ||
-      ctx.role === 'OPERATOR_STAFF' ||
-      ctx.role === 'BOARDING_STAFF'
+      ctx.role === 'OPERATIONS' ||
+      ctx.role === 'BOARDING' ||
+      ctx.role === 'BOARDING'
     ) {
       const owns = await deps.prisma.staffAssignment.findFirst({
         where: { userId: ctx.userId, companyId, active: true },
@@ -127,3 +127,4 @@ export function createVehicleService(deps: { prisma: PrismaClient }) {
     },
   };
 }
+

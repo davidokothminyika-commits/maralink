@@ -1,11 +1,11 @@
-import { expect, test, type Page } from '@playwright/test';
+﻿import { expect, test, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 
 const PASSENGER_PHONE = '+254711000001';
 const OP_APPROVED_PHONE = '+254711000002';
 const OP_UNAPPROVED_PHONE = '+254711000003';
 const OP_STAFF_PHONE = '+254711000004';
-const BOARDING_STAFF_PHONE = '+254711000005';
+const BOARDING_PHONE = '+254711000005';
 
 async function clearOtpRateLimits() {
   const prisma = createTestPrisma();
@@ -64,7 +64,7 @@ test.describe('role visibility', () => {
         OP_APPROVED_PHONE,
         OP_UNAPPROVED_PHONE,
         OP_STAFF_PHONE,
-        BOARDING_STAFF_PHONE,
+        BOARDING_PHONE,
       ];
       for (const phone of phones) {
         await prisma.user.upsert({
@@ -81,13 +81,13 @@ test.describe('role visibility', () => {
       });
       const uStaff = await prisma.user.findUniqueOrThrow({ where: { phone: OP_STAFF_PHONE } });
       const uBoarding = await prisma.user.findUniqueOrThrow({
-        where: { phone: BOARDING_STAFF_PHONE },
+        where: { phone: BOARDING_PHONE },
       });
 
       const role = async (name: string) => prisma.role.findUniqueOrThrow({ where: { name } });
-      const opAdminRole = await role('OPERATOR_ADMIN');
-      const opStaffRole = await role('OPERATOR_STAFF');
-      const boardingRole = await role('BOARDING_STAFF');
+      const opAdminRole = await role('OPERATIONS');
+      const opStaffRole = await role('BOARDING');
+      const boardingRole = await role('BOARDING');
 
       let approvedCo = await prisma.company.findFirst({ where: { isMaralink: true } });
       if (!approvedCo) approvedCo = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
@@ -226,7 +226,7 @@ test.describe('role visibility', () => {
   });
 
   test('boarding staff sees only boarding and travel', async ({ page }) => {
-    await login(page, BOARDING_STAFF_PHONE);
+    await login(page, BOARDING_PHONE);
     await expect(page).toHaveURL(/\/boarding$/);
     await expect(page.getByRole('link', { name: 'Boarding', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Company' })).toHaveCount(0);
@@ -240,3 +240,4 @@ test.describe('role visibility', () => {
     await expectNotFound(page, '/staff');
   });
 });
+

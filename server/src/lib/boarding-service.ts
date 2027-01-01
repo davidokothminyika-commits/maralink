@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import crypto from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
@@ -112,7 +112,7 @@ async function assertTripAccess(
   trip: any,
   action: 'scan' | 'issue' | 'view',
 ) {
-  if (ctx.role === 'MARALINK_ADMIN') {
+  if (ctx.role === 'ADMINISTRATOR') {
     if (action === 'view') return;
     throw new AppError(
       ERROR_CODES.FORBIDDEN,
@@ -124,8 +124,8 @@ async function assertTripAccess(
     throw new AppError(ERROR_CODES.FORBIDDEN, 'You do not have access to this trip', 403);
   }
   await assertCompanyApprovedForWork(prisma, ctx.companyId);
-  if (ctx.role === 'OPERATOR_ADMIN') return;
-  if (ctx.role === 'BOARDING_STAFF') {
+  if (ctx.role === 'OPERATIONS') return;
+  if (ctx.role === 'BOARDING') {
     if (action === 'issue')
       throw new AppError(
         ERROR_CODES.FORBIDDEN,
@@ -133,7 +133,7 @@ async function assertTripAccess(
         403,
       );
     const assignment = await prisma.tripAssignment.findFirst({
-      where: { tripId: trip.id, userId: ctx.userId, active: true, role: 'BOARDING_STAFF' },
+      where: { tripId: trip.id, userId: ctx.userId, active: true, role: 'BOARDING' },
     });
     if (!assignment)
       throw new AppError(ERROR_CODES.FORBIDDEN, 'You are not assigned to this trip', 403);
@@ -744,7 +744,7 @@ export async function resolveConflict(
   if (!event) throw new AppError(ERROR_CODES.NOT_FOUND, 'Boarding event not found', 404);
   const trip = await getTripOrThrow(prisma, event.tripId);
   await assertTripAccess(prisma, ctx, trip, 'view');
-  if (ctx.role !== 'OPERATOR_ADMIN')
+  if (ctx.role !== 'OPERATIONS')
     throw new AppError(
       ERROR_CODES.FORBIDDEN,
       'Only an operator administrator may resolve conflicts',
@@ -801,18 +801,18 @@ export async function listBoardingTrips(
   ctx: { userId: string; role: string; companyId?: string },
 ) {
   if (
-    ctx.role === 'BOARDING_STAFF' ||
-    ctx.role === 'OPERATOR_ADMIN' ||
-    ctx.role === 'OPERATOR_STAFF'
+    ctx.role === 'BOARDING' ||
+    ctx.role === 'OPERATIONS' ||
+    ctx.role === 'BOARDING'
   ) {
     if (ctx.companyId) await assertCompanyApprovedForWork(prisma, ctx.companyId);
   }
-  if (ctx.role === 'BOARDING_STAFF') {
+  if (ctx.role === 'BOARDING') {
     const assignments = await (prisma as any).tripAssignment.findMany({
       where: {
         userId: ctx.userId,
         active: true,
-        role: 'BOARDING_STAFF',
+        role: 'BOARDING',
         trip: { status: { in: ['PUBLISHED'] } },
       },
       include: {
@@ -840,7 +840,7 @@ export async function listBoardingTrips(
         '',
     }));
   }
-  if (ctx.role === 'OPERATOR_ADMIN') {
+  if (ctx.role === 'OPERATIONS') {
     if (!ctx.companyId) throw new AppError(ERROR_CODES.FORBIDDEN, 'Company context required', 403);
     const trips = await (prisma as any).trip.findMany({
       where: { companyId: ctx.companyId, status: { in: ['PUBLISHED'] } },
@@ -863,7 +863,7 @@ export async function listBoardingTrips(
         t.vehicle?.registrationNumber ?? t.vehicle?.plateNumber ?? t.vehicle?.label ?? '',
     }));
   }
-  if (ctx.role === 'MARALINK_ADMIN') {
+  if (ctx.role === 'ADMINISTRATOR') {
     const trips = await (prisma as any).trip.findMany({
       where: { status: { in: ['PUBLISHED'] } },
       include: {
@@ -1044,3 +1044,5 @@ export async function previewTicketScan(
     actualTrip: null,
   };
 }
+
+

@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+﻿import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -103,14 +103,14 @@ describe('companies and offices (Slice 4)', () => {
 
     const operatorCredentials = await authService.issueCredentialsForPhone(
       { userId: operatorUserId, phone: TEST_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
     );
     operatorAccessToken = operatorCredentials.accessToken;
 
     const adminCredentials = await authService.issueCredentialsForPhone(
       { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'MARALINK_ADMIN', permissions: [] },
+      { role: 'ADMINISTRATOR', permissions: [] },
       TEST_AUTH_SECRET,
     );
     adminAccessToken = adminCredentials.accessToken;
@@ -137,10 +137,10 @@ describe('companies and offices (Slice 4)', () => {
     }
     companyId = maralink.id;
     // Ensure operator is assigned to Maralink company for suite.
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     const existing = await prisma.staffAssignment.findFirst({ where: { userId: operatorUserId, companyId, roleId: role.id } });
     if (!existing) await prisma.staffAssignment.create({ data: { userId: operatorUserId, companyId, roleId: role.id, active: true } });
-    await prisma.session.updateMany({ where: { userId: operatorUserId }, data: { companyId, role: 'OPERATOR_ADMIN' } });
+    await prisma.session.updateMany({ where: { userId: operatorUserId }, data: { companyId, role: 'OPERATIONS' } });
   });
 
   it('POST /companies lets a registered user apply is disabled in single-company mode', async () => {
@@ -277,7 +277,7 @@ describe('companies and offices (Slice 4)', () => {
     const otherAuthService = createAuthService(otherSessionService);
     await otherAuthService.issueCredentialsForPhone(
       { userId: otherUser.id, phone: '+254766666666', code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
     );
 
@@ -289,7 +289,7 @@ describe('companies and offices (Slice 4)', () => {
         staffAssignments: {
           create: {
             userId: otherUser.id,
-            roleId: (await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } })).id,
+            roleId: (await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } })).id,
           },
         },
       },
@@ -325,7 +325,7 @@ describe('companies and offices (Slice 4)', () => {
     const otherAuthService = createAuthService(otherSessionService);
     await otherAuthService.issueCredentialsForPhone(
       { userId: otherUser.id, phone: '+254755555555', code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
     );
 
@@ -338,7 +338,7 @@ describe('companies and offices (Slice 4)', () => {
         staffAssignments: {
           create: {
             userId: otherUser.id,
-            roleId: (await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } })).id,
+            roleId: (await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } })).id,
           },
         },
       },
@@ -431,7 +431,7 @@ describe('companies and offices (Slice 4)', () => {
       const otherAuthService = createAuthService(otherSessionService);
       const otherCredentials = await otherAuthService.issueCredentialsForPhone(
         { userId: otherUser.id, phone: '+254711111111', code: 'test', requestId: undefined },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        { role: 'OPERATIONS', permissions: [] },
         TEST_AUTH_SECRET,
       );
 
@@ -525,3 +525,4 @@ describe('companies and offices (Slice 4)', () => {
     });
   });
 });
+

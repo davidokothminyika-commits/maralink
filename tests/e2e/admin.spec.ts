@@ -35,7 +35,7 @@ test.describe('Admin app approvals', () => {
     try {
       const nairobi = await prisma.location.findFirstOrThrow({ where: { name: 'Nairobi' } });
       const kisumu = await prisma.location.findFirstOrThrow({ where: { name: 'Kisumu' } });
-      const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+      const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
       const operator = await prisma.user.upsert({
         where: { phone: OPERATOR_PHONE },
         update: { status: 'ACTIVE' },
@@ -240,3 +240,4 @@ test.describe('Admin authenticator lockout', () => {
     });
   });
 });
+

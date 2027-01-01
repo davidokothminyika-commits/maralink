@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+﻿import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { TOTP, Secret } from 'otpauth';
 import { createApp } from '../src/app';
@@ -80,7 +80,7 @@ async function seedAdmin(phone: string): Promise<{ userId: string; companyId: st
       data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
     });
   }
-  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
+  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'ADMINISTRATOR' } });
   await prisma.staffAssignment.create({
     data: { userId: user.id, companyId: company.id, roleId: role.id, active: true },
   });
@@ -183,3 +183,4 @@ describe('admin TOTP encryption key and authenticator reset', () => {
     expect(entries).toBe(0);
   });
 });
+

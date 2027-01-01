@@ -110,7 +110,7 @@ export function createFaresRouter(deps: FaresRouterDeps) {
       try {
         const id = req.params.id;
         if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Fare not found', 404));
-        const data = await svc.reviewFare(req.auth!, id);
+        const body = (req.validated?.body ?? {}) as { reason?: string }; const data = await svc.reviewFare(req.auth!, id, body?.reason);
         res.json({ data });
       } catch (e) {
         next(e);

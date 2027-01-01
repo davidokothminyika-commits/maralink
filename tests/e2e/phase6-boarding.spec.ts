@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+﻿import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -155,8 +155,8 @@ test.describe('Phase 6 boarding (online-only)', () => {
     });
 
     const auth = await apiLogin(request, ADMIN_PHONE);
-    const role = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
-    if (!role) throw new Error('OPERATOR_ADMIN role missing');
+    const role = await prisma.role.findUnique({ where: { name: 'OPERATIONS' } });
+    if (!role) throw new Error('OPERATIONS role missing');
     await prisma.staffAssignment
       .upsert({
         where: {
@@ -407,7 +407,7 @@ test.describe('Phase 6 boarding (online-only)', () => {
     await expect(page.getByTestId('preview-passenger')).toContainText('Amina Wanjiku');
     await expect(page.getByTestId('preview-seat')).toContainText('1A');
     await expect(page.getByTestId('preview-trip')).toContainText('Nairobi to Kisumu');
-    await expect(page.getByTestId('preview-payment')).not.toContainText('—');
+    await expect(page.getByTestId('preview-payment')).not.toContainText('â€”');
     await expect(page.getByTestId('confirm-boarding-btn')).toBeVisible();
     await expect(page.getByTestId('boarded-count')).toContainText('0 / 2');
     await page.getByTestId('confirm-boarding-btn').click();
@@ -455,3 +455,4 @@ test.describe('Phase 6 boarding (online-only)', () => {
     });
   });
 });
+

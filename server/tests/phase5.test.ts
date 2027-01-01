@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -60,8 +60,8 @@ async function createFixtures() {
   let company = await prisma.company.findFirst({ where: { isMaralink: true } });
   if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
   else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', isMaralink: true } });
-  const adminRole = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
-  if (!adminRole) throw new Error('OPERATOR_ADMIN role missing');
+  const adminRole = await prisma.role.findUnique({ where: { name: 'OPERATIONS' } });
+  if (!adminRole) throw new Error('OPERATIONS role missing');
   const adminUser = await prisma.user.upsert({
     where: { phone: '+254799000097' },
     update: { status: 'ACTIVE' },
@@ -75,7 +75,7 @@ async function createFixtures() {
   const adminToken = (
     await authService.issueCredentialsForPhone(
       { userId: adminUser.id, phone: adminUser.phone!, code: 'test', companyId: company.id },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
+      { role: 'OPERATIONS', permissions: [] },
       TEST_AUTH_SECRET,
       { accessTokenLifetime: '15m' },
     )
@@ -136,7 +136,7 @@ async function createFixtures() {
   return { user, token, otherUser, otherToken, adminToken, company, layout, trip, nairobi, kisumu };
 }
 
-describe('Phase 5 — payments, tickets, notifications', () => {
+describe('Phase 5 â€” payments, tickets, notifications', () => {
   let fixtures: any;
   let server: http.Server;
   let baseUrl: string;
@@ -878,3 +878,4 @@ describe('Phase 5 — payments, tickets, notifications', () => {
 async function expireHold() {
   // no-op placeholder; expiry handled by timestamps
 }
+

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -61,17 +61,17 @@ describe.sequential('operator onboarding guard before approval', () => {
     else maralink = await prisma.company.update({ where: { id: maralink.id }, data: { status: 'DRAFT', submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
     applicantCompanyId = maralink.id;
 
-    const operatorRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const operatorRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     const user = await prisma.user.findFirstOrThrow({ where: { phone: APPLICANT_PHONE } });
     const existing = await prisma.staffAssignment.findFirst({ where: { userId: user.id, companyId: applicantCompanyId, roleId: operatorRole.id } });
     if (!existing) await prisma.staffAssignment.create({ data: { userId: user.id, companyId: applicantCompanyId, roleId: operatorRole.id, active: true } });
-    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: applicantCompanyId, role: 'OPERATOR_ADMIN' } });
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: applicantCompanyId, role: 'OPERATIONS' } });
 
     // Re-login to pick up session role/company.
     await prisma.otpCooldown.deleteMany({ where: { phone: APPLICANT_PHONE } });
     const relogin = await loginWithOtp(app, APPLICANT_PHONE);
     applicantToken = relogin.accessToken;
-    expect(relogin.role).toBe('OPERATOR_ADMIN');
+    expect(relogin.role).toBe('OPERATIONS');
     expect(relogin.companyId).toBe(applicantCompanyId);
   });
 
@@ -192,7 +192,7 @@ describe.sequential('operator onboarding guard before approval', () => {
     }
   });
 
-  it('the OPERATOR_ADMIN role and company survive logout and login', async () => {
+  it('the OPERATIONS role and company survive logout and login', async () => {
     const logout = await request(app)
       .post('/api/v1/auth/logout')
       .set('Authorization', `Bearer ${applicantToken}`);
@@ -207,7 +207,7 @@ describe.sequential('operator onboarding guard before approval', () => {
     await prisma.otpCooldown.deleteMany({ where: { phone: APPLICANT_PHONE } });
 
     const secondLogin = await loginWithOtp(app, APPLICANT_PHONE);
-    expect(secondLogin.role).toBe('OPERATOR_ADMIN');
+    expect(secondLogin.role).toBe('OPERATIONS');
     expect(secondLogin.companyId).toBe(applicantCompanyId);
     expect(secondLogin.user.companyId).toBe(applicantCompanyId);
 
@@ -215,8 +215,9 @@ describe.sequential('operator onboarding guard before approval', () => {
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${secondLogin.accessToken}`);
     expect(me.status).toBe(200);
-    expect(me.body.data.role).toBe('OPERATOR_ADMIN');
+    expect(me.body.data.role).toBe('OPERATIONS');
     expect(me.body.data.companyId).toBe(applicantCompanyId);
     expect(me.body.data.permissions).toContain('operator:read');
   });
 });
+

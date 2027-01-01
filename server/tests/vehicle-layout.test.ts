@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import { once } from 'node:events';
@@ -18,7 +18,7 @@ async function makeToken(userId: string, phone: string) {
   const authService = createAuthService(sessionService);
   const creds = await authService.issueCredentialsForPhone(
     { userId, phone, code: 'test' },
-    { role: 'OPERATOR_ADMIN', permissions: [] },
+    { role: 'OPERATIONS', permissions: [] },
     TEST_AUTH_SECRET,
   );
   return creds.accessToken;
@@ -41,7 +41,7 @@ describe('Vehicle seat layout generation', () => {
     const user = await prisma.user.create({
       data: { phone: '+254700000001', status: 'ACTIVE' },
     });
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     await prisma.staffAssignment.create({
       data: { userId: user.id, companyId: company.id, roleId: role.id, active: true },
     });
@@ -265,3 +265,4 @@ describe('Vehicle seat layout generation', () => {
     expect((res.body as any).error.message).toMatch(/Back row must be/i);
   });
 });
+

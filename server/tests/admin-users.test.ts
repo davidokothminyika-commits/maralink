@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+﻿import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -85,7 +85,7 @@ describe('admin user management', () => {
     const authService = createAuthService(sessionService);
     const adminCredentials = await authService.issueCredentialsForPhone(
       { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'MARALINK_ADMIN', permissions: [] },
+      { role: 'ADMINISTRATOR', permissions: [] },
       TEST_AUTH_SECRET,
       { isAdmin: true },
     );
@@ -449,7 +449,7 @@ describe('admin user management', () => {
       },
     });
 
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     await prisma.staffAssignment.create({
       data: {
         userId: staffUser.id,
@@ -472,3 +472,4 @@ describe('admin user management', () => {
     expect(firstRole).toHaveProperty('companyId');
   });
 });
+

@@ -1,4 +1,4 @@
-import type { Server as HttpServer } from 'node:http';
+﻿import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { jwtVerify } from 'jose';
 import type { PrismaClient } from '@prisma/client';
@@ -67,10 +67,10 @@ export function createBoardingRealtime(opts: {
           include: { role: { select: { name: true } } },
         });
         const isOpAdmin = assignments.some(
-          (a) => a.role?.name === 'OPERATOR_ADMIN' && a.companyId === trip.companyId,
+          (a) => a.role?.name === 'OPERATIONS' && a.companyId === trip.companyId,
         );
         const isAssignedStaff = await opts.prisma.tripAssignment.findFirst({
-          where: { tripId, userId, active: true, role: 'BOARDING_STAFF' },
+          where: { tripId, userId, active: true, role: 'BOARDING' },
         });
         if (!isOpAdmin && !isAssignedStaff)
           return socket.emit('boarding:error', { message: 'Not allowed for this trip.' });
@@ -89,3 +89,4 @@ export function createBoardingRealtime(opts: {
     },
   };
 }
+

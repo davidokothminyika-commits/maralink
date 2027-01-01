@@ -39,3 +39,18 @@ export function requirePermission(permission: string): RequestHandler {
     next();
   };
 }
+
+export function requireAnyPermission(...permissions: string[]): RequestHandler {
+  return (req, res, next) => {
+    const context = req.auth;
+    if (!context) {
+      return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Authentication is required', 401));
+    }
+    if (!permissions.some((p) => context.permissions.includes(p))) {
+      return next(
+        new AppError(ERROR_CODES.FORBIDDEN, 'You do not have permission to perform this action', 403),
+      );
+    }
+    next();
+  };
+}

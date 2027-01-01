@@ -4,7 +4,7 @@ import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
-import { requirePermission } from '../../middleware/authorization';
+import { requirePermission, requireAnyPermission } from '../../middleware/authorization';
 import { createLocationService } from '../../lib/location-service';
 import type { PrismaClient } from '@prisma/client';
 
@@ -74,7 +74,7 @@ export function createLocationsRouter(deps: LocationsRouterDeps) {
   router.post(
     '/request',
     auth,
-    requirePermission('operator:write'),
+    requireAnyPermission('location:manage','stop:manage'),
     validate({ body: requestSchema }),
     async (req, res, next) => {
       try {

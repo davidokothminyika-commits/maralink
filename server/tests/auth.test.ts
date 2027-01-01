@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+﻿import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import crypto from 'node:crypto';
 import { createApp } from '../src/app';
@@ -695,7 +695,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
       const app = testApp();
       const phone = '+254722222222';
 
-      // Create a user and a session with MARALINK_ADMIN role directly.
+      // Create a user and a session with ADMINISTRATOR role directly.
       // This bypasses the normal login flow, which is acceptable for testing
       // authorization behavior.
       const user = await prisma.user.upsert({
@@ -715,7 +715,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
       });
 
       const marlinkAdminRole = await prisma.role.findUnique({
-        where: { name: 'MARALINK_ADMIN' },
+        where: { name: 'ADMINISTRATOR' },
       });
       expect(marlinkAdminRole).not.toBeNull();
 
@@ -723,7 +723,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
       const authService = createAuthService(sessionService);
       const credentials = await authService.issueCredentialsForPhone(
         { userId: user.id, phone, code: 'test-code', requestId: undefined },
-        { role: 'MARALINK_ADMIN', permissions: [] },
+        { role: 'ADMINISTRATOR', permissions: [] },
         TEST_AUTH_SECRET,
       );
 
@@ -740,7 +740,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
         .set('Authorization', `Bearer ${credentials.accessToken}`);
 
       expect(me.status).toBe(200);
-      expect(me.body.data.role).toBe('MARALINK_ADMIN');
+      expect(me.body.data.role).toBe('ADMINISTRATOR');
       expect(me.body.data.permissions).toContain('system:read');
     });
 
@@ -774,3 +774,4 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     });
   });
 });
+
