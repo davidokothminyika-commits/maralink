@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { normalizeKenyanPhone } from '@maralink/shared';
 import { prisma } from './prisma';
 import type { OtpVerificationOutcome } from './otp-provider';
 import type { Prisma } from '@prisma/client';
@@ -24,9 +25,9 @@ export interface NormalizePhoneResult {
 /**
  * Attempt to normalize a phone string to E.164.
  *
- * We do simple normalization here: strip spaces/punctuation, ensure a leading
- * '+', and reject obviously empty input. This is intentionally conservative
- * rather than claiming full international phone validation.
+ * Kenyan numbers are normalized to +254XXXXXXXXX and accept common local formats
+ * (07..., 01..., 254..., +254..., spaces/dashes). Other already-E.164 numbers
+ * are accepted conservatively so existing accounts keep working.
  */
 export function normalizePhone(raw: string): NormalizePhoneResult {
   const cleaned = raw.trim().replace(/[\s\-().]/g, '');
@@ -34,20 +35,18 @@ export function normalizePhone(raw: string): NormalizePhoneResult {
     return { normalized: raw, isE164: false };
   }
 
-  // If there's no leading '+', add the likely national prefix for Kenya (+254)
-  // only when the number starts with a known local pattern. We avoid guessing for
-  // arbitrary inputs.
-  let normalized = cleaned;
-  if (!normalized.startsWith('+') && normalized.startsWith('0')) {
-    // Kenyan local format 07xx/01xx -> +254...
-    normalized = '+254' + normalized.slice(1);
-  } else if (!normalized.startsWith('+')) {
-    // If it does not start with '+' and is not obviously Kenyan local, return as
-    // provided but marked non-E164 so callers reject it where E164 is required.
+  // Prefer Kenyan normalization (handles 07/01, 254, +254, doubled-zero cases).
+  const kenyan = normalizeKenyanPhone(cleaned);
+  if (kenyan.e164) {
+    return { normalized: kenyan.e164, isE164: true };
+  }
+
+  // Conservative fallback: accept already-E.164 non-Kenyan numbers.
+  const normalized = cleaned;
+  if (!normalized.startsWith('+')) {
     return { normalized: raw.trim(), isE164: false };
   }
 
-  // Ensure digits only after the leading '+'
   const afterPlus = normalized.slice(1);
   if (!/^\d+$/.test(afterPlus)) {
     return { normalized: raw.trim(), isE164: false };
@@ -55,6 +54,11 @@ export function normalizePhone(raw: string): NormalizePhoneResult {
 
   // Reasonable E164 length check: country code + subscriber number.
   if (afterPlus.length < 7 || afterPlus.length > 15) {
+    return { normalized: raw.trim(), isE164: false };
+  }
+
+  // Avoid accepting malformed Kenyan-looking numbers as generic E.164.
+  if (afterPlus.startsWith('254')) {
     return { normalized: raw.trim(), isE164: false };
   }
 

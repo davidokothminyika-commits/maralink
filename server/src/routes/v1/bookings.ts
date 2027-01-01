@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
-import { ERROR_CODES } from '@maralink/shared';
+import { ERROR_CODES, normalizeKenyanPhone } from '@maralink/shared';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
 import {
@@ -32,7 +32,23 @@ const createBookingSchema = z.object({
     .array(
       z.object({
         fullName: z.string().trim().min(1, 'Passenger name is required').max(200),
-        phone: z.string().trim().max(32).optional(),
+        phone: z
+          .string()
+          .trim()
+          .max(32)
+          .optional()
+          .transform((value, ctx) => {
+            if (!value) return undefined;
+            const { e164 } = normalizeKenyanPhone(value);
+            if (!e164) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: 'Enter a valid Kenyan phone number (07..., 01..., or +254...)',
+              });
+              return z.NEVER;
+            }
+            return e164;
+          }),
       }),
     )
     .min(1)

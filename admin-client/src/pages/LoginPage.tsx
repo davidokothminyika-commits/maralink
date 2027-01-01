@@ -1,13 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { normalizeKenyanPhone } from '@maralink/shared';
 import { useAuth } from '../auth';
 import { api } from '../api';
+import { PhoneField } from '../components/PhoneInput';
+
+const PHONE_ERROR = 'Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const nav = useNavigate();
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [code, setCode] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
@@ -17,14 +22,25 @@ export default function LoginPage() {
   const [msg, setMsg] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
 
+  const normalizedPhone = normalizeKenyanPhone(phone).e164;
+
   async function requestOtp() {
+    const e164 = normalizeKenyanPhone(phone).e164;
+    if (!e164) {
+      setPhoneError(PHONE_ERROR);
+      return;
+    }
     setLoading(true);
     setMsg('');
+    setPhoneError('');
     try {
-      await api('/admin/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) });
+      await api('/admin/auth/otp/request', {
+        method: 'POST',
+        body: JSON.stringify({ phone: e164 }),
+      });
       setStep('verify');
       try {
-        const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(phone)}`);
+        const d = await api(`/dev/otp/latest?phone=${encodeURIComponent(e164)}`);
         setDevCode(d?.code ?? null);
       } catch {
         setDevCode(null);
@@ -37,11 +53,17 @@ export default function LoginPage() {
   }
 
   async function doLogin() {
+    const e164 = normalizeKenyanPhone(phone).e164;
+    if (!e164) {
+      setPhoneError(PHONE_ERROR);
+      setStep('request');
+      return;
+    }
     setLoading(true);
     setMsg('');
     try {
       const data = await login(
-        phone,
+        e164,
         code,
         useRecovery ? undefined : totpCode,
         useRecovery ? recoveryCode : undefined,
@@ -60,15 +82,21 @@ export default function LoginPage() {
       <h1 className="text-2xl font-semibold">Admin Login</h1>
       {step === 'request' ? (
         <>
-          <input
-            className="w-full rounded border p-2"
-            placeholder="Phone (+254...)"
+          <PhoneField
+            label="Phone number / Nambari ya simu"
+            id="admin-login-phone"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(v) => {
+              setPhone(v);
+              if (phoneError) setPhoneError('');
+            }}
+            error={phoneError}
+            required
+            autoComplete="tel"
           />
           <button
             onClick={requestOtp}
-            disabled={loading}
+            disabled={loading || !normalizedPhone}
             className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
           >
             {loading ? 'Sending...' : 'Request OTP'}
@@ -76,7 +104,9 @@ export default function LoginPage() {
         </>
       ) : (
         <>
-          <p className="text-sm text-muted">Enter the code sent to {phone}</p>
+          <p className="text-sm text-muted">
+            Enter the code sent to {normalizeKenyanPhone(phone).e164 ?? phone}
+          </p>
           {devCode && <p className="text-sm text-accent">Dev OTP: {devCode}</p>}
           <input
             className="w-full rounded border p-2"

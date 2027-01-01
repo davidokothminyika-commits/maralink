@@ -49,7 +49,7 @@ async function fetchDevCode(page: Page, phone: string): Promise<string> {
 async function requestAdminOtp(page: Page, phone: string): Promise<void> {
   await clearOtpRateLimits();
   await page.goto(`${ADMIN_BASE}/login`);
-  await page.getByPlaceholder('Phone (+254...)').fill(phone);
+  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await fetchDevCode(page, phone);

@@ -34,7 +34,7 @@ async function apiLogin(request: APIRequestContext, phone: string): Promise<{ to
 
 async function loginWithPhone(page: Page, phone: string) {
   await page.goto('/login');
-  await page.getByPlaceholder('Phone (+254...)').fill(phone);
+  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await devCode(page.request, phone);
@@ -192,10 +192,14 @@ test.describe('Phase 5 payment and ticket', () => {
     await expect(page.getByRole('heading', { name: 'Pay for booking' })).toBeVisible();
     await expect(page.getByText(/later phase|not available yet/i)).toHaveCount(0);
     const phoneInput = page.getByLabel('M-Pesa phone number');
-    await expect(phoneInput).toHaveValue(PHONE);
+    // Prefilled from the signed-in account: +254 is shown as a fixed prefix and
+    // the input contains only the local digits.
+    await expect(page.getByText('+254', { exact: true })).toBeVisible();
+    await expect(phoneInput).toHaveValue('799000097');
     await expect(phoneInput).toBeEditable();
+    // Common Kenyan formats are normalized to the local digits (no doubled +254).
     await phoneInput.fill('0712345678');
-    await expect(phoneInput).toHaveValue('0712345678');
+    await expect(phoneInput).toHaveValue('712345678');
     await page.getByRole('button', { name: 'Pay now' }).click();
 
     await expect(page.getByText('Payment successful. Your booking is confirmed.')).toBeVisible({

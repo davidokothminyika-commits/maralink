@@ -8,6 +8,7 @@ import { validate } from '../../middleware/validate';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
 import { assertCompanyApprovedForWork } from '../../lib/company-access';
+import { lookupPhone } from '../../lib/user.service';
 
 export interface StaffAssignmentsRouterDeps {
   prisma: PrismaClient;
@@ -62,7 +63,13 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
         }
         await assertCompanyApprovedForWork(deps.prisma, companyId);
         const body = req.validated.body as { phone: string; role: string };
-        const user = await deps.prisma.user.findUnique({ where: { phone: body.phone } });
+        const { usable, normalized } = lookupPhone(body.phone);
+        if (!usable || !normalized) {
+          return next(
+            new AppError(ERROR_CODES.VALIDATION_ERROR, 'Enter a valid Kenyan phone number', 400),
+          );
+        }
+        const user = await deps.prisma.user.findUnique({ where: { phone: normalized } });
         if (!user)
           return next(
             new AppError(

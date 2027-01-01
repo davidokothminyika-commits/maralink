@@ -49,7 +49,7 @@ async function apiLogin(
 
 async function loginWithPhone(page: Page, phone: string) {
   await page.goto('/login');
-  await page.getByPlaceholder('Phone (+254...)').fill(phone);
+  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await devCode(page.request, phone);

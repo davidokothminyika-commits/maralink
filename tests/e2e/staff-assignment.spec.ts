@@ -39,7 +39,7 @@ async function apiLogin(
 async function loginWithPhone(page: Page, phone: string) {
   await clearOtpRateLimits();
   await page.goto('/login');
-  await page.getByPlaceholder('Phone (+254...)').fill(phone);
+  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await devCode(page.request, phone);
@@ -153,7 +153,7 @@ test.describe('Staff assignment and registration', () => {
     await expect(page.getByText('Trip assignments')).toBeVisible();
 
     // Add staff (registration/assignment by phone)
-    await page.getByLabel('Staff phone').fill(STAFF_PHONE);
+    await page.getByLabel('Staff phone / Simu ya mfanyakazi').fill(STAFF_PHONE);
     await page.getByLabel('Role').selectOption('BOARDING_STAFF');
     await page.getByRole('button', { name: 'Add staff' }).click();
     await expect(page.getByText('Staff added.')).toBeVisible();
