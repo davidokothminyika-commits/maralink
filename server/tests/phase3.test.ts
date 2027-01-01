@@ -93,36 +93,30 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
     );
     adminToken = ca.accessToken;
 
-    // create approved companies
-    const r1 = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${op1Token}`)
-      .send({ name: 'Op1 Co' });
-    op1CompanyId = r1.body.data.id;
-    await request(testApp())
-      .post(`/api/v1/companies/${op1CompanyId}/submit`)
-      .set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op1CompanyId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op1CompanyId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    // Single-company mode: use Maralink company as op1; hidden company as op2.
+    const { ensureMaralinkCompany, ensureStaffAssignment } = await import('./test-database');
+    const maralink = await ensureMaralinkCompany(prisma, { status: 'APPROVED' });
+    op1CompanyId = maralink.id;
+    await ensureStaffAssignment(prisma, { userId: op1UserId, companyId: op1CompanyId, roleName: 'OPERATOR_ADMIN' });
+    op1Token = (
+      await authService.issueCredentialsForPhone(
+        { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
+        { role: 'OPERATOR_ADMIN', permissions: [] },
+        TEST_AUTH_SECRET,
+      )
+    ).accessToken;
 
-    const r2 = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${op2Token}`)
-      .send({ name: 'Op2 Co' });
-    op2CompanyId = r2.body.data.id;
-    await request(testApp())
-      .post(`/api/v1/companies/${op2CompanyId}/submit`)
-      .set('Authorization', `Bearer ${op2Token}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op2CompanyId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op2CompanyId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    // hidden second company for isolation checks (not bookable/searchable)
+    const hidden = await prisma.company.create({ data: { name: 'Op2 Hidden', isMaralink: false, status: 'APPROVED' } });
+    op2CompanyId = hidden.id;
+    await ensureStaffAssignment(prisma, { userId: op2UserId, companyId: op2CompanyId, roleName: 'OPERATOR_ADMIN' });
+    op2Token = (
+      await authService.issueCredentialsForPhone(
+        { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
+        { role: 'OPERATOR_ADMIN', permissions: [] },
+        TEST_AUTH_SECRET,
+      )
+    ).accessToken;
   });
 
   it('unauthenticated request to locations is 401', async () => {
@@ -172,19 +166,16 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
   });
 
   it('vehicle creation requires approved company', async () => {
-    // unapproved company (create new draft)
-    const draft = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${op1Token}`)
-      .send({ name: 'Draft Co' });
-    const draftId = draft.body.data.id;
+    // Single-company mode: use Maralink company and set it to DRAFT.
+    await prisma.company.update({ where: { id: op1CompanyId }, data: { status: 'DRAFT' } });
     const res = await request(testApp())
-      .post(`/api/v1/companies/${draftId}/vehicles`)
+      .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
       .set('Authorization', `Bearer ${op1Token}`)
       .send({ registrationNumber: 'KXX 1', capacity: 4 });
     // Deliberate change: unapproved/suspended/rejected company work endpoints are refused (403).
     expect(res.status).toBe(403);
-    expect(String(res.body?.error?.message || '')).toContain('approved');
+    expect(String(res.body?.error?.message || '').toLowerCase()).toContain('approved');
+    await prisma.company.update({ where: { id: op1CompanyId }, data: { status: 'APPROVED' } });
   });
 
   it('vehicle creation succeeds for approved company', async () => {

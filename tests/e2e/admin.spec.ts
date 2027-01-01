@@ -41,17 +41,11 @@ test.describe('Admin app approvals', () => {
         update: { status: 'ACTIVE' },
         create: { phone: OPERATOR_PHONE, status: 'ACTIVE' },
       });
-      const company = await prisma.company.create({
-        data: {
-          name: APPROVAL_COMPANY,
-          status: 'SUBMITTED',
-          isMaralink: false,
-          createdByUserId: operator.id,
-          submittedByUserId: operator.id,
-          submittedAt: new Date(),
-          staffAssignments: { create: { userId: operator.id, roleId: opRole.id, active: true } },
-        },
-      });
+      let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+      if (!company) company = await prisma.company.create({ data: { name: APPROVAL_COMPANY, status: 'SUBMITTED', isMaralink: true, createdByUserId: operator.id, submittedByUserId: operator.id, submittedAt: new Date() } });
+      else company = await prisma.company.update({ where: { id: company.id }, data: { name: APPROVAL_COMPANY, status: 'SUBMITTED', isMaralink: true, createdByUserId: operator.id, submittedByUserId: operator.id, submittedAt: new Date(), reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
+      const existingStaff = await prisma.staffAssignment.findFirst({ where: { userId: operator.id, companyId: company.id, roleId: opRole.id } });
+      if (!existingStaff) await prisma.staffAssignment.create({ data: { userId: operator.id, companyId: company.id, roleId: opRole.id, active: true } });
       await prisma.companyDocument.create({
         data: {
           companyId: company.id,

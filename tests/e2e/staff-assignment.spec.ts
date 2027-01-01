@@ -56,15 +56,15 @@ test.describe('Staff assignment and registration', () => {
   test.beforeAll(async ({ request }) => {
     await clearOtpRateLimits();
     prisma = createTestPrisma();
-    await prisma.company.deleteMany({ where: { name: 'Staff Test Co' } });
+
 
     const locations = await prisma.location.findMany();
     const loc = (name: string) => locations.find((l) => l.name === name)!;
     const nairobi = loc('Nairobi');
     const kisumu = loc('Kisumu');
-    const company = await prisma.company.create({
-      data: { name: 'Staff Test Co', status: 'APPROVED' },
-    });
+    let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
+    else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: 'Maralink' } });
     const layout = await prisma.seatLayout.create({
       data: {
         companyId: company.id,

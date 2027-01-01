@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -128,12 +128,10 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     const eldoret = loc('Eldoret');
     const kisumu = loc('Kisumu');
 
-    const outboundCompany = await prisma.company.create({
-      data: { name: 'Phase4 E2E Outbound Co', status: 'APPROVED', isMaralink: false },
-    });
-    const returnCompany = await prisma.company.create({
-      data: { name: 'Phase4 E2E Return Co', status: 'APPROVED', isMaralink: false },
-    });
+    let outboundCompany = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!outboundCompany) outboundCompany = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
+    else outboundCompany = await prisma.company.update({ where: { id: outboundCompany.id }, data: { status: 'APPROVED', name: 'Maralink' } });
+    const returnCompany = outboundCompany; // single-company mode
 
     const seats = [
       { id: 's1', label: '1A' },
@@ -147,38 +145,14 @@ test.describe('Phase 4 passenger booking and seat map', () => {
       { id: 'driver', label: 'Driver', kind: 'DRIVER' },
       { id: 'crew', label: 'Crew', kind: 'CREW' },
     ];
-    const outboundLayout = await prisma.seatLayout.create({
-      data: {
-        companyId: outboundCompany.id,
-        name: 'Phase4 E2E 8-seat coach',
-        capacity: 8,
-        layout: { seats },
-      },
-    });
-    const returnLayout = await prisma.seatLayout.create({
-      data: {
-        companyId: returnCompany.id,
-        name: 'Phase4 E2E 8-seat return coach',
-        capacity: 8,
-        layout: { seats },
-      },
-    });
-    const outboundVehicle = await prisma.vehicle.create({
-      data: {
-        companyId: outboundCompany.id,
-        registrationNumber: 'P4E-001',
-        capacity: 8,
-        status: 'ACTIVE',
-      },
-    });
-    const returnVehicle = await prisma.vehicle.create({
-      data: {
-        companyId: returnCompany.id,
-        registrationNumber: 'P4E-002',
-        capacity: 8,
-        status: 'ACTIVE',
-      },
-    });
+    let outboundLayout = await prisma.seatLayout.findFirst({ where: { companyId: outboundCompany.id, name: 'Phase4 E2E 8-seat coach' } });
+    if (!outboundLayout) outboundLayout = await prisma.seatLayout.create({ data: { companyId: outboundCompany.id, name: 'Phase4 E2E 8-seat coach', capacity: 8, layout: { seats } } });
+    let returnLayout = await prisma.seatLayout.findFirst({ where: { companyId: returnCompany.id, name: 'Phase4 E2E 8-seat return coach' } });
+    if (!returnLayout) returnLayout = await prisma.seatLayout.create({ data: { companyId: returnCompany.id, name: 'Phase4 E2E 8-seat return coach', capacity: 8, layout: { seats } } });
+    let outboundVehicle = await prisma.vehicle.findFirst({ where: { companyId: outboundCompany.id, registrationNumber: 'P4E-001' } });
+    if (!outboundVehicle) outboundVehicle = await prisma.vehicle.create({ data: { companyId: outboundCompany.id, registrationNumber: 'P4E-001', capacity: 8, status: 'ACTIVE' } });
+    let returnVehicle = await prisma.vehicle.findFirst({ where: { companyId: returnCompany.id, registrationNumber: 'P4E-002' } });
+    if (!returnVehicle) returnVehicle = await prisma.vehicle.create({ data: { companyId: returnCompany.id, registrationNumber: 'P4E-002', capacity: 8, status: 'ACTIVE' } });
 
     const outboundRoute = await prisma.route.create({
       data: {
@@ -486,7 +460,7 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByLabel('Destination', { exact: true }).selectOption({ label: 'Kisumu' });
     await page.getByLabel('Travel date').fill(SEARCH_DATE);
     await page.getByRole('button', { name: 'Search trips' }).click();
-    const result = page.locator('li', { hasText: 'Phase4 E2E Outbound Co' });
+    const result = page.locator('li', { hasText: 'Maralink' });
     await expect(result).toBeVisible();
     await expect(result).toContainText('KES 1,500.00');
     await result.getByRole('button', { name: 'Select trip' }).click();
@@ -609,7 +583,7 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await expect(page.getByText(reference)).toHaveCount(0);
   });
 
-  test('return journey creates two linked bookings with different operators', async ({ page }) => {
+  test('return journey creates two linked bookings on the same (Maralink) company', async ({ page }) => {
     await loginWithPhone(page, RETURN_PHONE);
     await page.goto('/search');
     await page.getByLabel('Origin', { exact: true }).selectOption({ label: 'Nairobi' });
@@ -620,12 +594,12 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByRole('button', { name: 'Search trips' }).click();
 
     const outbound = page.locator('section[aria-label="Outbound trips"] li', {
-      hasText: 'Phase4 E2E Outbound Co',
+      hasText: 'Maralink',
     });
     await expect(outbound).toBeVisible();
     await outbound.getByRole('button', { name: 'Select trip' }).click();
     const returning = page.locator('section[aria-label="Return trips"] li', {
-      hasText: 'Phase4 E2E Return Co',
+      hasText: 'Maralink',
     });
     await expect(returning).toBeVisible();
     await returning.getByRole('button', { name: 'Select return trip' }).click();
@@ -665,8 +639,8 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
     await page.getByRole('link', { name: 'Back to booking' }).click();
     await expect(page.getByRole('heading', { name: /Linked return booking/ })).toBeVisible();
-    await expect(page.getByText('Phase4 E2E Outbound Co')).toBeVisible();
-    await expect(page.getByText('Phase4 E2E Return Co')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Outbound booking details' }).getByText('Maralink')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Linked return booking details' }).getByText('Maralink')).toBeVisible();
   });
 
   test('connections create one booking with multiple legs', async ({ page }) => {
@@ -677,7 +651,7 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     await page.getByLabel('Connection date').fill(RETURN_DATE);
     await page.getByRole('button', { name: 'Search connection' }).click();
     const result = page.locator('section[aria-label="Add connecting leg"] li', {
-      hasText: 'Phase4 E2E Return Co',
+      hasText: 'Maralink',
     });
     await expect(result).toBeVisible();
     await result.getByRole('button', { name: 'Add connection leg' }).click();
@@ -705,3 +679,4 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     expect(bookings[0]!.legs).toHaveLength(2);
   });
 });
+
