@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Calendar, Plus, RefreshCw, Users } from 'lucide-react';
+import { normalizeKenyanPhone } from '@maralink/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { dateInputValue, formatDateTime, formatMoney } from '../format';
@@ -9,6 +10,7 @@ import HoldCountdown from '../HoldCountdown';
 import { useLocale, t } from '../i18n';
 import SeatMap, { normalizeLayoutSeats } from '../SeatMap';
 import ProgressSteps from '../ProgressSteps';
+import { PhoneInput } from '../components/PhoneInput';
 
 type LegKind = 'outbound' | 'return' | 'connection';
 
@@ -285,12 +287,21 @@ export default function BookPage() {
         alightingLocationId: leg.alightingLocationId,
         seatIds: selectedSeatsRef.current[leg.id] ?? [],
       });
+      const normalizedPassengers = passengers.map((p, index) => {
+        const fullName = p.fullName.trim();
+        const rawPhone = p.phone.trim();
+        if (!rawPhone) return { fullName };
+        const normalized = normalizeKenyanPhone(rawPhone);
+        if (!normalized.e164) {
+          throw new Error(
+            `${t(locale, 'book.passenger.phone', { n: index + 1 })}: Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya`,
+          );
+        }
+        return { fullName, phone: normalized.e164 };
+      });
       const body: any = {
         idempotencyKey: idempotencyKeyRef.current,
-        passengers: passengers.map((p) => ({
-          fullName: p.fullName.trim(),
-          ...(p.phone.trim() ? { phone: p.phone.trim() } : {}),
-        })),
+        passengers: normalizedPassengers,
         legs: legs.filter((l) => l.kind !== 'return').map(mapLeg),
       };
       const returnLegs = legs.filter((l) => l.kind === 'return');
@@ -766,14 +777,13 @@ export default function BookPage() {
                 >
                   {t(locale, 'book.passenger.phone', { n: index + 1 })}
                 </label>
-                <input
+                <PhoneInput
                   id={`passenger-phone-${index}`}
-                  className="w-full rounded-medium border border-border p-2.5"
                   value={passenger.phone}
                   disabled={!!bookingResult}
-                  onChange={(e) =>
+                  onChange={(value) =>
                     setPassengers((prev) =>
-                      prev.map((p, i) => (i === index ? { ...p, phone: e.target.value } : p)),
+                      prev.map((p, i) => (i === index ? { ...p, phone: value } : p)),
                     )
                   }
                 />

@@ -1,17 +1,28 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
+import { normalizeKenyanPhone } from '@maralink/shared';
 import { api } from '../api';
+import { PhoneField } from '../components/PhoneInput';
+
+const PHONE_ERROR = 'Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya';
 
 export default function DevPage() {
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [msg, setMsg] = useState('');
   const [sampleCompany, setSampleCompany] = useState('');
 
   async function bootstrap() {
+    const e164 = normalizeKenyanPhone(phone).e164;
+    if (!e164) {
+      setPhoneError(PHONE_ERROR);
+      return;
+    }
+    setPhoneError('');
     try {
       const d = await api('/dev/bootstrap-admin', {
         method: 'POST',
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ phone: e164 }),
       });
       setMsg(`Admin created: ${d.userId}`);
     } catch (e: any) {
@@ -34,11 +45,16 @@ export default function DevPage() {
       <h1 className="text-2xl font-semibold">Dev Tools (local only)</h1>
       <div className="space-y-2 rounded border p-4">
         <h2 className="font-medium">Bootstrap first admin</h2>
-        <input
-          className="w-full rounded border p-2"
-          placeholder="Your phone (+254...)"
+        <PhoneField
+          label="Your phone / Nambari yako ya simu"
+          id="dev-bootstrap-phone"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(v) => {
+            setPhone(v);
+            if (phoneError) setPhoneError('');
+          }}
+          error={phoneError}
+          required
         />
         <button onClick={bootstrap} className="rounded bg-brand px-4 py-2 text-white">
           Create admin

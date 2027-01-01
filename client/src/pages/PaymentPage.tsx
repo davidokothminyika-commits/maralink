@@ -2,11 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { normalizeKenyanPhone, toKenyanPhoneInputValue } from '@maralink/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { useLocale, t } from '../i18n';
 import { formatMoney } from '../format';
 import BookingReceipt from '../components/TicketReceipt';
+import { PhoneField } from '../components/PhoneInput';
 
 type Stage = 'idle' | 'initiating' | 'waiting' | 'success' | 'failed';
 
@@ -36,7 +38,8 @@ export default function PaymentPage() {
   const [booking, setBooking] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [phone, setPhone] = useState(toKenyanPhoneInputValue(user?.phone));
+  const [phoneError, setPhoneError] = useState('');
   const [stage, setStage] = useState<Stage>('idle');
   const [paymentId, setPaymentId] = useState('');
   const [polling, setPolling] = useState(false);
@@ -67,7 +70,7 @@ export default function PaymentPage() {
 
   useEffect(() => {
     if (!phonePrefilledRef.current && user?.phone) {
-      setPhone(user.phone);
+      setPhone(toKenyanPhoneInputValue(user.phone));
       phonePrefilledRef.current = true;
     }
   }, [user]);
@@ -77,19 +80,27 @@ export default function PaymentPage() {
 
   async function pay() {
     if (!bookingId) return;
-    const trimmedPhone = phone.trim();
-    if (!trimmedPhone) {
+    const normalized = normalizeKenyanPhone(phone);
+    if (!phone.trim()) {
+      setPhoneError(t(locale, 'payment.phoneRequired'));
       setError(t(locale, 'payment.phoneRequired'));
+      setStage('failed');
+      return;
+    }
+    if (!normalized.e164) {
+      setPhoneError(t(locale, 'payment.phoneInvalid'));
+      setError(t(locale, 'payment.phoneInvalid'));
       setStage('failed');
       return;
     }
     setStage('initiating');
     setError('');
+    setPhoneError('');
     setStillConfirming(false);
     try {
       const res = await api('/payments/initiate', {
         method: 'POST',
-        body: JSON.stringify({ bookingId, phone: trimmedPhone }),
+        body: JSON.stringify({ bookingId, phone: normalized.e164 }),
       });
       const payment = res?.payment ?? res?.data?.payment ?? res;
       setPaymentId(payment.id);
@@ -204,16 +215,17 @@ export default function PaymentPage() {
 
       {stage === 'idle' && (
         <section className="rounded-large border border-border bg-surface p-4 shadow-card space-y-3">
-          <label className="block text-sm font-medium text-text" htmlFor="phone">
-            {t(locale, 'payment.phone')}
-          </label>
-          <input
+          <PhoneField
+            label={t(locale, 'payment.phone')}
             id="phone"
-            type="tel"
-            autoComplete="tel"
-            className="min-h-[48px] w-full rounded-medium border border-border p-2 text-sm"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(v) => {
+              setPhone(v);
+              if (phoneError) setPhoneError('');
+            }}
+            error={phoneError}
+            required
+            autoComplete="tel"
           />
           <button
             type="button"

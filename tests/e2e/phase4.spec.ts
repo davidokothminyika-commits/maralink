@@ -52,7 +52,7 @@ async function apiLogin(
 
 async function loginWithPhone(page: Page, phone: string) {
   await page.goto('/login');
-  await page.getByPlaceholder('Phone (+254...)').fill(phone);
+  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await devCode(page.request, phone);
@@ -504,7 +504,9 @@ test.describe('Phase 4 passenger booking and seat map', () => {
     });
     await expect(page).toHaveURL(/\/payment\?bookingId=/);
     await expect(page.getByRole('heading', { name: 'Pay for booking' })).toBeVisible();
-    await expect(page.getByLabel('M-Pesa phone number')).toHaveValue(OUTBOUND_PHONE);
+    const phoneInput = page.getByLabel('M-Pesa phone number');
+    await expect(page.getByText('+254', { exact: true })).toBeVisible();
+    await expect(phoneInput).toHaveValue('788000001');
     await expect(page.getByText(/later phase|not available yet/i)).toHaveCount(0);
     const paymentText = await page.locator('body').innerText();
     expect(paymentText.toLowerCase()).not.toContain('confirmed');

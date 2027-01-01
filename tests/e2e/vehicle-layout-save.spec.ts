@@ -25,7 +25,7 @@ async function getDevCode(page: Page, phone: string): Promise<string> {
 
 async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.1:5173') {
   await page.goto(base + '/login');
-  await page.getByPlaceholder('Phone (+254...)').fill(phone);
+  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
   await page.getByRole('button', { name: 'Request OTP' }).click();
   await expect(page.getByText('Enter the code sent to')).toBeVisible();
   const code = await getDevCode(page, phone);

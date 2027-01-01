@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
-import { ERROR_CODES } from '@maralink/shared';
+import { ERROR_CODES, normalizeKenyanPhone } from '@maralink/shared';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requirePermission } from '../../middleware/authorization';
@@ -36,18 +36,36 @@ export interface CompaniesRouterDeps {
   authSecret: Buffer;
 }
 
+const optionalKenyanPhoneSchema = z
+  .string()
+  .trim()
+  .max(32)
+  .optional()
+  .transform((value, ctx) => {
+    if (!value) return undefined;
+    const { e164 } = normalizeKenyanPhone(value);
+    if (!e164) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Enter a valid Kenyan phone number (07..., 01..., or +254...)',
+      });
+      return z.NEVER;
+    }
+    return e164;
+  });
+
 const createCompanySchema = z.object({
   name: z.string().min(1, 'Company name is required').max(256),
   legalName: z.string().max(256).optional(),
   contactEmail: z.string().email('Invalid email').max(256).optional(),
-  contactPhone: z.string().max(32).optional(),
+  contactPhone: optionalKenyanPhoneSchema,
 });
 
 const updateCompanySchema = z.object({
   name: z.string().min(1, 'Company name is required').max(256).optional(),
   legalName: z.string().max(256).optional(),
   contactEmail: z.string().email('Invalid email').max(256).optional(),
-  contactPhone: z.string().max(32).optional(),
+  contactPhone: optionalKenyanPhoneSchema,
 });
 
 const decisionSchema = z.object({
@@ -57,14 +75,14 @@ const decisionSchema = z.object({
 const createOfficeSchema = z.object({
   name: z.string().min(1, 'Office name is required').max(256),
   location: z.string().max(512).optional(),
-  contactPhone: z.string().max(32).optional(),
+  contactPhone: optionalKenyanPhoneSchema,
   contactEmail: z.string().email('Invalid email').max(256).optional(),
 });
 
 const updateOfficeSchema = z.object({
   name: z.string().min(1, 'Office name is required').max(256).optional(),
   location: z.string().max(512).optional(),
-  contactPhone: z.string().max(32).optional(),
+  contactPhone: optionalKenyanPhoneSchema,
   contactEmail: z.string().email('Invalid email').max(256).optional(),
   active: z.boolean().optional(),
 });

@@ -461,7 +461,7 @@ describe.sequential('phone verification and login (Slice 1)', () => {
     // Now try to log in with a phone that has never been used, using a wrong code.
     // The response should be a 400 with a generic validation error, not a 404 or
     // a message that reveals account existence.
-    const nonexistentPhone = '+254888888888';
+    const nonexistentPhone = '+254700000099';
     await request(app).post('/api/v1/auth/otp/request').send({ phone: nonexistentPhone });
     const wrongForNonexistent = '000000';
 

@@ -1,7 +1,9 @@
 ﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
+import { normalizeKenyanPhone } from '@maralink/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import { PhoneField } from '../components/PhoneInput';
 
 type TripOption = {
   id: string;
@@ -17,6 +19,7 @@ export default function StaffPage() {
   const { user } = useAuth();
   const companyId = (user as any)?.companyId ?? '';
   const [phone, setPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [role, setRole] = useState('BOARDING_STAFF');
   const [selectedTripId, setSelectedTripId] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -59,10 +62,16 @@ export default function StaffPage() {
   async function addStaff() {
     setError('');
     setMsg('');
+    const e164 = normalizeKenyanPhone(phone).e164;
+    if (!e164) {
+      setPhoneError('Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya');
+      return;
+    }
+    setPhoneError('');
     try {
       await api(`/companies/${companyId}/staff-assignments`, {
         method: 'POST',
-        body: JSON.stringify({ phone, role }),
+        body: JSON.stringify({ phone: e164, role }),
       });
       setMsg('Staff added.');
       setPhone('');
@@ -131,15 +140,17 @@ export default function StaffPage() {
           Company:{' '}
           <span className="font-medium">{(user as any)?.companyName ?? 'Your company'}</span>
         </p>
-        <label className="block text-sm">
-          Staff phone
-          <input
-            className="mt-1 w-full rounded border p-2"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+254..."
-          />
-        </label>
+        <PhoneField
+          label="Staff phone / Simu ya mfanyakazi"
+          id="staff-phone"
+          value={phone}
+          onChange={(v) => {
+            setPhone(v);
+            if (phoneError) setPhoneError('');
+          }}
+          error={phoneError}
+          required
+        />
         <label className="block text-sm">
           Role
           <select
