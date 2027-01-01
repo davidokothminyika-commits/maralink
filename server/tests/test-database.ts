@@ -62,4 +62,39 @@ export async function truncateTestDatabase(prisma: PrismaClient): Promise<void> 
 export async function seedTestBaseline(prisma: PrismaClient): Promise<void> {
   await seedRolesAndPermissions(prisma);
   await seedInitialLocations(prisma);
+  await ensureMaralinkCompany(prisma, { status: 'APPROVED' });
+}
+
+export async function ensureMaralinkCompany(
+  prisma: PrismaClient,
+  opts: { status?: 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'DEACTIVATED'; name?: string } = {},
+) {
+  const status = opts.status ?? 'APPROVED';
+  const name = opts.name ?? 'Maralink';
+  let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+  if (!company) {
+    company = await prisma.company.create({ data: { name, isMaralink: true, status } });
+  } else {
+    company = await prisma.company.update({
+      where: { id: company.id },
+      data: { status, name, isMaralink: true, submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null },
+    });
+  }
+  return company;
+}
+
+export async function ensureStaffAssignment(
+  prisma: PrismaClient,
+  input: { userId: string; companyId: string; roleName: string; active?: boolean },
+) {
+  const role = await prisma.role.findUniqueOrThrow({ where: { name: input.roleName } });
+  const existing = await prisma.staffAssignment.findFirst({
+    where: { userId: input.userId, companyId: input.companyId, roleId: role.id, officeId: null },
+  });
+  if (existing) {
+    return prisma.staffAssignment.update({ where: { id: existing.id }, data: { active: input.active ?? true } });
+  }
+  return prisma.staffAssignment.create({
+    data: { userId: input.userId, companyId: input.companyId, roleId: role.id, active: input.active ?? true },
+  });
 }

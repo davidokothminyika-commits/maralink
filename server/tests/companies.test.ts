@@ -121,23 +121,29 @@ describe('companies and offices (Slice 4)', () => {
     // Data is cleaned up in beforeAll to prevent accumulation across runs.
   });
 
-  it('POST /companies creates a draft company for an operator administrator', async () => {
+  it('POST /companies is disabled in single-company mode', async () => {
     const response = await request(testApp())
       .post('/api/v1/companies')
       .set('Authorization', `Bearer ${operatorAccessToken}`)
       .send({ name: 'Test Operator' });
 
-    expect(response.status).toBe(201);
-    expect(response.body.data).toMatchObject({
-      name: 'Test Operator',
-      status: 'DRAFT',
-      isMaralink: false,
-    });
-    companyId = response.body.data.id;
+    expect(response.status).toBe(403);
+    // Use the existing Maralink company for the rest of this suite.
+    let maralink = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!maralink) {
+      maralink = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'DRAFT' } });
+    } else {
+      maralink = await prisma.company.update({ where: { id: maralink.id }, data: { status: 'DRAFT', submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
+    }
+    companyId = maralink.id;
+    // Ensure operator is assigned to Maralink company for suite.
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const existing = await prisma.staffAssignment.findFirst({ where: { userId: operatorUserId, companyId, roleId: role.id } });
+    if (!existing) await prisma.staffAssignment.create({ data: { userId: operatorUserId, companyId, roleId: role.id, active: true } });
+    await prisma.session.updateMany({ where: { userId: operatorUserId }, data: { companyId, role: 'OPERATOR_ADMIN' } });
   });
 
-  it('POST /companies lets a registered user apply and promotes the session to operator administrator', async () => {
-    // Create a regular USER role session.
+  it('POST /companies lets a registered user apply is disabled in single-company mode', async () => {
     const user = await prisma.user.upsert({
       where: { phone: '+254799999999' },
       update: { status: 'ACTIVE' },
@@ -167,19 +173,7 @@ describe('companies and offices (Slice 4)', () => {
       .set('Authorization', `Bearer ${credentials.accessToken}`)
       .send({ name: 'New Operator Application' });
 
-    expect(response.status).toBe(201);
-    expect(response.body.data).toMatchObject({
-      name: 'New Operator Application',
-      status: 'DRAFT',
-    });
-
-    const me = await request(testApp())
-      .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${credentials.accessToken}`);
-
-    expect(me.status).toBe(200);
-    expect(me.body.data.role).toBe('OPERATOR_ADMIN');
-    expect(me.body.data.companyId).toBe(response.body.data.id);
+    expect(response.status).toBe(403);
   });
 
   it("GET /companies lists the operator administrator's own company", async () => {
@@ -261,7 +255,7 @@ describe('companies and offices (Slice 4)', () => {
     expect(response.body.data[0].name).toBe('Nairobi Office');
   });
 
-  it('tenant isolation: operator cannot access another company', async () => {
+  it('tenant isolation: hidden/other company is not accessible (returns 404)', async () => {
     // Create a second company for a different operator.
     const otherUser = await prisma.user.upsert({
       where: { phone: '+254766666666' },
@@ -305,8 +299,8 @@ describe('companies and offices (Slice 4)', () => {
       .get(`/api/v1/companies/${otherCompany.id}`)
       .set('Authorization', `Bearer ${operatorAccessToken}`);
 
-    expect(response.status).toBe(403);
-    expect(response.body.error.code).toBe(ERROR_CODES.FORBIDDEN);
+    // Single-company mode: non-Maralink companies are hidden (not found).
+    expect(response.status).toBe(404);
   });
 
   it("cross-office isolation: operator cannot modify another company's office", async () => {

@@ -6,7 +6,6 @@ import { createLogger } from '../src/lib/logger';
 import { MockOtpProvider } from '../src/lib/otp-provider';
 import { createSessionService } from '../src/lib/session-service';
 import { createAuthService, resolveRoleAndPermissions } from '../src/lib/auth.service';
-import { ERROR_CODES } from '@maralink/shared';
 
 const prisma = createTestPrisma();
 const silentLogger = createLogger({ level: 'silent' });
@@ -83,12 +82,14 @@ describe('separation of duties', () => {
     operatorToken = await tokenFor(operatorUserId, '+254700100001', 'OPERATOR_ADMIN');
     adminToken = await tokenFor(adminUserId, '+254700100002', 'MARALINK_ADMIN');
 
-    const c = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${operatorToken}`)
-      .send({ name: 'SoD Company' });
-    expect(c.status).toBe(201);
-    companyId = c.body.data.id;
+    // Single-company mode: use Maralink company instead of creating a new one.
+    let maralinkCompany = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!maralinkCompany) maralinkCompany = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'DRAFT' } });
+    else maralinkCompany = await prisma.company.update({ where: { id: maralinkCompany.id }, data: { status: 'DRAFT', submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
+    companyId = maralinkCompany.id;
+    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const existingOp = await prisma.staffAssignment.findFirst({ where: { userId: operatorUserId, companyId, roleId: opRole.id } });
+    if (!existingOp) await prisma.staffAssignment.create({ data: { userId: operatorUserId, companyId, roleId: opRole.id, active: true } });
     operatorToken = await tokenFor(operatorUserId, '+254700100001', 'OPERATOR_ADMIN', companyId);
     await request(testApp())
       .post(`/api/v1/companies/${companyId}/submit`)
@@ -100,16 +101,21 @@ describe('separation of duties', () => {
     await prisma.$disconnect();
   });
 
-  it('rejects company review by admin who is staff of that company (legacy dual-role)', async () => {
+  it('single-company mode: admin staff assignment alone does not block company review (not self-submitted)', async () => {
+    // Old rule (admin cannot be company staff) removed per approved single-company decision.
+    // Self-review (submitter) is still blocked; blanket staff block is not.
     const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
     await prisma.staffAssignment.create({
       data: { userId: adminUserId, companyId, roleId: opRole.id, active: true },
     });
+    // Ensure admin is not the submitter
+    await prisma.company.update({ where: { id: companyId }, data: { submittedByUserId: operatorUserId, status: 'SUBMITTED' } });
     const res = await request(testApp())
       .post(`/api/v1/companies/${companyId}/review`)
       .set('Authorization', `Bearer ${adminToken}`);
-    expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe(ERROR_CODES.FORBIDDEN);
+    expect(res.status).toBe(200);
+    // reset to SUBMITTED for next tests
+    await prisma.company.update({ where: { id: companyId }, data: { status: 'SUBMITTED', reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
     await prisma.staffAssignment.deleteMany({
       where: { userId: adminUserId, companyId, roleId: opRole.id },
     });
@@ -247,24 +253,14 @@ describe('separation of duties', () => {
     expect(approve.body.data.reviewedByUserId).toBe(adminUserId);
   });
 
-  it('rejects self-review of document by company staff and allows independent decision', async () => {
+  it('independent admin can review company document (staff-membership alone does not block in single-company mode)', async () => {
     const doc = await request(testApp())
       .post(`/api/v1/companies/${companyId}/documents`)
       .set('Authorization', `Bearer ${operatorToken}`)
       .send({ type: 'license', reference: 'ref1' });
     expect(doc.status).toBe(201);
     documentId = doc.body.data.id;
-    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
-    await prisma.staffAssignment.create({
-      data: { userId: adminUserId, companyId, roleId: opRole.id, active: true },
-    });
-    const blocked = await request(testApp())
-      .post(`/api/v1/companies/${companyId}/documents/${documentId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    expect(blocked.status).toBe(403);
-    await prisma.staffAssignment.deleteMany({
-      where: { userId: adminUserId, companyId, roleId: opRole.id },
-    });
+    // Old blanket "company staff cannot review" removed; admin is not the uploader.
     const review = await request(testApp())
       .post(`/api/v1/companies/${companyId}/documents/${documentId}/review`)
       .set('Authorization', `Bearer ${adminToken}`);
@@ -277,25 +273,14 @@ describe('separation of duties', () => {
     expect(verify.body.data.reviewedBy).toBe(adminUserId);
   });
 
-  it('rejects self-approval of stop request by requesting company staff and allows independent decision', async () => {
+  it('independent admin can approve stop request (staff-membership alone does not block in single-company mode)', async () => {
     const loc = await request(testApp())
       .post('/api/v1/locations/request')
       .set('Authorization', `Bearer ${operatorToken}`)
       .send({ name: 'SoD-Stop', companyId });
     expect(loc.status).toBe(201);
     locationId = loc.body.data.id;
-    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
-    await prisma.staffAssignment.create({
-      data: { userId: adminUserId, companyId, roleId: opRole.id, active: true },
-    });
-    const blocked = await request(testApp())
-      .post(`/api/v1/locations/${locationId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ reason: 'x' });
-    expect(blocked.status).toBe(403);
-    await prisma.staffAssignment.deleteMany({
-      where: { userId: adminUserId, companyId, roleId: opRole.id },
-    });
+    // Old blanket "company staff cannot approve" removed; admin did not request the stop.
     const ok = await request(testApp())
       .post(`/api/v1/locations/${locationId}/approve`)
       .set('Authorization', `Bearer ${adminToken}`)

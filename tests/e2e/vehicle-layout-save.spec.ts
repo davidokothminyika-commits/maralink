@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
-import { seedRolesAndPermissions } from '../../server/src/lib/seed-roles';
 
 const OPERATOR_PHONE = '+254788888888';
-const COMPANY_NAME = 'Layout Save Operator Co';
+const COMPANY_NAME = 'Maralink';
 
 async function getDevCode(page: Page, phone: string): Promise<string> {
   let code: string | null = null;
@@ -38,25 +37,25 @@ async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.
 test.beforeAll(async () => {
   const prisma = createTestPrisma();
   try {
-    await seedRolesAndPermissions(prisma);
     const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
     const user = await prisma.user.upsert({
       where: { phone: OPERATOR_PHONE },
       update: { status: 'ACTIVE' },
       create: { phone: OPERATOR_PHONE, status: 'ACTIVE' },
     });
-    let company = await prisma.company.findFirst({ where: { name: COMPANY_NAME } });
+    let company = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!company) {
-      company = await prisma.company.create({
-        data: { name: COMPANY_NAME, status: 'APPROVED', isMaralink: false },
-      });
+      company = await prisma.company.create({ data: { name: COMPANY_NAME, status: 'APPROVED', isMaralink: true } });
     } else {
-      await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED' } });
+      company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: COMPANY_NAME, isMaralink: true } });
     }
-    await prisma.staffAssignment.deleteMany({ where: { userId: user.id, companyId: company.id } });
-    await prisma.staffAssignment.create({
-      data: { userId: user.id, companyId: company.id, roleId: role.id, active: true },
-    });
+    const existing = await prisma.staffAssignment.findFirst({ where: { userId: user.id, companyId: company.id, roleId: role.id } });
+    if (!existing) {
+      await prisma.staffAssignment.create({ data: { userId: user.id, companyId: company.id, roleId: role.id, active: true } });
+    } else {
+      await prisma.staffAssignment.update({ where: { id: existing.id }, data: { active: true } });
+    }
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: company.id, role: 'OPERATOR_ADMIN' } });
   } finally {
     await prisma.$disconnect();
   }
@@ -82,5 +81,5 @@ test('approved operator saves a generated seat layout', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Save seat layout (new version)' }).click();
   await expect(page.getByText('Seat layout saved (new version).')).toBeVisible();
-  await expect(page.getByText(/layout v1 \(cap 26\)/i)).toBeVisible();
+  await expect(page.getByText(/layout v\d+ \(cap 26\)/i)).toBeVisible();
 });

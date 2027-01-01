@@ -14,7 +14,7 @@ Version 1.1 · 27 December 2026 · Kenya
 
 ## 1.1 Product vision
 
-Maralink is a digital bus-ticketing and transport-management platform that connects passengers with bus operators through a centralized booking, payment, ticketing and journey-management system.
+Maralink is a digital bus-ticketing and transport-management platform for the single Maralink bus company, serving passengers through a centralized booking, payment, ticketing and journey-management system.
 
 The platform enables passengers to discover available trips, compare fares, reserve seats, pay using supported payment methods, receive digital tickets and manage their journeys.
 
@@ -32,7 +32,7 @@ Maralink administrators govern the platform, approve operators and routes, overs
 6. Support multi-leg and return journeys.
 7. Improve passenger communication during operational disruptions.
 8. Provide verifiable digital tickets and controlled boarding.
-9. Establish a scalable platform that can accommodate additional operators, routes and payment providers.
+9. Establish a scalable platform that can accommodate routes and payment providers.
 10. Support English and Kiswahili from launch.
 ## 1.3 Target users
 
@@ -52,7 +52,7 @@ V1 includes:
 - Operator management portal.
 - Maralink administration portal.
 - Installable PWA boarding interface.
-- Operator onboarding and approval.
+- Single-company configuration: Maralink is the only bus company; other companies remain as hidden historical data.
 - Fleet and vehicle management.
 - Route and stop management.
 - Trip and schedule management.
@@ -92,7 +92,7 @@ V1 includes:
 7. **Security by design:** Authentication, authorization, data protection and auditability must be built into the system.
 8. **Operational resilience:** The system must support controlled recovery from payment, network and transport disruptions.
 9. **Localization:** English and Kiswahili must be supported throughout the launch experience.
-10. **Extensibility:** Payment providers, operators, routes and future application clients must be accommodated without redesigning core business logic.
+10. **Extensibility:** Payment providers, routes and future application clients must be accommodated without redesigning core business logic.
 ## 2.2 Recommended technology architecture
 
 | Layer | Technology |
@@ -207,22 +207,20 @@ The boarding PWA must provide:
 | Role | Primary responsibility |
 | --- | --- |
 | Passenger | Own bookings and journeys |
-| Operator owner | Company-level administration |
-| Operator administrator | Operational configuration |
-| Booking staff | Booking and passenger support |
-| Terminal staff | Departure and boarding operations |
-| Boarding staff | Ticket validation |
+| Administrator | Staff and settings administration |
+| Operations | Buses, routes, trips, fares |
+| Finance | Payments, reconciliation, refunds |
+| Boarding | Ticket validation and boarding operations |
 | Maralink administrator | Platform governance |
-| Maralink support | Customer and operator support |
-| Finance staff | Financial reconciliation |
-| Compliance staff | Compliance and audit oversight |
+
+One person may hold several roles.
 
 ## 4.2 Authorization requirements
 
 - All protected backend operations must enforce authorization.
 - Permissions must be checked server-side.
-- Operators must only access their own company data.
-- Operator staff permissions must be scoped to their company and assigned duties.
+- Users must only access their own company data (the single Maralink company in the single-company configuration).
+- Company-scoped permissions and staff assignments must be enforced for all staff roles, even in the single-company configuration.
 - Passenger users must only access their own account and authorized booking information.
 - Maralink administrative privileges must be separated by responsibility.
 - Financial actions must be restricted to authorized roles.
@@ -230,11 +228,11 @@ The boarding PWA must provide:
 - Administrative actions must not be authorized solely because a user can access a particular frontend page.
 ## 4.3 Governance rules
 
-- Operators propose routes; Maralink approves routes before publication.
-- Operators propose fares; Maralink approves fares.
-- Maralink cannot change an operator's proposed price without operator approval.
-- Operators configure segment sales within Maralink's approved policy.
-- Operators request trip cancellations; Maralink makes the final decision.
+- The Maralink company (the only company) proposes routes; Maralink approves routes before publication.
+- The Maralink company proposes fares; Maralink approves fares.
+- Maralink cannot change the Maralink company's proposed price without company approval.
+- The Maralink company configures segment sales within Maralink's approved policy.
+- The Maralink company requests trip cancellations; Maralink makes the final decision.
 - Authorized Maralink administrators may force-cancel a trip for emergency, safety or regulatory reasons, with a documented reason and audit trail.
 # 5. Authentication, Accounts and Passenger Identity
 
@@ -274,19 +272,11 @@ Account recovery must verify ownership of the registered contact channel. The sy
 
 ## 6.1 Operator registration
 
-Operators must submit the information required for Maralink onboarding, including:
+Under the single-company configuration, operator onboarding is not applicable: the Maralink company already exists as the only company. Operator registration requirements are retained for reference only.
 
-- Legal or registered business name.
-- Business contact information.
-- Authorized representative.
-- Required business and transport documentation.
-- Operational locations and terminals.
-- Relevant vehicle and licensing details.
-## 6.2 Approval
+## 6.2 Company status
 
-An operator must not publish trips until Maralink approves its onboarding.
-
-The platform must support statuses such as:
+The platform must support company statuses such as:
 
 - Draft.
 - Submitted.
@@ -295,6 +285,7 @@ The platform must support statuses such as:
 - Rejected.
 - Suspended.
 - Deactivated.
+
 ## 6.3 Terminals
 
 Operators must manage their terminals and boarding locations.
@@ -465,7 +456,7 @@ The system must support:
 
 1. A single booking containing multiple legs.
 2. Separate bookings linked together as a return journey.
-3. Different operators for outbound and return legs.
+3. All legs belong to the single Maralink company.
 4. Independent rescheduling of one leg without automatically changing the other.
 Each BookingLeg must independently reference its trip, operator, boarding stop, alighting stop, fare snapshot and seat allocation.
 
@@ -1550,7 +1541,7 @@ Financial, booking, inventory and ticketing features require additional integrat
 | AC-07 | The system prevents overlapping confirmed seat allocations for the same physical seat and trip. |
 | AC-08 | Segment sales work only when enabled by the operator. |
 | AC-09 | A booking can contain multiple journey legs. |
-| AC-10 | Return journeys can use different operators and one leg can be rescheduled independently. |
+| AC-10 | Return journeys have all legs on the single Maralink company, and one leg can be rescheduled independently. |
 | AC-11 | Payment callbacks are idempotent and cannot produce duplicate booking confirmation. |
 | AC-12 | A late successful payment cannot displace an already-confirmed passenger. |
 | AC-13 | A passenger can receive an alternative seat or trip only after accepting it. |
@@ -1781,7 +1772,7 @@ This applies to active allocations. The exact statuses that reserve inventory mu
 | Inventory | Adjacent segment allocation | Allowed where segment sales enabled |
 | Inventory | Segment sales disabled | Seat cannot be reused for a different segment |
 | Concurrency | Two users book overlapping segments | At most one succeeds |
-| Booking | Return journey with different operators | Supported |
+| Booking | Return journey with all legs on the Maralink company | Supported |
 | Booking | Reschedule one return leg | Other leg remains unchanged |
 | Payments | Duplicate provider callback | One payment effect only |
 | Payments | Missing callback | Provider status query supported |
@@ -1806,18 +1797,18 @@ This applies to active allocations. The exact statuses that reserve inventory mu
 
 # Product baseline summary
 
-Maralink V1 is a multi-operator bus-ticketing platform governed by Maralink, with operator-managed transport services and passenger-controlled booking decisions.
+Maralink V1 is a bus-ticketing platform governed by Maralink, operated as a single bus company (Maralink), with company-managed transport services and passenger-controlled booking decisions.
 
 The central product rules are:
 
-- Operators propose routes and fares; Maralink approves them.
-- Operators decide whether to enable segment-based seat sales.
+- The Maralink company (the only company) proposes routes and fares; Maralink approves them.
+- The Maralink company decides whether to enable segment-based seat sales.
 - Seat inventory is protected by database-level overlap prevention.
-- A booking can contain multiple legs, and linked return bookings may use different operators.
+- A booking can contain multiple legs, and linked return bookings have all legs on the Maralink company.
 - Authorized payment providers handle payment collection and settlement.
 - Late payments never displace an already-confirmed passenger.
-- Operators provide replacement vehicles; passengers retain defined choices when service changes.
-- Maralink makes final decisions on operator-requested trip cancellations.
+- The Maralink company provides replacement vehicles; passengers retain defined choices when service changes.
+- Maralink makes final decisions on trip cancellation requests.
 - Tickets are digitally verifiable, with controlled offline boarding.
 - English, Kiswahili and KES are supported at launch.
 - Financial records, operational changes and administrative decisions must be auditable.

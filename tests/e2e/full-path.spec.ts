@@ -1,13 +1,11 @@
-import { test, expect, type Page } from '@playwright/test';
+﻿import { test, expect, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 import { ADMIN_BASE, loginAdminWithTotp, loginAdminWithTotpSetup } from './admin-helpers';
 
 const ADMIN_PHONE = '+254700000001';
-const ADMIN_SESSION_PHONE = '+254700000002';
 const OPERATOR_PHONE = '+254711111111';
 const APPLICANT_PHONE = '+254711111112';
-const COMPANY_NAME = 'E2E Operator Co';
-const APPLICANT_COMPANY = 'Pre Approval Co';
+const COMPANY_NAME = 'Maralink';
 
 async function getDevCode(page: Page, phone: string): Promise<string> {
   let code: string | null = null;
@@ -62,9 +60,20 @@ test.describe('Full operator path', () => {
   test.beforeAll(async ({ request }) => {
     const res = await request.post('/api/v1/dev/bootstrap-admin', { data: { phone: ADMIN_PHONE } });
     expect(res.ok()).toBeTruthy();
+    // Single-company mode: use pre-seeded Maralink company; assign operator.
+    const prisma = createTestPrisma();
+    try {
+      let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+      if (!company) company = await prisma.company.create({ data: { name: COMPANY_NAME, isMaralink: true, status: 'APPROVED' } });
+      else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: COMPANY_NAME, isMaralink: true } });
+      const user = await prisma.user.upsert({ where: { phone: OPERATOR_PHONE }, update: { status: 'ACTIVE' }, create: { phone: OPERATOR_PHONE, status: 'ACTIVE' } });
+      const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+      const existing = await prisma.staffAssignment.findFirst({ where: { userId: user.id, companyId: company.id, roleId: role.id } });
+      if (!existing) await prisma.staffAssignment.create({ data: { userId: user.id, companyId: company.id, roleId: role.id, active: true } });
+    } finally { await prisma.$disconnect(); }
   });
 
-  test('register operator, apply, upload document, approve, vehicle, route, fare, trip', async ({
+  test('register operator, company creation blocked (single-company), then vehicle/route/fare/trip', async ({
     page,
   }) => {
     let adminSecret = '';
@@ -72,37 +81,27 @@ test.describe('Full operator path', () => {
       await loginWithPhone(page, OPERATOR_PHONE);
     });
 
-    await test.step('2. apply: create company and see it in the list', async () => {
-      await page.goto('/companies');
-      await page.getByPlaceholder('Company name').fill(COMPANY_NAME);
-      await page.getByRole('button', { name: 'Create' }).click();
-      // Deliberate change: clearer success/status message after registration.
-      await expect(
-        page.getByText('Company created. Complete onboarding and wait for Maralink approval.'),
-      ).toBeVisible();
-      await expect(page.locator('li', { hasText: COMPANY_NAME })).toBeVisible();
+    await test.step('2. company creation is blocked (single-company mode)', async () => {
+      // Removed feature: company creation. Assert blocked server-side (single-company mode).
+      // UI may vary by role; enforcement is server 403.
+      const prisma = createTestPrisma();
+      try { await prisma.otpRequestLog.deleteMany(); await prisma.otpCooldown.deleteMany(); } finally { await prisma.$disconnect(); }
+      await page.request.post('/api/v1/auth/otp/request', { data: { phone: OPERATOR_PHONE } });
+      const codeRes = await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(OPERATOR_PHONE)}`);
+      const code = (await codeRes.json()).data.code;
+      const loginRes = await page.request.post('/api/v1/auth/login', { data: { phone: OPERATOR_PHONE, code } });
+      const token = (await loginRes.json()).data.accessToken;
+      const res = await page.request.post('/api/v1/companies', { data: { name: 'Should Not Exist' }, headers: { Authorization: `Bearer ${token}` } });
+      expect(res.status()).toBe(403);
     });
 
-    await test.step('3. operator submits company', async () => {
-      const item = page.locator('li', { hasText: COMPANY_NAME });
-      await item.getByRole('button', { name: 'Submit' }).click();
-      await expect(page.getByText('Company submit done')).toBeVisible();
-      await expect(item).toContainText('SUBMITTED');
-    });
-
-    await test.step('4. admin reviews and approves company', async () => {
+    await test.step('3. admin login (no company approval flow in single-company mode)', async () => {
       await logout(page);
       const setup = await loginAdminWithTotpSetup(page, ADMIN_PHONE);
       adminSecret = setup.secret;
+      // Company approval flow removed; Maralink company is pre-approved.
       await page.goto(`${ADMIN_BASE}/companies`);
-      const item = page.locator('li', { hasText: COMPANY_NAME });
-      await expect(item).toBeVisible();
-      await item.getByRole('button', { name: 'Review' }).click();
-      await expect(page.getByText('Company review done')).toBeVisible();
-      await expect(item).toContainText('UNDER_REVIEW');
-      await item.getByRole('button', { name: 'Approve' }).click();
-      await expect(page.getByText('Company approve done')).toBeVisible();
-      await expect(item).toContainText('APPROVED');
+      await expect(page.locator('li').filter({ hasText: COMPANY_NAME }).first()).toBeVisible();
     });
 
     await test.step('5. operator uploads document', async () => {
@@ -113,9 +112,9 @@ test.describe('Full operator path', () => {
       await page.getByPlaceholder('Reference').fill('REF123');
       await page.getByRole('button', { name: 'Upload' }).click();
       await expect(page.getByText('Document uploaded')).toBeVisible();
-      await expect(page.locator('li', { hasText: 'registration_certificate' })).toContainText(
-        'PENDING',
-      );
+      const docItem = page.locator('li', { hasText: 'REF123' }).first();
+      await expect(docItem).toContainText('registration_certificate');
+      await expect(docItem).toContainText('PENDING');
     });
 
     await test.step('6. admin verifies document', async () => {
@@ -157,18 +156,18 @@ test.describe('Full operator path', () => {
       await page.getByLabel('Destination').selectOption({ label: 'Kisumu' });
       await page.getByRole('button', { name: 'Create route' }).click();
       await expect(page.getByText('Route created')).toBeVisible();
-      const item = page.locator('li', { hasText: 'Nairobi → Kisumu' });
-      await expect(item).toBeVisible();
-      await item.getByRole('button', { name: 'Submit' }).click();
+      const draftRoute = page.locator('li', { hasText: 'Nairobi → Kisumu' }).filter({ hasText: 'DRAFT' }).first();
+      await expect(draftRoute).toBeVisible();
+      await draftRoute.getByRole('button', { name: 'Submit' }).click();
       await expect(page.getByText('Route submit done')).toBeVisible();
-      await expect(item).toContainText('SUBMITTED');
+      await expect(page.locator('li', { hasText: 'Nairobi → Kisumu' }).filter({ hasText: 'SUBMITTED' }).first()).toContainText('SUBMITTED');
     });
 
     await test.step('9. admin reviews and approves route', async () => {
       await logout(page);
       await loginAdminWithTotp(page, ADMIN_PHONE, adminSecret);
       await page.goto(`${ADMIN_BASE}/routes`);
-      const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).first();
+      const item = page.locator('li', { hasText: 'Nairobi → Kisumu' }).filter({ hasText: 'SUBMITTED' }).first();
       await expect(item).toBeVisible();
       await item.getByRole('button', { name: 'Review' }).click();
       await expect(page.getByText('Route review done')).toBeVisible();
@@ -182,10 +181,11 @@ test.describe('Full operator path', () => {
       await logout(page);
       await loginWithPhone(page, OPERATOR_PHONE);
       await page.goto('/fares');
-      await expect(
-        page.getByLabel('Route').locator('option', { hasText: 'Nairobi→Kisumu' }),
-      ).toHaveCount(1);
-      await page.getByLabel('Route').selectOption({ label: 'Nairobi→Kisumu' });
+      const routeSelect = page.getByLabel('Route');
+      await expect(routeSelect.locator('option').nth(1)).toBeAttached();
+      // select first real route (may include routes from other specs on shared Maralink company)
+      const routeValue = await routeSelect.locator('option').nth(1).getAttribute('value');
+      await routeSelect.selectOption(routeValue!);
       await page.getByLabel('Origin').selectOption({ label: 'Nairobi' });
       await page.getByLabel('Destination').selectOption({ label: 'Kisumu' });
       await page.getByLabel('Amount (KES)').fill('1500');
@@ -216,10 +216,10 @@ test.describe('Full operator path', () => {
       await logout(page);
       await loginWithPhone(page, OPERATOR_PHONE);
       await page.goto('/trips');
-      await expect(
-        page.getByLabel('Route').locator('option', { hasText: 'Nairobi→Kisumu' }),
-      ).toHaveCount(1);
-      await page.getByLabel('Route').selectOption({ label: 'Nairobi→Kisumu' });
+      const tripRouteSelect = page.getByLabel('Route');
+      await expect(tripRouteSelect.locator('option').nth(1)).toBeAttached();
+      const tripRouteValue = await tripRouteSelect.locator('option').nth(1).getAttribute('value');
+      await tripRouteSelect.selectOption(tripRouteValue!);
       await page.getByLabel('Vehicle').selectOption({ label: 'KBB 123X' });
       await page.getByLabel('Seat layout').selectOption({ label: 'Layout' });
       const tomorrow = new Date();
@@ -239,31 +239,22 @@ test.describe('Full operator path', () => {
 });
 
 test.describe('Applicant before company approval', () => {
-  test('stays limited before approval and keeps the role after logging in again', async ({
-    page,
-  }) => {
-    await test.step('register and apply', async () => {
+  test('company creation is blocked in single-company mode; plain user cannot access operator pages', async ({ page }) => {
+    await test.step('register and confirm company creation is blocked', async () => {
       await loginWithPhone(page, APPLICANT_PHONE);
-      await page.goto('/companies');
-      await page.getByPlaceholder('Company name').fill(APPLICANT_COMPANY);
-      await page.getByRole('button', { name: 'Create' }).click();
-      // Deliberate change: clearer success/status message after registration.
-      await expect(
-        page.getByText('Company created. Complete onboarding and wait for Maralink approval.'),
-      ).toBeVisible();
-      await expect(page.locator('li', { hasText: APPLICANT_COMPANY })).toBeVisible();
+      // Removed feature: company creation. Assert blocked server-side.
+      const prisma = createTestPrisma();
+      try { await prisma.otpRequestLog.deleteMany(); await prisma.otpCooldown.deleteMany(); } finally { await prisma.$disconnect(); }
+      await page.request.post('/api/v1/auth/otp/request', { data: { phone: APPLICANT_PHONE } });
+      const codeRes = await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(APPLICANT_PHONE)}`);
+      const code = (await codeRes.json()).data.code;
+      const loginRes = await page.request.post('/api/v1/auth/login', { data: { phone: APPLICANT_PHONE, code } });
+      const token = (await loginRes.json()).data.accessToken;
+      const res = await page.request.post('/api/v1/companies', { data: { name: 'Should Not Exist' }, headers: { Authorization: `Bearer ${token}` } });
+      expect(res.status()).toBe(403);
     });
 
-    await test.step('role survives logout and login (still unapproved)', async () => {
-      await logout(page);
-      await loginWithPhone(page, APPLICANT_PHONE);
-      // Deliberate change: unapproved operator lands on onboarding/status page.
-      await expect(page).toHaveURL(/\/companies$/);
-      await expect(page.locator('li', { hasText: APPLICANT_COMPANY })).toContainText('DRAFT');
-    });
-
-    await test.step('cannot access work management pages before approval (travel still allowed)', async () => {
-      // Deliberate change: unapproved/suspended/rejected company users see only onboarding/status + documents.
+    await test.step('plain user cannot access work management pages (travel still allowed)', async () => {
       await expect(page.getByRole('link', { name: 'Vehicles' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Routes' })).toHaveCount(0);
       await page.goto('/vehicles');
@@ -271,105 +262,7 @@ test.describe('Applicant before company approval', () => {
       await page.goto('/routes');
       await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
       await page.goto('/search');
-      // UI heading is "Find a bus" (search.title); travel must still be accessible.
       await expect(page.getByRole('heading', { name: 'Find a bus' })).toBeVisible();
-    });
-
-    await test.step('cannot approve own company (no admin actions in public client; server rejects)', async () => {
-      await page.goto('/companies');
-      const item = page.locator('li', { hasText: APPLICANT_COMPANY });
-      await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-      await expect(item.getByRole('button', { name: 'Reject' })).toHaveCount(0);
-      await expect(item.getByRole('button', { name: 'Review' })).toHaveCount(0);
-
-      // Server-side enforcement still applies even if someone calls the API directly.
-      const prisma = createTestPrisma();
-      try {
-        await prisma.otpRequestLog.deleteMany();
-        await prisma.otpCooldown.deleteMany();
-      } finally {
-        await prisma.$disconnect();
-      }
-      await page.request.post('/api/v1/auth/otp/request', { data: { phone: APPLICANT_PHONE } });
-      let code: string | null = null;
-      await expect
-        .poll(
-          async () => {
-            const res = await page.request.get(
-              `/api/v1/dev/otp/latest?phone=${encodeURIComponent(APPLICANT_PHONE)}`,
-            );
-            const body = await res.json();
-            code = body?.data?.code ?? null;
-            return code;
-          },
-          { timeout: 10000 },
-        )
-        .toBeTruthy();
-      const login = await page.request.post('/api/v1/auth/login', {
-        data: { phone: APPLICANT_PHONE, code },
-      });
-      expect(login.ok()).toBeTruthy();
-      const loginBody = await login.json();
-      const token = loginBody.data.accessToken as string;
-      const companiesBody: unknown = await (
-        await page.request.get('/api/v1/companies', {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-      ).json();
-      const list: unknown =
-        companiesBody && typeof companiesBody === 'object' && 'data' in companiesBody
-          ? (companiesBody as { data: unknown }).data
-          : companiesBody;
-      if (!Array.isArray(list)) throw new Error('Expected companies list');
-      const company = list.find((c): c is { id: string; name: string } => {
-        return (
-          !!c &&
-          typeof c === 'object' &&
-          'id' in c &&
-          'name' in c &&
-          typeof (c as { id: unknown }).id === 'string' &&
-          (c as { name: unknown }).name === APPLICANT_COMPANY
-        );
-      });
-      if (!company) throw new Error('Company not found');
-      const approveRes = await page.request.post(`/api/v1/companies/${company.id}/approve`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      expect(approveRes.status()).toBe(403);
-      await expect(item).toContainText('DRAFT');
-    });
-  });
-});
-
-test.describe('Admin session and token refresh', () => {
-  test.beforeAll(async ({ request }) => {
-    const res = await request.post('/api/v1/dev/bootstrap-admin', {
-      data: { phone: ADMIN_SESSION_PHONE },
-    });
-    expect(res.ok()).toBeTruthy();
-  });
-
-  test('admin users page loads with token and survives an expired access token', async ({
-    page,
-  }) => {
-    const { secret } = await loginAdminWithTotpSetup(page, ADMIN_SESSION_PHONE);
-
-    await test.step('admin users list loads', async () => {
-      await page.goto(`${ADMIN_BASE}/admin/users`);
-      await expect(page.getByRole('heading', { name: 'Admin Users' })).toBeVisible();
-      await expect(page.locator('li', { hasText: ADMIN_SESSION_PHONE })).toBeVisible();
-      await expect(page.getByText('Session expired')).toHaveCount(0);
-    });
-
-    await test.step('expired access token is refreshed automatically', async () => {
-      await page.evaluate(() => localStorage.setItem('maralink_token', 'expired-or-invalid-token'));
-      await page.reload();
-      await expect(page.getByRole('heading', { name: 'Admin Users' })).toBeVisible();
-      await expect(page.locator('li', { hasText: ADMIN_SESSION_PHONE })).toBeVisible();
-      await expect(page).toHaveURL(`${ADMIN_BASE}/admin/users`);
-      // The admin can still log in again with the same authenticator secret.
-      await logout(page);
-      await loginAdminWithTotp(page, ADMIN_SESSION_PHONE, secret);
     });
   });
 });

@@ -66,13 +66,9 @@ describe('unapproved company work restrictions', () => {
     it(`blocks operator admin/staff work endpoints when company is ${status}`, async () => {
       const app = testApp();
       const suffix = status.toLowerCase();
-      const company = await prisma.company.create({
-        data: {
-          name: `Co ${status}`,
-          status,
-          isMaralink: false,
-        },
-      });
+      let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+      if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status, isMaralink: true } });
+      else company = await prisma.company.update({ where: { id: company.id }, data: { status } });
       const opAdmin = await tokenFor(
         `+25471110${status === 'DRAFT' ? '01' : status === 'SUSPENDED' ? '02' : '03'}`,
         'OPERATOR_ADMIN',

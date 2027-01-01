@@ -4,13 +4,19 @@ import { ERROR_CODES } from '@maralink/shared';
 import type { SessionContext } from './auth.service';
 
 /**
- * Separation-of-duties guard (operator governance).
+ * Separation-of-duties guard.
  *
- * Nobody may review, approve or reject anything they created or submitted,
- * or anything belonging to a company where they're staff.
+ * Single-company model (S1-S3): the old blanket blocks ("admin cannot be
+ * company staff" / "any company staff cannot review") no longer apply.
+ * We keep the no-self-review rule: nobody may review/approve/reject a record
+ * they created or submitted.
+ *
+ * S4 will add the two-person-approval setting (off by default). When off,
+ * self-approval is allowed with a reason and audited; when on, the server
+ * requires a different approver. Until S4, we only block self-review.
  */
 export async function assertNotSelfOrCompanyStaff(
-  prisma: PrismaClient,
+  _prisma: PrismaClient,
   ctx: SessionContext,
   input: {
     companyId: string;
@@ -35,40 +41,15 @@ export async function assertNotSelfOrCompanyStaff(
       403,
     );
   }
-
-  // Any staff assignment in the owning company blocks review/decision.
-  const staff = await prisma.staffAssignment.findFirst({
-    where: { userId: actorId, companyId: input.companyId, active: true },
-    select: { id: true },
-  });
-  if (staff) {
-    throw new AppError(
-      ERROR_CODES.FORBIDDEN,
-      `Separation of duties: you cannot ${input.actionLabel} records belonging to a company where you are staff`,
-      403,
-    );
-  }
 }
 
 /**
- * A platform admin account must not also be operator staff.
- * Used as a server-side invariant guard.
+ * Legacy guard removed for single-company model: admins may hold company roles.
+ * Kept as a no-op to avoid touching callers during S1-S3; S4 will remove/replace.
  */
 export async function assertNotDualAdminAndOperatorStaff(
-  prisma: PrismaClient,
-  userId: string,
+  _prisma: PrismaClient,
+  _userId: string,
 ): Promise<void> {
-  const assignments = await prisma.staffAssignment.findMany({
-    where: { userId, active: true },
-    include: { role: true },
-  });
-  const isAdmin = assignments.some((a) => a.role?.name === 'MARALINK_ADMIN');
-  const isOperatorStaff = assignments.some((a) => a.role?.name !== 'MARALINK_ADMIN');
-  if (isAdmin && isOperatorStaff) {
-    throw new AppError(
-      ERROR_CODES.FORBIDDEN,
-      'Separation of duties: a platform admin account cannot also be operator staff',
-      403,
-    );
-  }
+  // intentionally no-op (single-company model)
 }

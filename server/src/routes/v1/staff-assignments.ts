@@ -15,6 +15,16 @@ export interface StaffAssignmentsRouterDeps {
   authSecret: Buffer;
 }
 
+async function assertMaralinkCompany(prisma: PrismaClient, companyId: string) {
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { isMaralink: true },
+  });
+  if (!company || !company.isMaralink) {
+    throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
+  }
+}
+
 export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
   const router = Router();
   const auth = createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret });
@@ -29,6 +39,7 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
       if (req.auth!.role !== 'OPERATOR_ADMIN' && req.auth!.role !== 'MARALINK_ADMIN') {
         return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
       }
+      await assertMaralinkCompany(deps.prisma, companyId);
       await assertCompanyApprovedForWork(deps.prisma, companyId);
       const assignments = await deps.prisma.staffAssignment.findMany({
         where: { companyId },
@@ -61,6 +72,7 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
         if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== companyId) {
           return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
         }
+        await assertMaralinkCompany(deps.prisma, companyId);
         await assertCompanyApprovedForWork(deps.prisma, companyId);
         const body = req.validated.body as { phone: string; role: string };
         const { usable, normalized } = lookupPhone(body.phone);
@@ -123,6 +135,7 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
         if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== companyId) {
           return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
         }
+        await assertMaralinkCompany(deps.prisma, companyId);
         await assertCompanyApprovedForWork(deps.prisma, companyId);
         const existing = await deps.prisma.staffAssignment.findUnique({
           where: { id: assignmentId },

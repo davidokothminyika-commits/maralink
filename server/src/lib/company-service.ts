@@ -36,6 +36,12 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       ctx: SessionContext,
       input: { name: string; legalName?: string; contactEmail?: string; contactPhone?: string },
     ) {
+      // Single-company configuration: company creation is disabled.
+      throw new AppError(
+        ERROR_CODES.FORBIDDEN,
+        'Company creation is disabled in single-company mode',
+        403,
+      );
       // Operator records are created only from the operator side.
       if (ctx.role !== 'USER' && ctx.role !== 'OPERATOR_ADMIN') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Only operator users can create companies', 403);
@@ -140,32 +146,13 @@ export function createCompanyService(deps: CompanyServiceDeps) {
      * - OPERATOR_ADMIN sees their own company.
      * - MARALINK_ADMIN sees all companies.
      */
-    async listCompanies(ctx: SessionContext) {
-      if (ctx.role === 'MARALINK_ADMIN') {
-        return deps.prisma.company.findMany({
-          orderBy: { createdAt: 'desc' },
-        });
-      }
-
-      if (ctx.role === 'OPERATOR_ADMIN') {
-        return deps.prisma.company.findMany({
-          where: {
-            staffAssignments: {
-              some: {
-                userId: ctx.userId,
-                role: { name: 'OPERATOR_ADMIN' },
-              },
-            },
-          },
-          orderBy: { createdAt: 'desc' },
-        });
-      }
-
-      throw new AppError(
-        ERROR_CODES.FORBIDDEN,
-        'You do not have permission to list companies',
-        403,
-      );
+    async listCompanies(_ctx: SessionContext) {
+      // Single-company configuration: only the Maralink company is visible.
+      // Other companies remain in the database as hidden historical data.
+      return deps.prisma.company.findMany({
+        where: { isMaralink: true },
+        orderBy: { createdAt: 'desc' },
+      });
     },
 
     /**
@@ -178,6 +165,12 @@ export function createCompanyService(deps: CompanyServiceDeps) {
       });
 
       if (!company) {
+        throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
+      }
+
+      // Single-company configuration: other companies are hidden historical
+      // data and must not be accessible.
+      if (!company.isMaralink) {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404);
       }
 

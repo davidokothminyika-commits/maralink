@@ -57,9 +57,9 @@ async function createFixtures() {
     )
   ).accessToken;
 
-  const company = await prisma.company.create({
-    data: { name: 'Phase5 Operator', status: 'APPROVED' },
-  });
+  let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+  if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
+  else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', isMaralink: true } });
   const adminRole = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
   if (!adminRole) throw new Error('OPERATOR_ADMIN role missing');
   const adminUser = await prisma.user.upsert({
