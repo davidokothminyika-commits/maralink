@@ -1,7 +1,7 @@
 # AGENTS.md — Maralink Project Agent Instructions
 
 **Project:** Maralink — Safari Nywee  
-**Product:** Multi-operator bus-ticketing and transport-management platform for Kenya  
+**Product:** Single bus company (Maralink) bus-ticketing and transport-management platform for Kenya  
 **Requirements baseline:** [Product Requirements Document (PRD) v1.1](./docs/Maralink_PRD_v1.1.md), dated 27 December 2026  
 **Document status:** Project-wide instructions for AI coding agents and automated development tools
 
@@ -62,20 +62,20 @@ Do not rely on memory or on a skill's summary instead of reading the relevant fi
 
 ## 2. Project overview
 
-Maralink connects passengers with bus operators through a governed platform for:
+Maralink serves passengers with the single Maralink bus company through a governed platform for:
 
 - Passenger registration and phone verification.
-- Operator onboarding and approval.
+- Single-company configuration (Maralink is the only bus company; other companies remain as hidden historical data).
 - Fleet, vehicle, seat-layout, route, stop, schedule, and trip management.
-- Operator-proposed and Maralink-approved fares.
+- Company-proposed and Maralink-approved fares.
 - Trip search and seat availability.
-- Single-leg, multi-leg, and return bookings.
-- Segment-based seat inventory where enabled by the operator.
+- Single-leg, multi-leg, and return bookings (all legs on the Maralink company).
+- Segment-based seat inventory where enabled by the company.
 - M-Pesa payment integration through an authorized payment-provider arrangement.
 - Digital ticket issuance and verification.
 - Online and controlled offline boarding.
 - Cancellations, rescheduling, refunds, and trip disruptions.
-- Passenger and operator notifications.
+- Passenger and company notifications.
 - Administration, reconciliation, reporting, and audit.
 
 The launch market is Kenya. The launch currency is Kenyan Shillings (KES). English and Kiswahili are required at launch.
@@ -202,15 +202,16 @@ Every implementation task should record its requirement reference, acceptance cr
 
 The following rules are mandatory. They must be enforced by authoritative backend logic and, where applicable, database constraints.
 
-### 6.1 Operator and platform governance
+### 6.1 Company and platform governance (single-company configuration)
 
-- Operators propose routes; Maralink approves routes before publication.
-- Operators propose fares; Maralink approves fares before publication.
-- Maralink must not change an operator's proposed price without operator approval.
-- Operators configure whether segment-based seat sales are enabled, within Maralink policy.
-- Operators request trip cancellation; Maralink makes the final decision.
+- The Maralink company (the only company) proposes routes; Maralink approves routes before publication.
+- The Maralink company proposes fares; Maralink approves fares before publication.
+- Maralink must not change the Maralink company's proposed price without company approval.
+- The Maralink company configures whether segment-based seat sales are enabled, within Maralink policy.
+- The Maralink company requests trip cancellation; Maralink makes the final decision.
 - Authorized Maralink administrators may force-cancel a trip for emergency, safety, or regulatory reasons. The action requires authorization, a reason, an audit record, and appropriate passenger communication.
-- Unapproved operators, routes, fares, vehicles, or trips must not become publicly bookable.
+- Unapproved routes, fares, vehicles, or trips must not become publicly bookable.
+- Other companies (if any rows exist) are hidden historical data: they must not be searchable, bookable, or used for staff assignments.
 
 ### 6.2 Identity and account security
 
@@ -225,10 +226,10 @@ The following rules are mandatory. They must be enforced by authoritative backen
 
 - A `Booking` may contain multiple `BookingLeg` records.
 - Separate bookings may be linked as a return journey.
-- Outbound and return legs may use different operators.
-- Each leg independently identifies its trip, operator, boarding stop, alighting stop, fare snapshot, and seat allocation.
+- Outbound and return legs are on the same (single Maralink) company.
+- Each leg independently identifies its trip, boarding stop, alighting stop, fare snapshot, and seat allocation.
 - One leg may be rescheduled independently without silently changing another leg.
-- Do not model a booking as necessarily having exactly one trip or one operator.
+- Do not model a booking as necessarily having exactly one trip or one operator (the operator is the single Maralink company).
 
 ### 6.4 Seat inventory and segment sales
 
@@ -370,7 +371,7 @@ Before finalizing a schema change, consider:
 - Auditability.
 - Data migration and rollback strategy.
 - Query performance.
-- Multi-operator data isolation.
+- Company data isolation (all accessible data is scoped to the single Maralink company in the single-company configuration; other companies are hidden historical data).
 
 ## 10. Frontend and UX standards
 
@@ -674,6 +675,6 @@ Do not start a downstream phase while a prerequisite invariant or dependency is 
 
 ## 20. Final instruction
 
-Build Maralink as a reliable, auditable, multi-operator transport platform. Preserve the approved product behavior, protect passenger and financial data, enforce critical rules in the backend and database, and report evidence honestly.
+Build Maralink as a reliable, auditable single-bus-company transport platform. Preserve the approved product behavior, protect passenger and financial data, enforce critical rules in the backend and database, and report evidence honestly.
 
 **When uncertain, do not guess or silently change the product. Inspect, explain the uncertainty, and ask for the smallest decision needed to proceed safely.**

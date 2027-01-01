@@ -20,18 +20,20 @@ It is an execution framework, not authorization to modify a repository, install 
 
 ## 2. Product outcome
 
-Deliver a secure, reliable, bilingual, multi-operator bus booking and transport-management platform for the Kenyan market.
+Deliver a secure, reliable, bilingual bus booking and transport-management platform for the Kenyan market, operated as a single bus company (Maralink).
 
 The V1 product is expected to include:
 - Passenger web/PWA booking experience.
-- Operator portal for transport operations.
-- Maralink administration portal.
-- Booking, journey-leg and segment-aware seat inventory.
+- Operator portal for transport operations, scoped to the single Maralink company.
+- Maralink administration portal, scoped to the single Maralink company.
+- Booking, journey-leg and segment-aware seat inventory (all legs on the Maralink company).
 - KES pricing and M-Pesa payment integration.
 - Tickets, QR codes and passenger notifications.
 - Conductor boarding workflows, including bounded offline capability.
 - Commission records, settlement visibility and operational reporting.
 - English and Kiswahili across launch experiences.
+
+Other companies, if any rows exist, are hidden historical data: they must not be searchable, bookable, or used for staff assignments.
 
 Native Android and iOS applications are outside the current V1 scope. The installable PWA is the planned web delivery model.
 
@@ -65,6 +67,8 @@ Native Android and iOS applications are outside the current V1 scope. The instal
 | 10 | Controlled launch and stabilization | Limited production rollout, monitoring and issue resolution | Phase 9 approval | `NOT STARTED` |
 
 Phase 0 is documentation preparation, not software implementation. The current project baseline has not verified implementation of Phases 1–10.
+
+**Single-company configuration (approved):** Maralink is a single bus company. Other companies, if any rows exist, are hidden historical data: they must not be searchable, bookable, or used for staff assignments. All accessible business data is scoped to the Maralink company. Return journeys keep all legs on the Maralink company.
 
 ## 5. Phase 0 — Product and delivery baseline
 
@@ -217,7 +221,7 @@ Implement the core passenger journey: search, select a trip and seat, provide pa
 2. Search results with operator, schedule, fare and available-seat information.
 3. One-way and return journey selection.
 4. Support one booking with multiple `BookingLeg` records and linked separate return bookings.
-5. Support return journeys with different operators.
+5. Support return journeys with all legs on the single Maralink company.
 6. Seat map and seat selection.
 7. Temporary seat holds and expiry.
 8. Passenger details and booking references.

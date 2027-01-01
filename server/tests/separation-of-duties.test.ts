@@ -83,12 +83,14 @@ describe('separation of duties', () => {
     operatorToken = await tokenFor(operatorUserId, '+254700100001', 'OPERATOR_ADMIN');
     adminToken = await tokenFor(adminUserId, '+254700100002', 'MARALINK_ADMIN');
 
-    const c = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${operatorToken}`)
-      .send({ name: 'SoD Company' });
-    expect(c.status).toBe(201);
-    companyId = c.body.data.id;
+    // Single-company mode: use Maralink company instead of creating a new one.
+    let maralinkCompany = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!maralinkCompany) maralinkCompany = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'DRAFT' } });
+    else maralinkCompany = await prisma.company.update({ where: { id: maralinkCompany.id }, data: { status: 'DRAFT', submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
+    companyId = maralinkCompany.id;
+    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const existingOp = await prisma.staffAssignment.findFirst({ where: { userId: operatorUserId, companyId, roleId: opRole.id } });
+    if (!existingOp) await prisma.staffAssignment.create({ data: { userId: operatorUserId, companyId, roleId: opRole.id, active: true } });
     operatorToken = await tokenFor(operatorUserId, '+254700100001', 'OPERATOR_ADMIN', companyId);
     await request(testApp())
       .post(`/api/v1/companies/${companyId}/submit`)

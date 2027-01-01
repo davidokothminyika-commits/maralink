@@ -130,36 +130,32 @@ describe('auth-only endpoint access control', () => {
       )
     ).accessToken;
 
-    // Companies
-    const c1 = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${op1Token}`)
-      .send({ name: 'Op1 Co' });
-    op1CompanyId = c1.body.data.id;
-    await request(testApp())
-      .post(`/api/v1/companies/${op1CompanyId}/submit`)
-      .set('Authorization', `Bearer ${op1Token}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op1CompanyId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op1CompanyId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
-
-    const c2 = await request(testApp())
-      .post('/api/v1/companies')
-      .set('Authorization', `Bearer ${op2Token}`)
-      .send({ name: 'Op2 Co' });
-    op2CompanyId = c2.body.data.id;
-    await request(testApp())
-      .post(`/api/v1/companies/${op2CompanyId}/submit`)
-      .set('Authorization', `Bearer ${op2Token}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op2CompanyId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    await request(testApp())
-      .post(`/api/v1/companies/${op2CompanyId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+    // Single-company mode: use Maralink company as op1; hidden company as op2.
+    let maralink = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!maralink) maralink = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' } });
+    else maralink = await prisma.company.update({ where: { id: maralink.id }, data: { status: 'APPROVED' } });
+    op1CompanyId = maralink.id;
+    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    for (const [uid, cid] of [[ids['o1'], op1CompanyId], [ids['o2'], op1CompanyId]] as const) {
+      const ex = await prisma.staffAssignment.findFirst({ where: { userId: uid, companyId: cid, roleId: opRole.id } });
+      if (!ex) await prisma.staffAssignment.create({ data: { userId: uid, companyId: cid, roleId: opRole.id, active: true } });
+    }
+    op1Token = (
+      await authService.issueCredentialsForPhone(
+        { userId: ids.o1!, phone: OP1_PHONE, code: 't' },
+        { role: 'OPERATOR_ADMIN', permissions: [] },
+        TEST_AUTH_SECRET,
+      )
+    ).accessToken;
+    op2Token = (
+      await authService.issueCredentialsForPhone(
+        { userId: ids.o2!, phone: OP2_PHONE, code: 't' },
+        { role: 'OPERATOR_ADMIN', permissions: [] },
+        TEST_AUTH_SECRET,
+      )
+    ).accessToken;
+    const hidden = await prisma.company.create({ data: { name: 'Op2 Hidden', isMaralink: false, status: 'APPROVED' } });
+    op2CompanyId = hidden.id;
 
     const locations = await prisma.location.findMany({
       where: { status: 'APPROVED' },

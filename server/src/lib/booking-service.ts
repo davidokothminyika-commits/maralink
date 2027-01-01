@@ -314,7 +314,7 @@ async function loadTripForBooking(db: Db, tripId: string): Promise<TripWithRelat
   const trip = await db.trip.findUnique({
     where: { id: tripId },
     include: {
-      company: { select: { id: true, name: true, status: true } },
+      company: { select: { id: true, name: true, status: true, isMaralink: true } },
       route: {
         select: {
           id: true,
@@ -333,6 +333,10 @@ async function loadTripForBooking(db: Db, tripId: string): Promise<TripWithRelat
     },
   });
   if (!trip) throw new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404);
+  // Single-company configuration: only the Maralink company is bookable.
+  if (!trip.company.isMaralink) {
+    throw new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404);
+  }
   if (trip.status !== 'PUBLISHED') {
     throw new AppError(ERROR_CODES.INVALID_STATE, 'Trip is not open for booking', 422);
   }
@@ -466,7 +470,7 @@ export async function searchTrips(
     where: {
       status: 'PUBLISHED',
       departureAt: { gte: start, lt: end },
-      company: { status: 'APPROVED' },
+      company: { status: 'APPROVED', isMaralink: true },
       route: { status: { in: ['APPROVED', 'PUBLISHED'] } },
     },
     include: {
@@ -808,6 +812,24 @@ async function createOneBooking(
     const exists = await tx.booking.findUnique({ where: { reference } });
     if (!exists) break;
     reference = generateReference();
+  }
+  // Single-company configuration: all legs of a booking (including a return
+  // journey) must belong to the single Maralink company.
+  const maralinkCompany = await tx.company.findFirst({
+    where: { isMaralink: true },
+    select: { id: true },
+  });
+  if (!maralinkCompany) {
+    throw new AppError(ERROR_CODES.NOT_FOUND, 'Maralink company not found', 404);
+  }
+  for (const leg of input.legs) {
+    if (leg.companyId !== maralinkCompany.id) {
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        'All booking legs must belong to the Maralink company',
+        409,
+      );
+    }
   }
   const total = input.legs.reduce(
     (sum, leg) => sum.add(new Prisma.Decimal(leg.operatorFare).mul(leg.seats.length)),

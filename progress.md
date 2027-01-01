@@ -4,7 +4,7 @@
 **Document:** Project progress register  
 **Version:** 1.1  
 **Last updated:** 27 December 2026  
-**Status:** Documentation baseline, installed agent skills and Phase 1 engineering foundation implemented (in review); application business features not yet started
+**Status:** Documentation baseline, installed agent skills and Phase 1 engineering foundation implemented (in review); single-company configuration decision recorded; application business features not yet started
 
 ---
 
@@ -88,7 +88,7 @@ A plan, prompt, task list, or passing isolated unit test is not by itself proof 
 
 ## 5. Product baseline
 
-The current product baseline is a Kenyan multi-operator bus-ticketing and transport-management platform.
+The current product baseline is a Kenyan bus-ticketing and transport-management platform operated as a single bus company (Maralink).
 
 ### Confirmed V1 direction
 
@@ -98,8 +98,8 @@ The current product baseline is a Kenyan multi-operator bus-ticketing and transp
 - Boarding experience suitable for conductor use, including QR and manual verification and a controlled offline-capable workflow.
 - Kenyan Shillings (KES) and M-Pesa as the V1 payment direction.
 - English and Kiswahili at launch across passenger, operator, boarding and transactional notification experiences.
-- One-way and return journeys, including linked bookings and journeys involving different operators.
-- Operator-configured segment-based seat sales, subject to platform rules and inventory integrity.
+- One-way and return journeys, including linked bookings; all legs of a booking/return are on the Maralink company.
+- Company-configured segment-based seat sales, subject to platform rules and inventory integrity.
 - SMS and in-app notifications as the minimum channels; additional channels only where available and appropriately consented.
 - Responsive web/PWA delivery. Native Android and iOS applications are not part of the current V1 scope.
 
@@ -115,6 +115,14 @@ The current product baseline is a Kenyan multi-operator bus-ticketing and transp
 - Financial history must be auditable; corrections use compensating records rather than destructive alteration.
 
 Refer to the approved PRD ([`docs/Maralink_PRD_v1.1.md`](./docs/Maralink_PRD_v1.1.md)) and [`AGENTS.md`](./AGENTS.md) for the complete rules. If this summary conflicts with a later approved requirement or decision, record the change and update this document.
+
+### Single-company configuration decision
+
+- Maralink is a single bus company. Other companies, if any rows exist, are hidden historical data: they must not be searchable, bookable, or used for staff assignments.
+- All accessible business data is scoped to the Maralink company.
+- Return journeys keep all legs on the Maralink company.
+- Staff roles are: Passenger; Administrator (staff and settings); Operations (buses, routes, trips, fares); Finance (payments, reconciliation, refunds); Boarding. One person may hold several roles.
+- The permission table is recorded in the S4 slice record.
 
 ## 6. Delivery progress by workstream
 
@@ -368,6 +376,7 @@ Phase 1 is implemented and verified locally; it awaits owner review before Phase
 | 1.11 | 30 Dec 2026 | Payment hardening follow-up on `fix/payment-flow` (uncommitted), per owner review: (1) **No confirmation from a callback alone** — `processCallback` now confirms/issues tickets only after a definitive successful provider status query; a success callback with an indeterminate query leaves the payment `PENDING` and the event unprocessed for the client poll / 30s reconciliation to re-check; explicit failure callbacks may still record failure. Adds a forged-success-callback regression test plus a re-check-confirms test. (2) **Unguessable callback URL secret** — the callback route is now `POST /api/v1/payments/mpesa/callback/:callbackSecret`, compared with `PAYMENT_CALLBACK_SECRET` via SHA-256 + `timingSafeEqual`; missing/wrong secret returns 404 with no event; production startup requires a ≥32-char secret; request logging redacts the path segment (`sanitizeRequestPath`); `.env.example` documents generation. A dev secret was generated and written to git-ignored `server/.env`, and `DARAJA_CALLBACK_URL` there now ends with the secret segment (value shared with the owner out-of-band, not committed). (3) **Daraja token cache** — OAuth token cached until 60s before `expires_in`, with in-flight request coalescing; adds 3 provider tests (reuse, concurrent coalescing, expiry refresh). (4) **Client polling backoff** — `PaymentPage` polls every 2s for ~10s then backs off 4/5/7/10s capped; after ~2 minutes shows a localized "Still confirming" panel (EN + Kiswahili) with a "Check status now" button while continuing to poll; the wait is never shown as failure. Added `server/tests/request-context.test.ts` (4 redaction tests). Verification: server `tsc` and `tsconfig.build` pass; client `tsc --noEmit` passes; ESLint clean on all changed files; full server suite **19 files / 203 tests pass** with `DATABASE_URL=…maralink_test` (an initial full run under severe system commit pressure produced worker OOM/skips; after stopping the project's own dev servers with owner approval, the rerun was green). Playwright E2E (`npx playwright test`, `maralink_test`): the full run was 18 passed / 1 failed — the sole failure was the first cold admin-client login test timing out waiting for the phone input under severe system commit pressure (the same login page rendered and passed for the two later admin tests). After the machine restart stopped the project's manually-managed PostgreSQL cluster (`.local/postgres/data`, port 55432; restarted with the documented `pg_ctl -D .local/postgres/data -o "-p 55432" start`, which completed crash recovery) and memory was freed, `npx playwright test tests/e2e/admin.spec.ts --timeout=300000` passed 3/3, so all 19 E2E tests pass (including both Phase 5 payment browser flows). E2E-regenerated `test-results/` and screenshot artifacts were restored so the diff stays scoped. No commit; not deployed. |
 | 1.12 | 30 Dec 2026 | Live Daraja sandbox STK-push probe (owner-authorized, KES 1, 2 runs, temporary arg-driven script deleted afterwards; no project code changed during the probe) validated OAuth/STK/query/callback against the real sandbox and found two provider defects, then fixed them with approval. Findings: (1) the app passes E.164 `+254…` as `PartyA`/`PhoneNumber`; Daraja rejects the leading `+` with HTTP 400 `400.002.02` "Invalid PhoneNumber" (real number run; no checkout created). (2) The live "still processing" status is HTTP 200 with `ResultCode 4999` / "The transaction is still under processing", which the prior code treated as definitive failure — the same premature-FAILED symptom via a different shape; the later terminal code was `1037` "DS timeout user cannot be reached". The digits-only sandbox test number `254708374149` was accepted (`ResponseCode 0`, checkout `ws_CO_…`) and Daraja delivered one callback to the secret URL; the local app answered `200 OK`, verifying ngrok → server → secret-callback routing end-to-end (the probe created no Payment row, so no event was persisted). Fixes in `DarajaPaymentProvider`: `toDarajaMsisdn` normalizes `+254…`/`07xx` to digits-only MSISDN for the STK body; `4999`/processing-description results are classified `indeterminate` (and excluded from error logging). Tests: +3 provider tests (MSISDN body for `+254` and `07xx`, 4999 indeterminate, processing-description fallback) and +1 Phase 5 regression (4999 poll leaves payment/booking pending). Verified: server `tsc` passes, ESLint clean, full suite **19 files / 207 tests pass** with `DATABASE_URL=…maralink_test`. Docs: `docs/architecture.md` callback/MSISDN notes updated. No commit; not deployed. |
 | 1.13 | 30 Dec 2026 | Recorded owner status/decisions: Phase 5 reported merged as **PARTIAL** (refunds and SMS mocked); Phase 6 authorized for planning only on a new branch from `main` (no Phase 6 code until slice plan/decisions approved). Recorded deferral: receipt and e-ticket redesign, including the styled PDF, is deferred (existing Phase 5 ticket/PDF remains as-is until separately authorized). No code changes; no commit. |
+| 1.14 | 01 Jan 2027 | Recorded owner decision: Maralink is a single bus company. Updated PRD, AGENTS.md, roadmap.md and progress.md accordingly: other companies remain as hidden historical data (not searchable, bookable, or used for staff assignments); all accessible data is scoped to the Maralink company; return journeys keep all legs on the Maralink company; new staff roles (Administrator, Operations, Finance, Boarding) with a permission table to be recorded in the S4 slice. |
 
 ---
 

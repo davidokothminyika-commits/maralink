@@ -80,14 +80,12 @@ async function createFixtures() {
     { id: 'crew', label: 'Crew', kind: 'CREW' },
   ];
 
-  const company1 = await prisma.company.create({
-    data: { name: 'Phase4 Operator One', status: 'APPROVED', isMaralink: false },
-  });
-  const company2 = await prisma.company.create({
-    data: { name: 'Phase4 Operator Two', status: 'APPROVED', isMaralink: false },
-  });
+  let company1 = await prisma.company.findFirst({ where: { isMaralink: true } });
+  if (!company1) company1 = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
+  else company1 = await prisma.company.update({ where: { id: company1.id }, data: { status: 'APPROVED', isMaralink: true } });
+  const company2 = company1; // single-company mode: return legs stay on Maralink (decision 5)
   const companyDraft = await prisma.company.create({
-    data: { name: 'Phase4 Draft Operator', status: 'DRAFT', isMaralink: false },
+    data: { name: 'Phase4 Hidden Draft Operator', status: 'DRAFT', isMaralink: false },
   });
 
   const layout1 = await prisma.seatLayout.create({
@@ -941,7 +939,7 @@ describe('Phase 4 — booking and inventory engine', () => {
     expect(success.body.data.booking.totalAmount).toBe('1300');
   });
 
-  it('return journeys are two linked bookings with different operators, all-or-nothing', async () => {
+  it('return journeys are two linked bookings on the same (Maralink) company, all-or-nothing', async () => {
     const holder = await api(
       'POST',
       '/bookings',
@@ -1026,7 +1024,7 @@ describe('Phase 4 — booking and inventory engine', () => {
     expect(unauth.status).toBe(401);
   });
 
-  it('rejects booking on unpublished trip or unapproved operator', async () => {
+  it('rejects booking on unpublished trip or hidden/non-Maralink company trip', async () => {
     const draft = await api(
       'POST',
       '/bookings',
@@ -1034,7 +1032,7 @@ describe('Phase 4 — booking and inventory engine', () => {
       oneLegPayload(fixtures, { tripId: fixtures.tripDraft.id, seatIds: ['s5'] }),
     );
     expect(draft.status).toBe(422);
-    const draftCompany = await api(
+    const hiddenCompanyTrip = await api(
       'POST',
       '/bookings',
       fixtures.tokens.A,
@@ -1045,7 +1043,8 @@ describe('Phase 4 — booking and inventory engine', () => {
         seatIds: ['s5'],
       }),
     );
-    expect(draftCompany.status).toBe(422);
+    // Single-company mode: non-Maralink company trip is hidden/not found.
+    expect(hiddenCompanyTrip.status).toBe(404);
   });
 
   it('availability endpoint returns occupied seats for chosen segment and rejects invalid stops', async () => {
