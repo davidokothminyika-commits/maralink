@@ -53,17 +53,15 @@ test.describe('Receipt and e-ticket after payment', () => {
   test.beforeAll(async ({ request }) => {
     fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
     prisma = createTestPrisma();
-    await prisma.company.deleteMany({ where: { name: 'Receipt E2E Co' } });
-
     const locations = await prisma.location.findMany();
     const nairobi = locations.find((l) => l.name === 'Nairobi')!;
     const kisumu = locations.find((l) => l.name === 'Kisumu')!;
     nairobiId = nairobi.id;
     kisumuId = kisumu.id;
 
-    const company = await prisma.company.create({
-      data: { name: 'Receipt E2E Co', status: 'APPROVED' },
-    });
+    let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
+    else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: 'Maralink', isMaralink: true } });
     const layout = await prisma.seatLayout.create({
       data: {
         companyId: company.id,
@@ -146,6 +144,7 @@ test.describe('Receipt and e-ticket after payment', () => {
         ],
       },
     });
+    if (bookingRes.status() !== 201) { const b=await bookingRes.json().catch(()=>null); throw new Error('booking hold failed: '+bookingRes.status()+' '+JSON.stringify(b)); }
     expect(bookingRes.status()).toBe(201);
     const bookingBody = await bookingRes.json();
     const bookingId: string = bookingBody.data.booking.id;

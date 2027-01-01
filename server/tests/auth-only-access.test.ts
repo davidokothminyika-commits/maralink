@@ -137,8 +137,8 @@ describe('auth-only endpoint access control', () => {
     op1CompanyId = maralink.id;
     const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
     // op1 is staff of Maralink; op2 is staff of hidden company (not Maralink) to preserve isolation checks.
-    const ex1 = await prisma.staffAssignment.findFirst({ where: { userId: ids['o1'], companyId: op1CompanyId, roleId: opRole.id } });
-    if (!ex1) await prisma.staffAssignment.create({ data: { userId: ids['o1'], companyId: op1CompanyId, roleId: opRole.id, active: true } });
+    const ex1 = await prisma.staffAssignment.findFirst({ where: { userId: ids.o1!, companyId: op1CompanyId, roleId: opRole.id } });
+    if (!ex1) await prisma.staffAssignment.create({ data: { userId: ids.o1!, companyId: op1CompanyId, roleId: opRole.id, active: true } });
     op1Token = (
       await authService.issueCredentialsForPhone(
         { userId: ids.o1!, phone: OP1_PHONE, code: 't' },
@@ -148,8 +148,8 @@ describe('auth-only endpoint access control', () => {
     ).accessToken;
     const hidden = await prisma.company.create({ data: { name: 'Op2 Hidden', isMaralink: false, status: 'APPROVED' } });
     op2CompanyId = hidden.id;
-    const ex2 = await prisma.staffAssignment.findFirst({ where: { userId: ids['o2'], companyId: op2CompanyId, roleId: opRole.id } });
-    if (!ex2) await prisma.staffAssignment.create({ data: { userId: ids['o2'], companyId: op2CompanyId, roleId: opRole.id, active: true } });
+    const ex2 = await prisma.staffAssignment.findFirst({ where: { userId: ids.o2!, companyId: op2CompanyId, roleId: opRole.id } });
+    if (!ex2) await prisma.staffAssignment.create({ data: { userId: ids.o2!, companyId: op2CompanyId, roleId: opRole.id, active: true } });
     op2Token = (
       await authService.issueCredentialsForPhone(
         { userId: ids.o2!, phone: OP2_PHONE, code: 't' },

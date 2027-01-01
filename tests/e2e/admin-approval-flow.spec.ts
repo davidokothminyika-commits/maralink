@@ -24,7 +24,7 @@ test.describe('Approval flow guards', () => {
     try {
       
       await prisma.location.deleteMany({ where: { name: LOCATION } });
-      let company = await prisma.company.findFirst({ where: { isMaralink: true } }); if (!company) await prisma.company.create({ data: { name: COMPANY, status: 'SUBMITTED', isMaralink: true } }); else await prisma.company.update({ where: { id: company.id }, data: { name: COMPANY, status: 'SUBMITTED', isMaralink: true, submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
+      const company = await prisma.company.findFirst({ where: { isMaralink: true } }); if (!company) await prisma.company.create({ data: { name: COMPANY, status: 'SUBMITTED', isMaralink: true } }); else await prisma.company.update({ where: { id: company.id }, data: { name: COMPANY, status: 'SUBMITTED', isMaralink: true, submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
       await prisma.location.create({ data: { name: LOCATION, status: 'PENDING' } });
     } finally {
       await prisma.$disconnect();

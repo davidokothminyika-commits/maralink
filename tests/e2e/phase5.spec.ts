@@ -53,15 +53,14 @@ test.describe('Phase 5 payment and ticket', () => {
   test.beforeAll(async ({ request }) => {
     fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
     prisma = createTestPrisma();
-    await prisma.company.deleteMany({ where: { name: 'Phase5 E2E Co' } });
     const locations = await prisma.location.findMany();
     const loc = (name: string) => locations.find((l) => l.name === name)!;
     const nairobi = loc('Nairobi');
     const kisumu = loc('Kisumu');
 
-    const company = await prisma.company.create({
-      data: { name: 'Phase5 E2E Co', status: 'APPROVED' },
-    });
+    let company = await prisma.company.findFirst({ where: { isMaralink: true } });
+    if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
+    else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: 'Maralink', isMaralink: true } });
     const layout = await prisma.seatLayout.create({
       data: {
         companyId: company.id,
@@ -140,6 +139,7 @@ test.describe('Phase 5 payment and ticket', () => {
       },
     });
     const bookingBody = await bookingRes.json();
+    if (bookingRes.status() !== 201) throw new Error('booking hold failed: ' + bookingRes.status() + ' ' + JSON.stringify(bookingBody));
     bookingId = bookingBody.data.booking.id;
   });
 
@@ -174,7 +174,7 @@ test.describe('Phase 5 payment and ticket', () => {
     await page.getByLabel('Travel date').fill(SEARCH_DATE);
     await page.getByRole('button', { name: 'Search trips' }).click();
 
-    const result = page.locator('li', { hasText: 'Phase5 E2E Co' });
+    const result = page.locator('li', { hasText: 'Maralink' });
     await expect(result).toBeVisible();
     await result.getByRole('button', { name: 'Select trip' }).click();
     await expect(page).toHaveURL(/\/book\?/);

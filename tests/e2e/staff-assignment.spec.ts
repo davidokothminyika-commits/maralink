@@ -64,7 +64,7 @@ test.describe('Staff assignment and registration', () => {
     const kisumu = loc('Kisumu');
     let company = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
-    else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: 'Maralink' } });
+    else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: 'Maralink', isMaralink: true } });
     const layout = await prisma.seatLayout.create({
       data: {
         companyId: company.id,

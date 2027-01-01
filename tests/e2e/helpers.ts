@@ -1,4 +1,4 @@
-﻿import { expect, type Page } from '@playwright/test';
+﻿import type { Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 
 export async function ensureMaralinkCompanyE2E(status: 'DRAFT' | 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'DEACTIVATED' = 'APPROVED') {

@@ -130,7 +130,7 @@ test.describe('Phase 4 passenger booking and seat map', () => {
 
     let outboundCompany = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!outboundCompany) outboundCompany = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
-    else outboundCompany = await prisma.company.update({ where: { id: outboundCompany.id }, data: { status: 'APPROVED', name: 'Maralink' } });
+    else outboundCompany = await prisma.company.update({ where: { id: outboundCompany.id }, data: { status: 'APPROVED', name: 'Maralink', isMaralink: true } });
     const returnCompany = outboundCompany; // single-company mode
 
     const seats = [

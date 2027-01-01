@@ -6,7 +6,6 @@ import { createLogger } from '../src/lib/logger';
 import { MockOtpProvider } from '../src/lib/otp-provider';
 import { createSessionService } from '../src/lib/session-service';
 import { createAuthService, resolveRoleAndPermissions } from '../src/lib/auth.service';
-import { ERROR_CODES } from '@maralink/shared';
 
 const prisma = createTestPrisma();
 const silentLogger = createLogger({ level: 'silent' });

@@ -77,7 +77,7 @@ export async function ensureMaralinkCompany(
   } else {
     company = await prisma.company.update({
       where: { id: company.id },
-      data: { status, name, submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null },
+      data: { status, name, isMaralink: true, submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null },
     });
   }
   return company;

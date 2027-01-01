@@ -47,7 +47,7 @@ test.beforeAll(async () => {
     if (!company) {
       company = await prisma.company.create({ data: { name: COMPANY_NAME, status: 'APPROVED', isMaralink: true } });
     } else {
-      company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: COMPANY_NAME } });
+      company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: COMPANY_NAME, isMaralink: true } });
     }
     const existing = await prisma.staffAssignment.findFirst({ where: { userId: user.id, companyId: company.id, roleId: role.id } });
     if (!existing) {
@@ -81,5 +81,5 @@ test('approved operator saves a generated seat layout', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Save seat layout (new version)' }).click();
   await expect(page.getByText('Seat layout saved (new version).')).toBeVisible();
-  await expect(page.getByText(/layout v1 \(cap 26\)/i)).toBeVisible();
+  await expect(page.getByText(/layout v\d+ \(cap 26\)/i)).toBeVisible();
 });

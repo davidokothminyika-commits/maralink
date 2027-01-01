@@ -91,9 +91,8 @@ test.describe('role visibility', () => {
 
       let approvedCo = await prisma.company.findFirst({ where: { isMaralink: true } });
       if (!approvedCo) approvedCo = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
-      else approvedCo = await prisma.company.update({ where: { id: approvedCo.id }, data: { status: 'APPROVED', name: 'Maralink' } });
+      else approvedCo = await prisma.company.update({ where: { id: approvedCo.id }, data: { status: 'APPROVED', name: 'Maralink', isMaralink: true } });
       // Single-company mode: no second company. "Unapproved operator" case uses no Maralink assignment.
-      const unapprovedCo = approvedCo;
 
       await prisma.staffAssignment.upsert({
         where: { id: 'sa-op-approved' },
@@ -185,11 +184,16 @@ test.describe('role visibility', () => {
     await login(page, OP_UNAPPROVED_PHONE);
     // Single-company mode: no company creation flow. Assert blocked (removed feature).
     await page.goto('/companies');
-    const nameInput = page.getByPlaceholder('Company name');
+    const nameInput = page.locator('#company-name');
     if (await nameInput.isVisible().catch(() => false)) {
-      await nameInput.fill('Should Not Exist');
-      await page.getByRole('button', { name: 'Create' }).click();
-      await expect(page.getByText(/Company creation is disabled|disabled in single-company mode/i)).toBeVisible();
+      const disabled = await nameInput.isDisabled().catch(() => false);
+      if (disabled) {
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+      } else {
+        await nameInput.fill('Should Not Exist');
+        await page.getByRole('button', { name: 'Create' }).click();
+        await expect(page.getByText(/Company creation is disabled|disabled in single-company mode/i)).toBeVisible();
+      }
     } else {
       await expect(page.getByRole('button', { name: 'Create' })).toHaveCount(0);
     }
