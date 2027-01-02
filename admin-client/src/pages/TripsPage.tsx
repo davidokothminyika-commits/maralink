@@ -26,6 +26,7 @@ export default function TripsPage() {
   const [busyId, setBusyId] = useState('');
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [tripFilter, setTripFilter] = useState<'upcoming' | 'past' | 'all'>('upcoming');
 
   async function load() {
     if (!companyId) return;
@@ -170,15 +171,35 @@ export default function TripsPage() {
       </div>
       {msg && <p className="text-sm text-green-600">{msg}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex items-center gap-2">
+        <label className="text-sm" htmlFor="trip-filter">Show</label>
+        <select id="trip-filter" className="rounded border p-2 text-sm" value={tripFilter} onChange={(e) => setTripFilter(e.target.value as any)}>
+          <option value="upcoming">Upcoming trips</option>
+          <option value="past">Past trips</option>
+          <option value="all">All trips</option>
+        </select>
+      </div>
       {loading && <p className="text-sm text-muted">Loading...</p>}
       <ul className="space-y-2">
-        {trips.map((t: any) => (
+        {trips
+          .filter((t: any) => {
+            const dep = new Date(t.departureAt).getTime();
+            const nowMs = Date.now();
+            if (tripFilter === 'upcoming') return dep >= nowMs;
+            if (tripFilter === 'past') return dep < nowMs;
+            return true;
+          })
+          .map((t: any) => {
+            const isPast = new Date(t.departureAt).getTime() < Date.now();
+            return (
           <li key={t.id} className="rounded border p-3">
             <div>
-              {t.route?.originLocation?.name} → {t.route?.destinationLocation?.name} at{' '}
+              {t.route?.originLocation?.name} �+' {t.route?.destinationLocation?.name} at{' '}
               {new Date(t.departureAt).toLocaleString()}{' '}
               <span className="text-xs text-muted">({t.status})</span>
+              {isPast && <span className="ml-2 rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">Past</span>}
             </div>
+            {!isPast && (
             <button
               onClick={() => publish(t.id)}
               disabled={busyId === t.id}
@@ -186,8 +207,11 @@ export default function TripsPage() {
             >
               Publish
             </button>
+            )}
+            {isPast && <p className="mt-2 text-xs text-muted">Past trips cannot be sold or published for new sales.</p>}
           </li>
-        ))}
+            );
+          })}
       </ul>
     </div>
   );

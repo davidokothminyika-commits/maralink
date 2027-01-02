@@ -2,20 +2,24 @@
 import { useState } from 'react';
 import { normalizeKenyanPhone } from '@maralink/shared';
 import { api } from '../api';
-import { PhoneField } from '../components/PhoneInput';
-
-const PHONE_ERROR = 'Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya';
+import { PhoneField, PhoneConfirmPrompt, getPhoneErrorMessage, usePhoneConfirmation } from '../components/PhoneInput';
 
 export default function DevPage() {
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
+  const phoneConfirm = usePhoneConfirmation(phone);
   const [msg, setMsg] = useState('');
   const [sampleCompany, setSampleCompany] = useState('');
 
   async function bootstrap() {
+    const validationError = getPhoneErrorMessage(phone);
     const e164 = normalizeKenyanPhone(phone).e164;
-    if (!e164) {
-      setPhoneError(PHONE_ERROR);
+    if (validationError || !e164) {
+      setPhoneError(validationError ?? 'Enter a valid Kenyan phone number.');
+      return;
+    }
+    if (phoneConfirm.required && !phoneConfirm.confirmed) {
+      setPhoneError('Please confirm the phone number before continuing.');
       return;
     }
     setPhoneError('');
@@ -55,6 +59,12 @@ export default function DevPage() {
           }}
           error={phoneError}
           required
+        />
+        <PhoneConfirmPrompt
+          localDigits={phone}
+          confirmed={phoneConfirm.confirmed}
+          onEdit={() => { phoneConfirm.reset(); document.getElementById('dev-bootstrap-phone')?.focus(); }}
+          onConfirm={phoneConfirm.confirm}
         />
         <button onClick={bootstrap} className="rounded bg-brand px-4 py-2 text-white">
           Create admin

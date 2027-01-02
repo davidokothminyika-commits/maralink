@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { api, setToken, getToken, setRefreshToken, clearAuth } from './api';
+import { api, setToken, getToken, getRefreshToken, setRefreshToken, clearAuth } from './api';
 
 interface AuthState {
   token: string | null;
   user: any;
+  loading: boolean;
   login: (phone: string, code: string, totpCode?: string, recoveryCode?: string) => Promise<any>;
   logout: () => void;
   refreshMe: () => Promise<void>;
@@ -12,21 +13,51 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 
+function isJwtExpired(token: string): boolean {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const payload = JSON.parse(atob(parts[1]!.replace(/-/g, '+').replace(/_/g, '/')));
+    if (typeof payload.exp !== 'number') return false;
+    return payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTokenState] = useState<string | null>(getToken());
   const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState<boolean>(!!getToken());
 
   async function refreshMe() {
     const currentToken = getToken();
     if (!currentToken) {
       setUser(null);
+      setLoading(false);
+      return;
+    }
+    // On the login page, clear stale local auth without making API calls that
+    // can produce browser console errors (401/500) for expired sessions.
+    if (typeof window !== 'undefined' && window.location.pathname === '/login') {
+      clearAuth();
+      setTokenState(null);
+      setUser(null);
+      setLoading(false);
+      return;
+    }
+    // Avoid a doomed /auth/me call when both tokens are clearly unusable.
+    if (isJwtExpired(currentToken) && !getRefreshToken()) {
+      clearAuth();
+      setTokenState(null);
+      setUser(null);
+      setLoading(false);
       return;
     }
     try {
       const me = await api('/auth/me');
       const latestToken = getToken();
       if (latestToken && latestToken !== currentToken) {
-        // The API wrapper refreshed the access token while loading /me.
         setTokenState(latestToken);
       }
       setUser(me);
@@ -35,11 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearAuth();
       setTokenState(null);
       setUser(null);
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
-    refreshMe();
+    void refreshMe();
   }, [token]);
 
   async function login(
@@ -65,6 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       totpEnabled: data.totpEnabled,
       totpSetupRequired: data.totpSetupRequired,
     });
+    setLoading(false);
     return data;
   }
 
@@ -73,10 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearAuth();
     setTokenState(null);
     setUser(null);
+    setLoading(false);
   }
 
   return (
-    <AuthContext.Provider value={{ token, user, login, logout, refreshMe }}>
+    <AuthContext.Provider value={{ token, user, loading, login, logout, refreshMe }}>
       {children}
     </AuthContext.Provider>
   );

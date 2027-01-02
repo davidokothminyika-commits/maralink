@@ -56,4 +56,10 @@ describe('environment configuration validation', () => {
   it('rejects an out-of-range port', () => {
     expect(() => parseEnv({ ...validEnv, PORT: '70000' })).toThrow(/PORT/);
   });
+
+  it('rejects phone length config where min is greater than max', () => {
+    expect(() =>
+      parseEnv({ ...validEnv, PHONE_MIN_LOCAL_DIGITS: '12', PHONE_MAX_LOCAL_DIGITS: '9' }),
+    ).toThrow(/PHONE_MIN_LOCAL_DIGITS/);
+  });
 });

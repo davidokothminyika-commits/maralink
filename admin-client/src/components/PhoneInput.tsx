@@ -1,5 +1,13 @@
-import { forwardRef, useId } from 'react';
-import { KENYA_DIAL_CODE, extractKenyanLocalDigits } from '@maralink/shared';
+import { forwardRef, useEffect, useId, useState } from 'react';
+import {
+  KENYA_DIAL_CODE,
+  extractKenyanLocalDigits,
+  formatKenyanPhoneForDisplay,
+  getKenyanPhoneValidationReason,
+  needsKenyanPhoneConfirmation,
+  type KenyanPhoneLengthConfig,
+} from '@maralink/shared';
+import { getPhoneConfig } from '../phoneConfig';
 import { cx, inputClass } from './ui';
 
 export interface PhoneInputProps {
@@ -17,11 +25,12 @@ export interface PhoneInputProps {
   describedById?: string;
   className?: string;
   inputClassName?: string;
+  config?: KenyanPhoneLengthConfig;
 }
 
 /**
- * Kenyan phone input with a fixed +254 prefix. The value is the local digits only
- * (e.g. 712345678). Pasted/typed values in common formats are normalized.
+ * Kenyan phone input with a fixed +254 prefix. The value is the local digits only.
+ * Does not silently truncate; accepts configured min/max lengths.
  */
 export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function PhoneInput(
   {
@@ -38,6 +47,7 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
     describedById,
     className,
     inputClassName,
+    config = getPhoneConfig(),
   },
   ref,
 ) {
@@ -48,21 +58,11 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
   const ariaDescribedBy = [describedById, hintId, errorId].filter(Boolean).join(' ') || undefined;
 
   function handleChange(raw: string) {
-    // Allow users to paste/type full formats; normalize to local digits.
-    const digits = raw.replace(/\D/g, '');
-    let local = digits;
-
-    // If they typed/pasted a full number (starts with 254, 0, or is longer than 9),
-    // extract local digits.
-    if (digits.startsWith('254') || digits.startsWith('0') || digits.length > 9) {
-      local = extractKenyanLocalDigits(raw);
-    } else {
-      // As-they-type: keep only digits, max 9.
-      local = digits.slice(0, 9);
-    }
-
-    // Final cap.
-    onChange(local.slice(0, 9));
+    // Accept common paste formats (07..., 254..., +254...) and normalize to local digits.
+    const hasCountryOrTrunk = /(?:^\+?254|^0)/.test(raw.trim()) || raw.replace(/\D/g, '').length > config.maxLocalDigits;
+    const local = hasCountryOrTrunk ? extractKenyanLocalDigits(raw) : raw.replace(/\D/g, '');
+    // Never silently cut off digits.
+    onChange(local);
   }
 
   return (
@@ -87,8 +87,6 @@ export const PhoneInput = forwardRef<HTMLInputElement, PhoneInputProps>(function
           type="tel"
           inputMode="numeric"
           autoComplete={autoComplete}
-          pattern="[17][0-9]{8}"
-          maxLength={15}
           placeholder={placeholder}
           value={value}
           disabled={disabled}
@@ -134,4 +132,91 @@ export function PhoneField({ label, containerClassName, ...props }: PhoneFieldPr
       <PhoneInput {...props} id={id} />
     </div>
   );
+}
+
+export interface PhoneConfirmStrings {
+  prompt?: string;
+  edit?: string;
+  confirm?: string;
+}
+
+/**
+ * Confirmation block shown when a valid number is longer than the normal 9 digits.
+ * The caller is responsible for gating submit on `confirmed`.
+ */
+export function PhoneConfirmPrompt({
+  localDigits,
+  confirmed,
+  onEdit,
+  onConfirm,
+  strings,
+}: {
+  localDigits: string;
+  confirmed: boolean;
+  onEdit: () => void;
+  onConfirm: () => void;
+  strings?: PhoneConfirmStrings;
+}) {
+  if (!needsKenyanPhoneConfirmation(localDigits)) return null;
+  const full = formatKenyanPhoneForDisplay(`${KENYA_DIAL_CODE}${localDigits}`);
+  return (
+    <div className="rounded-medium border border-border bg-brand-soft p-3" aria-live="polite">
+      <p className="font-label text-label text-text">
+        {strings?.prompt ?? 'Is this number correct?'}
+      </p>
+      <p className="mt-1 font-body text-body text-text">{full}</p>
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={onEdit} className="rounded-pill border border-border px-3 py-2 text-sm">
+          {strings?.edit ?? 'Edit'}
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={confirmed}
+          className="rounded-pill bg-brand px-3 py-2 text-sm text-white disabled:opacity-60"
+        >
+          {confirmed ? (strings?.confirm ?? 'Confirmed') : (strings?.confirm ?? 'Yes, continue')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function usePhoneConfirmation(localDigits: string, confirmAboveDigits = 9) {
+  const [confirmedDigits, setConfirmedDigits] = useState<string | null>(null);
+  const required = needsKenyanPhoneConfirmation(localDigits, confirmAboveDigits);
+  const confirmed = required && confirmedDigits === localDigits;
+
+  useEffect(() => {
+    if (!required && confirmedDigits !== null) setConfirmedDigits(null);
+  }, [required, confirmedDigits]);
+
+  return {
+    required,
+    confirmed,
+    confirm: () => setConfirmedDigits(localDigits),
+    reset: () => setConfirmedDigits(null),
+    invalidateIfChanged: () => {
+      if (confirmedDigits && confirmedDigits !== localDigits) setConfirmedDigits(null);
+    },
+  };
+}
+
+export function getPhoneErrorMessage(
+  value: string,
+  config: KenyanPhoneLengthConfig = getPhoneConfig(),
+): string | null {
+  const reason = getKenyanPhoneValidationReason(value, config);
+  switch (reason) {
+    case null:
+      return null;
+    case 'empty':
+      return 'Enter a phone number.';
+    case 'invalid_prefix':
+      return 'Phone number must start with 7 or 1.';
+    case 'too_short':
+      return `Phone number is too short. Enter ${config.minLocalDigits} to ${config.maxLocalDigits} digits after +254.`;
+    case 'too_long':
+      return `Phone number is too long. Enter ${config.minLocalDigits} to ${config.maxLocalDigits} digits after +254.`;
+  }
 }

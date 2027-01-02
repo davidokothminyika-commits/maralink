@@ -6,6 +6,7 @@ import { issueTicketsForBooking } from './ticket-service';
 import { createNotification } from './notification-service';
 import { expireStaleBookings } from './booking-service';
 import { lookupPhone } from './user.service';
+import { bookingCutoffAt, boardingDepartureAt } from './departure-time';
 
 export interface ProcessResultInput {
   paymentId: string;
@@ -30,6 +31,27 @@ export async function initiatePayment(
   if (booking.holdExpiresAt <= new Date()) {
     await expireStaleBookings(prisma, { userId });
     throw new AppError(ERROR_CODES.INVALID_STATE, 'Seat hold has expired', 422);
+  }
+
+  // Booking cutoff: refuse new payments for trips past the 15-minute pre-departure cutoff.
+  const legs = await prisma.bookingLeg.findMany({
+    where: { bookingId: booking.id },
+    include: { trip: { select: { departureAt: true } } },
+  });
+  const now = new Date();
+  for (const leg of legs) {
+    const boardingStop = await prisma.tripStop.findFirst({
+      where: { tripId: leg.tripId, locationId: leg.boardingLocationId },
+      select: { scheduledDepartureAt: true },
+    });
+    const dep = boardingDepartureAt(leg.trip, boardingStop);
+    if (now.getTime() >= bookingCutoffAt(dep).getTime()) {
+      throw new AppError(
+        ERROR_CODES.INVALID_STATE,
+        'This trip has already departed or is too close to departure for payment',
+        422,
+      );
+    }
   }
 
   // Only one payment may be pending at a time: reuse an existing pending payment.
@@ -219,6 +241,61 @@ export async function applyProviderResult(
       recipient: booking.userId,
       subject: 'Payment received after seat hold expired',
       body: 'Your payment was received, but the seat hold had expired. Our team will follow up.',
+    });
+    return prisma.payment.findUnique({ where: { id: payment.id } });
+  }
+
+  // Success arrived but trip is past booking cutoff/departed: do not confirm; flag for refund.
+  const confirmLegs = await prisma.bookingLeg.findMany({
+    where: { bookingId: booking.id },
+    include: { trip: { select: { departureAt: true } } },
+  });
+  let departed = false;
+  for (const leg of confirmLegs) {
+    const boardingStop = await prisma.tripStop.findFirst({
+      where: { tripId: leg.tripId, locationId: leg.boardingLocationId },
+      select: { scheduledDepartureAt: true },
+    });
+    if (now.getTime() >= bookingCutoffAt(boardingDepartureAt(leg.trip, boardingStop)).getTime()) {
+      departed = true;
+      break;
+    }
+  }
+  if (departed) {
+    await prisma.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: 'SUCCEEDED',
+        latePayment: true,
+        reconciliationRequired: true,
+        confirmedAt: now,
+        providerReceipt: providerResult.mpesaReceiptNumber,
+        failureReason: 'Payment succeeded after trip departure cutoff; booking not confirmed',
+      },
+    });
+    if (booking.status === 'PENDING_PAYMENT') {
+      await prisma.booking.update({ where: { id: booking.id }, data: { status: 'EXPIRED', expiredAt: now } });
+      await prisma.bookingLeg.updateMany({ where: { bookingId: booking.id }, data: { status: 'EXPIRED' } });
+      await prisma.seatAllocation.updateMany({ where: { bookingId: booking.id, status: 'HELD' }, data: { status: 'EXPIRED', releasedAt: now } });
+    }
+    await prisma.refundRequest.create({
+      data: {
+        paymentId: payment.id,
+        bookingId: booking.id,
+        amount: payment.amount,
+        currency: payment.currency,
+        reason: 'Payment received after trip departure cutoff; booking not confirmed',
+        status: 'REQUESTED',
+      },
+    });
+    await createNotification(prisma, {
+      userId: booking.userId,
+      bookingId: booking.id,
+      type: 'PAYMENT_LATE',
+      channel: 'IN_APP',
+      recipient: booking.userId,
+      subject: 'Payment received after departure',
+      body: 'Your payment was received after the trip departure cutoff. The booking was not confirmed and a refund is being processed.',
     });
     return prisma.payment.findUnique({ where: { id: payment.id } });
   }

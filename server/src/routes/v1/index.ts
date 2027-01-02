@@ -20,6 +20,7 @@ import { createNotificationsRouter, type NotificationsRouterDeps } from './notif
 import { createAdminPaymentsRouter } from './admin-payments';
 import { createBoardingRouter } from './boarding';
 import { createStaffAssignmentsRouter } from './staff-assignments';
+import { createPublicConfigRouter } from './public-config';
 
 export type V1RouterDeps = HealthRouterDeps &
   AuthRouterDeps &
@@ -48,6 +49,7 @@ export type V1RouterDeps = HealthRouterDeps &
 export function createV1Router(deps: V1RouterDeps): Router {
   const router = Router();
   router.use(createHealthRouter(deps));
+  router.use(createPublicConfigRouter());
   router.use('/auth', createAuthRouter(deps));
   router.use('/companies', createCompaniesRouter(deps));
   router.use('/companies', createCompanyDocumentsRouter(deps));

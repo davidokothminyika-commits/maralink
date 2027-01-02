@@ -2,7 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
-import { ERROR_CODES } from '@maralink/shared';
+import { ERROR_CODES, normalizeKenyanPhone } from '@maralink/shared';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { initiatePayment, processCallback, applyProviderResult } from '../../lib/payment-service';
@@ -34,7 +34,27 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
 
   const initiatePaymentSchema = z.object({
     bookingId: z.string().min(1),
-    phone: z.string().trim().min(1).max(32).optional(),
+    phone: z
+      .string()
+      .trim()
+      .min(1)
+      .max(32)
+      .optional()
+      .superRefine((value, ctx) => {
+        if (!value) return;
+        const normalized = normalizeKenyanPhone(value);
+        if (!normalized.e164) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid Kenyan phone number.' });
+          return;
+        }
+        // M-Pesa requires 9 local digits after +254.
+        if (normalized.localDigits.length !== 9) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'M-Pesa payment requires 9 digits after +254. Enter a different paying number.',
+          });
+        }
+      }),
   });
 
   router.post(
@@ -44,6 +64,7 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
     async (req, res, next) => {
       try {
         const body = req.validated.body as z.infer<typeof initiatePaymentSchema>;
+        const normalizedPhone = body.phone ? normalizeKenyanPhone(body.phone).e164 ?? undefined : undefined;
         const payment = await initiatePayment(
           deps.prisma,
           req.auth!.userId,
@@ -52,7 +73,7 @@ export function createPaymentsRouter(deps: PaymentsRouterDeps) {
           deps.paymentProvider.name === 'MOCK'
             ? 'http://localhost/callback'
             : process.env.DARAJA_CALLBACK_URL || '',
-          body.phone,
+          normalizedPhone,
         );
         res.status(201).json({ data: { payment } });
       } catch (e) {

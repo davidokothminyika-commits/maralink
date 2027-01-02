@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
+import { bookingCutoffAt, boardingDepartureAt, nairobiDateString, nairobiDayRange } from './departure-time';
 import type { SessionContext } from './auth.service';
 import { getBookingConfig } from './booking-config';
 
@@ -107,6 +108,8 @@ interface TripWithRelations {
   stops: Array<{
     locationId: string;
     sequence: number;
+    scheduledDepartureAt: Date | null;
+    scheduledArrivalAt: Date | null;
     location?: { id: string; name: string; status: string };
   }>;
 }
@@ -375,6 +378,16 @@ export async function resolveTripSegmentAndFare(
   if (boarding.location?.status !== 'APPROVED' || alighting.location?.status !== 'APPROVED') {
     throw new AppError(ERROR_CODES.INVALID_STATE, 'Stop is not approved for booking', 422);
   }
+
+  const boardingDeparture = boardingDepartureAt(trip, boarding);
+  if (now.getTime() >= bookingCutoffAt(boardingDeparture).getTime()) {
+    throw new AppError(
+      ERROR_CODES.INVALID_STATE,
+      'This trip has already departed or is too close to departure for booking changes',
+      422,
+    );
+  }
+
   const minSequence = Math.min(...stops.map((s) => s.sequence));
   const maxSequence = Math.max(...stops.map((s) => s.sequence));
   const range = resolveJourneyRange(
@@ -459,12 +472,11 @@ export async function searchTrips(
   if (!match) {
     throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Date must use YYYY-MM-DD', 400);
   }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  // Kenya uses UTC+3 all year. Search date is a Kenya local calendar date.
-  const start = new Date(Date.UTC(year, month - 1, day, 0, 0, 0) - 3 * 60 * 60 * 1000);
-  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const todayNairobi = nairobiDateString(now);
+  if (input.date < todayNairobi) {
+    throw new AppError(ERROR_CODES.VALIDATION_ERROR, 'Search date cannot be in the past', 400);
+  }
+  const { start, end } = nairobiDayRange(input.date);
 
   const trips = await db.trip.findMany({
     where: {
@@ -508,6 +520,9 @@ export async function searchTrips(
     ) {
       continue;
     }
+
+    const boardingDeparture = boardingDepartureAt(trip, boarding);
+    if (now.getTime() >= bookingCutoffAt(boardingDeparture).getTime()) continue;
 
     const fare = await db.fare.findFirst({
       where: {

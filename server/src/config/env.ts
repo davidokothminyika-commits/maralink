@@ -38,6 +38,15 @@ const envSchema = z.object({
   // S4: when on, a different person must approve changes they did not make.
   // When off (default), self-approval is allowed but requires reason and is audited.
   TWO_PERSON_APPROVAL: z.enum(['on', 'off']).default('off'),
+  // Configurable Kenyan phone local-digit limits (after +254). Default 9-12.
+  PHONE_MIN_LOCAL_DIGITS: z.coerce.number().int().min(7).max(15).default(9),
+  PHONE_MAX_LOCAL_DIGITS: z.coerce.number().int().min(7).max(15).default(12),
+});
+
+const envSchemaChecked = envSchema.superRefine((v, ctx) => {
+  if (v.PHONE_MIN_LOCAL_DIGITS > v.PHONE_MAX_LOCAL_DIGITS) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['PHONE_MIN_LOCAL_DIGITS'], message: 'PHONE_MIN_LOCAL_DIGITS must be <= PHONE_MAX_LOCAL_DIGITS' });
+  }
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -47,7 +56,7 @@ export type Env = z.infer<typeof envSchema>;
  * values are never included so secrets cannot leak into logs.
  */
 export function parseEnv(raw: NodeJS.ProcessEnv): Env {
-  const result = envSchema.safeParse(raw);
+  const result = envSchemaChecked.safeParse(raw);
   if (!result.success) {
     const variables = result.error.issues
       .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)

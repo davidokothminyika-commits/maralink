@@ -1,5 +1,5 @@
 ﻿import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './auth';
+import { AuthProvider, useAuth } from './auth';
 import Layout from './Layout';
 import LoginPage from './pages/LoginPage';
 import TotpSetupPage from './pages/TotpSetupPage';
@@ -15,6 +15,13 @@ import TripsPage from './pages/TripsPage';
 import StaffPage from './pages/StaffPage';
 import NotFoundPage from './pages/NotFoundPage';
 
+function RequireAuth({ children }: { children: JSX.Element }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="p-4 text-sm text-muted">Loading...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  return children;
+}
+
 export default function App() {
   return (
     <AuthProvider>
@@ -23,17 +30,17 @@ export default function App() {
           <Route element={<Layout />}>
             <Route path="/" element={<Navigate to="/admin/users" replace />} />
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/totp/setup" element={<TotpSetupPage />} />
-            <Route path="/admin/users" element={<AdminUsersPage />} />
-            <Route path="/companies" element={<CompaniesPage />} />
-            <Route path="/documents" element={<DocumentsPage />} />
-            <Route path="/locations" element={<LocationsPage />} />
-            <Route path="/routes" element={<RoutesPage />} />
-            <Route path="/fares" element={<FaresPage />} />
-            <Route path="/vehicles" element={<VehiclesPage />} />
-            <Route path="/trips" element={<TripsPage />} />
-            <Route path="/staff" element={<StaffPage />} />
-            <Route path="/reconciliation" element={<ReconciliationPage />} />
+            <Route path="/totp/setup" element={<RequireAuth><TotpSetupPage /></RequireAuth>} />
+            <Route path="/admin/users" element={<RequireAuth><AdminUsersPage /></RequireAuth>} />
+            <Route path="/companies" element={<RequireAuth><CompaniesPage /></RequireAuth>} />
+            <Route path="/documents" element={<RequireAuth><DocumentsPage /></RequireAuth>} />
+            <Route path="/locations" element={<RequireAuth><LocationsPage /></RequireAuth>} />
+            <Route path="/routes" element={<RequireAuth><RoutesPage /></RequireAuth>} />
+            <Route path="/fares" element={<RequireAuth><FaresPage /></RequireAuth>} />
+            <Route path="/vehicles" element={<RequireAuth><VehiclesPage /></RequireAuth>} />
+            <Route path="/trips" element={<RequireAuth><TripsPage /></RequireAuth>} />
+            <Route path="/staff" element={<RequireAuth><StaffPage /></RequireAuth>} />
+            <Route path="/reconciliation" element={<RequireAuth><ReconciliationPage /></RequireAuth>} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

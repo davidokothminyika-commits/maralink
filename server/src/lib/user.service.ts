@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { normalizeKenyanPhone } from '@maralink/shared';
+import { getPhoneConfig } from './phone-config';
 import { prisma } from './prisma';
 import type { OtpVerificationOutcome } from './otp-provider';
 import type { Prisma } from '@prisma/client';
@@ -36,7 +37,7 @@ export function normalizePhone(raw: string): NormalizePhoneResult {
   }
 
   // Prefer Kenyan normalization (handles 07/01, 254, +254, doubled-zero cases).
-  const kenyan = normalizeKenyanPhone(cleaned);
+  const kenyan = normalizeKenyanPhone(cleaned, getPhoneConfig());
   if (kenyan.e164) {
     return { normalized: kenyan.e164, isE164: true };
   }

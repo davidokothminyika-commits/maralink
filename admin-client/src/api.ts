@@ -27,7 +27,10 @@ export function clearAuth() {
 
 function redirectToLogin() {
   clearAuth();
-  if (typeof window !== 'undefined') window.location.href = '/login';
+  // Avoid hard reload loops; AuthProvider/route guard handles navigation.
+  if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+    window.location.replace('/login');
+  }
 }
 
 let refreshPromise: Promise<string | null> | null = null;

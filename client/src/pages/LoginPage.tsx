@@ -1,13 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { normalizeKenyanPhone } from '@maralink/shared';
+import { getKenyanPhoneValidationReason, normalizeKenyanPhone } from '@maralink/shared';
 import { useAuth } from '../auth';
 import { api } from '../api';
 import { defaultWorkspace, homePathForUser } from '../access';
-import { PhoneField } from '../components/PhoneInput';
-
-const PHONE_ERROR = 'Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya';
+import { PhoneField, PhoneConfirmPrompt, getPhoneErrorMessage, usePhoneConfirmation } from '../components/PhoneInput';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -20,13 +18,27 @@ export default function LoginPage() {
   const [msg, setMsg] = useState('');
   const [ok, setOk] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
+  const phoneConfirm = usePhoneConfirmation(phone);
 
   const normalizedPhone = normalizeKenyanPhone(phone).e164;
+  const canSubmitPhone = !!normalizedPhone && (!phoneConfirm.required || phoneConfirm.confirmed);
+
+  function validatePhone(): string | null {
+    const err = getPhoneErrorMessage(phone);
+    if (err) return err;
+    if (getKenyanPhoneValidationReason(phone) !== null) return err;
+    return null;
+  }
 
   async function requestOtp() {
+    const validationError = validatePhone();
     const e164 = normalizeKenyanPhone(phone).e164;
-    if (!e164) {
-      setPhoneError(PHONE_ERROR);
+    if (validationError || !e164) {
+      setPhoneError(validationError ?? 'Enter a valid Kenyan phone number.');
+      return;
+    }
+    if (phoneConfirm.required && !phoneConfirm.confirmed) {
+      setPhoneError('Please confirm the phone number before continuing.');
       return;
     }
     setLoading(true);
@@ -54,9 +66,15 @@ export default function LoginPage() {
   }
 
   async function doLogin() {
+    const validationError = validatePhone();
     const e164 = normalizeKenyanPhone(phone).e164;
-    if (!e164) {
-      setPhoneError(PHONE_ERROR);
+    if (validationError || !e164) {
+      setPhoneError(validationError ?? 'Enter a valid Kenyan phone number.');
+      setStep('request');
+      return;
+    }
+    if (phoneConfirm.required && !phoneConfirm.confirmed) {
+      setPhoneError('Please confirm the phone number before continuing.');
       setStep('request');
       return;
     }
@@ -91,9 +109,19 @@ export default function LoginPage() {
             required
             autoComplete="tel"
           />
+          <PhoneConfirmPrompt
+            localDigits={phone}
+            confirmed={phoneConfirm.confirmed}
+            onEdit={() => {
+              phoneConfirm.reset();
+              const el = document.getElementById('login-phone') as HTMLInputElement | null;
+              el?.focus();
+            }}
+            onConfirm={phoneConfirm.confirm}
+          />
           <button
             onClick={requestOtp}
-            disabled={loading || !normalizedPhone}
+            disabled={loading || !canSubmitPhone}
             className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50"
           >
             {loading ? 'Sending...' : 'Request OTP'}

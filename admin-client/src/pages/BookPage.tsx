@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Calendar, Plus, RefreshCw, Users } from 'lucide-react';
-import { normalizeKenyanPhone } from '@maralink/shared';
+import { normalizeKenyanPhone, getKenyanPhoneValidationReason, needsKenyanPhoneConfirmation } from '@maralink/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { dateInputValue, formatDateTime, formatMoney } from '../format';
@@ -10,7 +10,7 @@ import HoldCountdown from '../HoldCountdown';
 import { useLocale, t } from '../i18n';
 import SeatMap, { normalizeLayoutSeats } from '../SeatMap';
 import ProgressSteps from '../ProgressSteps';
-import { PhoneInput } from '../components/PhoneInput';
+import { PhoneInput, PhoneConfirmPrompt } from '../components/PhoneInput';
 
 type LegKind = 'outbound' | 'return' | 'connection';
 
@@ -80,6 +80,7 @@ export default function BookPage() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const submittingRef = useRef(false);
+  const [confirmedPhones, setConfirmedPhones] = useState<Record<number, string>>({});
   const idempotencyKeyRef = useRef(makeIdempotencyKey());
   const [bookingResponse, setBookingResponse] = useState<any | null>(null);
   const bookingResult = bookingResponse?.booking ?? null;
@@ -291,11 +292,16 @@ export default function BookPage() {
         const fullName = p.fullName.trim();
         const rawPhone = p.phone.trim();
         if (!rawPhone) return { fullName };
+        const reason = getKenyanPhoneValidationReason(rawPhone);
         const normalized = normalizeKenyanPhone(rawPhone);
-        if (!normalized.e164) {
-          throw new Error(
-            `${t(locale, 'book.passenger.phone', { n: index + 1 })}: Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya`,
-          );
+        if (reason || !normalized.e164) {
+          const msg = reason === 'too_short' || reason === 'too_long'
+            ? 'Phone number must have 9 to 12 digits after +254.'
+            : (locale === 'sw' ? 'Weka nambari sahihi ya simu ya Kenya.' : 'Enter a valid Kenyan phone number.');
+          throw new Error(`${t(locale, 'book.passenger.phone', { n: index + 1 })}: ${msg}`);
+        }
+        if (needsKenyanPhoneConfirmation(normalized.localDigits) && confirmedPhones[index] !== normalized.localDigits) {
+          throw new Error(`${t(locale, 'book.passenger.phone', { n: index + 1 })}: ${locale === 'sw' ? 'Tafadhali thibitisha nambari ya simu kabla ya kuendelea.' : 'Please confirm the phone number before continuing.'}`);
         }
         return { fullName, phone: normalized.e164 };
       });
@@ -781,11 +787,19 @@ export default function BookPage() {
                   id={`passenger-phone-${index}`}
                   value={passenger.phone}
                   disabled={!!bookingResult}
-                  onChange={(value) =>
-                    setPassengers((prev) =>
-                      prev.map((p, i) => (i === index ? { ...p, phone: value } : p)),
-                    )
-                  }
+                  onChange={(value) => {
+                    setPassengers((prev) => prev.map((p, i) => (i === index ? { ...p, phone: value } : p)));
+                    setConfirmedPhones((prev) => ({ ...prev, [index]: '' }));
+                  }}
+                />
+                <PhoneConfirmPrompt
+                  localDigits={passenger.phone}
+                  confirmed={confirmedPhones[index] === passenger.phone && needsKenyanPhoneConfirmation(passenger.phone)}
+                  onEdit={() => {
+                    setConfirmedPhones((prev) => ({ ...prev, [index]: '' }));
+                    document.getElementById(`passenger-phone-${index}`)?.focus();
+                  }}
+                  onConfirm={() => setConfirmedPhones((prev) => ({ ...prev, [index]: passenger.phone }))}
                 />
               </div>
             </div>

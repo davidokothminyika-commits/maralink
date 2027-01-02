@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { normalizeKenyanPhone } from '@maralink/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { PhoneField } from '../components/PhoneInput';
+import { PhoneField, PhoneConfirmPrompt, getPhoneErrorMessage, usePhoneConfirmation } from '../components/PhoneInput';
 
 type TripOption = {
   id: string;
@@ -20,6 +20,7 @@ export default function StaffPage() {
   const companyId = (user as any)?.companyId ?? '';
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
+  const phoneConfirm = usePhoneConfirmation(phone);
   const [role, setRole] = useState('BOARDING');
   const [selectedTripId, setSelectedTripId] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -62,9 +63,14 @@ export default function StaffPage() {
   async function addStaff() {
     setError('');
     setMsg('');
+    const validationError = getPhoneErrorMessage(phone);
     const e164 = normalizeKenyanPhone(phone).e164;
-    if (!e164) {
-      setPhoneError('Enter a valid Kenyan phone number / Weka nambari sahihi ya simu ya Kenya');
+    if (validationError || !e164) {
+      setPhoneError(validationError ?? 'Enter a valid Kenyan phone number.');
+      return;
+    }
+    if (phoneConfirm.required && !phoneConfirm.confirmed) {
+      setPhoneError('Please confirm the phone number before continuing.');
       return;
     }
     setPhoneError('');
@@ -150,6 +156,12 @@ export default function StaffPage() {
           }}
           error={phoneError}
           required
+        />
+        <PhoneConfirmPrompt
+          localDigits={phone}
+          confirmed={phoneConfirm.confirmed}
+          onEdit={() => { phoneConfirm.reset(); document.getElementById('staff-phone')?.focus(); }}
+          onConfirm={phoneConfirm.confirm}
         />
         <label className="block text-sm">
           Role

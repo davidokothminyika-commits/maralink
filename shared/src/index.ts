@@ -9,10 +9,19 @@ export type { HealthResponse, ReadinessResponse } from './health';
 export {
   KENYA_DIAL_CODE,
   KENYA_LOCAL_DIGITS,
+  KENYA_PHONE_MIN_LOCAL_DIGITS,
+  KENYA_PHONE_MAX_LOCAL_DIGITS,
+  KENYA_PHONE_CONFIRM_ABOVE_DIGITS,
+  DEFAULT_KENYA_PHONE_LENGTH,
   cleanPhoneInput,
   extractKenyanLocalDigits,
   isValidKenyanLocalDigits,
   normalizeKenyanPhone,
+  getKenyanPhoneValidationReason,
+  needsKenyanPhoneConfirmation,
+  formatKenyanLocalDigitsForDisplay,
+  formatKenyanPhoneForDisplay,
   toKenyanPhoneInputValue,
   formatKenyanPhoneDisplay,
 } from './phone';
+export type { KenyanPhoneLengthConfig, KenyanPhoneValidationReason } from './phone';

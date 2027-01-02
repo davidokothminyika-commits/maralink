@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES, normalizeKenyanPhone } from '@maralink/shared';
+import { getPhoneConfig } from '../../lib/phone-config';
 import { validate } from '../../middleware/validate';
 import { createAuthMiddleware } from '../../middleware/auth';
 import { requirePermission, requireAnyPermission } from '../../middleware/authorization';
@@ -43,11 +44,12 @@ const optionalKenyanPhoneSchema = z
   .optional()
   .transform((value, ctx) => {
     if (!value) return undefined;
-    const { e164 } = normalizeKenyanPhone(value);
+    const config = getPhoneConfig();
+    const { e164 } = normalizeKenyanPhone(value, config);
     if (!e164) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: 'Enter a valid Kenyan phone number (07..., 01..., or +254...)',
+        message: `Enter a valid Kenyan phone number (${config.minLocalDigits}-${config.maxLocalDigits} digits after +254, starting with 7 or 1)`,
       });
       return z.NEVER;
     }

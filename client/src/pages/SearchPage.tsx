@@ -13,6 +13,13 @@ export default function SearchPage() {
   const nav = useNavigate();
   const { locale } = useLocale();
   const { user } = useAuth();
+  const nairobiToday = (() => {
+    const shifted = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    const y = shifted.getUTCFullYear();
+    const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(shifted.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const [locations, setLocations] = useState<Array<{ id: string; name: string }>>([]);
@@ -307,10 +314,11 @@ export default function SearchPage() {
                 <input
                   id="search-date"
                   type="date"
+                  min={nairobiToday}
                   aria-label={t(locale, 'search.date')}
                   className="w-full border-0 bg-transparent p-0 font-label text-label text-text focus:ring-0"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
+                  value={date < nairobiToday ? nairobiToday : date}
+                  onChange={(e) => setDate(e.target.value < nairobiToday ? nairobiToday : e.target.value)}
                 />
               </div>
             </label>
