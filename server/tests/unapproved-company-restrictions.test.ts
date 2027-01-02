@@ -76,6 +76,11 @@ describe('unapproved company work restrictions', () => {
         'BOARDING',
         company.id,
       );
+      const admin = await tokenFor(
+        `+25471140${status === 'DRAFT' ? '01' : status === 'SUSPENDED' ? '02' : '03'}`,
+        'ADMINISTRATOR',
+        company.id,
+      );
       await assignStaff(opAdmin.userId, company.id, 'OPERATIONS');
       await assignStaff(opStaff.userId, company.id, 'BOARDING');
       await assignStaff(boarding.userId, company.id, 'BOARDING');
@@ -185,7 +190,8 @@ describe('unapproved company work restrictions', () => {
           req: () =>
             request(app)
               .post(`/api/v1/companies/${company.id}/staff-assignments`)
-              .set('Authorization', `Bearer ${opAdmin.token}`)
+              // S4: staff management is ADMINISTRATOR (not OPERATIONS).
+              .set('Authorization', `Bearer ${admin.token}`)
               .send({ phone: '+254700009999', role: 'BOARDING' }),
         },
         {

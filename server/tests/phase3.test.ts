@@ -126,7 +126,8 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
     const id = requested.body.data.id;
     const approve = await request(testApp())
       .post(`/api/v1/locations/${id}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     expect(approve.status).toBe(200);
     expect(approve.body.data.status).toBe('APPROVED');
   });
@@ -216,10 +217,12 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     const appr = await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     expect(appr.status).toBe(200);
     expect(appr.body.data.status).toBe('APPROVED');
   });
@@ -245,10 +248,12 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     const appr = await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     expect(appr.status).toBe(200);
   });
 
@@ -277,10 +282,12 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const vehicles = await request(testApp())
       .get(`/api/v1/companies/${op1CompanyId}/vehicles`)
@@ -448,10 +455,12 @@ describe('Phase 3 — locations, fleet, routes, trips, fares', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     const rej = await request(testApp())
       .post(`/api/v1/fares/${fareId}/reject`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     expect(rej.status).toBe(200);
     expect(rej.body.data.status).toBe('REJECTED');
   });

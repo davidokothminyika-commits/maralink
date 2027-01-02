@@ -10,8 +10,8 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     async list(ctx: SessionContext, status?: string) {
       const where: any = {};
       if (status) where.status = status;
-      // Only Maralink admins can see non-approved locations. Everyone else sees approved locations.
-      if (ctx.role !== 'ADMINISTRATOR') {
+      // S4: OPERATIONS manages/approves locations (and ADMINISTRATOR may view). Others see approved only.
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS') {
         where.status = 'APPROVED';
       }
       return deps.prisma.location.findMany({ where, orderBy: { name: 'asc' } });
@@ -19,7 +19,7 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     async get(ctx: SessionContext, id: string) {
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
-      if (ctx.role !== 'ADMINISTRATOR' && loc.status !== 'APPROVED') {
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS' && loc.status !== 'APPROVED') {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
       }
       return loc;

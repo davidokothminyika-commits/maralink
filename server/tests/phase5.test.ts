@@ -8,11 +8,10 @@ import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
 import { MockPaymentProvider } from '../src/lib/payment-provider';
-import { createAuthService } from '../src/lib/auth.service';
-import { createSessionService } from '../src/lib/session-service';
 import { seedRolesAndPermissions } from '../src/lib/seed-roles';
 import { seedInitialLocations } from '../src/lib/seed-locations';
 import { clearMockPaymentResults } from '../src/lib/payment-provider';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('phase5-test-auth-secret-not-for-production-32b!', 'utf-8');
@@ -34,14 +33,13 @@ async function createFixtures() {
     update: { status: 'ACTIVE' },
     create: { phone: '+254799000099', status: 'ACTIVE' },
   });
-  const sessionService = createSessionService(prisma);
-  const authService = createAuthService(sessionService);
   const token = (
-    await authService.issueCredentialsForPhone(
-      { userId: user.id, phone: user.phone!, code: 'test' },
-      { role: 'USER', permissions: [] },
-      TEST_AUTH_SECRET,
-    )
+    await loginAsRole({
+      userId: user.id,
+      phone: user.phone!,
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    })
   ).accessToken;
 
   const otherUser = await prisma.user.upsert({
@@ -50,18 +48,19 @@ async function createFixtures() {
     create: { phone: '+254799000098', status: 'ACTIVE' },
   });
   const otherToken = (
-    await authService.issueCredentialsForPhone(
-      { userId: otherUser.id, phone: otherUser.phone!, code: 'test' },
-      { role: 'USER', permissions: [] },
-      TEST_AUTH_SECRET,
-    )
+    await loginAsRole({
+      userId: otherUser.id,
+      phone: otherUser.phone!,
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    })
   ).accessToken;
 
   let company = await prisma.company.findFirst({ where: { isMaralink: true } });
   if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
   else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', isMaralink: true } });
-  const adminRole = await prisma.role.findUnique({ where: { name: 'OPERATIONS' } });
-  if (!adminRole) throw new Error('OPERATIONS role missing');
+  const boardingRole = await prisma.role.findUnique({ where: { name: 'BOARDING' } });
+  if (!boardingRole) throw new Error('BOARDING role missing');
   const adminUser = await prisma.user.upsert({
     where: { phone: '+254799000097' },
     update: { status: 'ACTIVE' },
@@ -69,16 +68,18 @@ async function createFixtures() {
   });
   await prisma.staffAssignment
     .create({
-      data: { userId: adminUser.id, companyId: company.id, roleId: adminRole.id, active: true },
+      data: { userId: adminUser.id, companyId: company.id, roleId: boardingRole.id, active: true },
     })
     .catch(() => undefined);
+  // S4: ticket verification requires ticket:verify (BOARDING). Name kept as adminToken for minimal churn.
   const adminToken = (
-    await authService.issueCredentialsForPhone(
-      { userId: adminUser.id, phone: adminUser.phone!, code: 'test', companyId: company.id },
-      { role: 'OPERATIONS', permissions: [] },
-      TEST_AUTH_SECRET,
-      { accessTokenLifetime: '15m' },
-    )
+    await loginAsRole({
+      userId: adminUser.id,
+      phone: adminUser.phone!,
+      role: 'BOARDING',
+      authSecret: TEST_AUTH_SECRET,
+      companyId: company.id,
+    })
   ).accessToken;
   const seats = [
     { id: 's1', label: '1A' },

@@ -112,6 +112,32 @@ export async function loginAdminWithRecoveryCode(
   await page.getByRole('button', { name: 'Login' }).click();
 }
 
+/** Programmatic TOTP setup via API (avoids flaky UI setup screen). Returns the secret. */
+export async function setupTotpViaApi(page: Page, phone: string): Promise<string> {
+  await clearOtpRateLimits();
+  // S4: admin-app roles must use admin auth login endpoint.
+  await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone } });
+  const code = await fetchDevCode(page, phone);
+  const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone, code } });
+  const loginBody = await loginRes.json();
+  const accessToken = loginBody?.data?.accessToken as string;
+  expect(accessToken).toBeTruthy();
+
+  const setupRes = await page.request.post('/api/v1/admin/auth/totp/setup', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const setupBody = await setupRes.json();
+  const secret = setupBody?.data?.secret as string;
+  expect(secret).toBeTruthy();
+
+  const confirmRes = await page.request.post('/api/v1/admin/auth/totp/confirm', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: { code: generateTotp(secret) },
+  });
+  expect(confirmRes.ok()).toBeTruthy();
+  return secret;
+}
+
 export async function logout(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Logout' }).click();
   await expect(page).toHaveURL(/\/login$/);

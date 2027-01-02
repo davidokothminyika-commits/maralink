@@ -128,7 +128,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
      *
      * Only ADMINISTRATOR can perform this action.
      */
-    async startDocumentReview(ctx: SessionContext, companyId: string, documentId: string) {
+    async startDocumentReview(ctx: SessionContext, companyId: string, documentId: string, reason?: string) {
       this.assertMaralinkAdmin(ctx);
 
       const document = await deps.prisma.companyDocument.findUnique({
@@ -147,10 +147,11 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         );
       }
 
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId,
         forbiddenActorIds: [document.uploadedByUserId],
         actionLabel: 'review',
+        reason,
       });
 
       const updated = await deps.prisma.companyDocument.update({
@@ -166,7 +167,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         resourceType: 'CompanyDocument',
         resourceId: documentId,
         companyId,
-        summary: `Started review of document ${documentId} for company ${companyId}`,
+        summary: `Started review of document ${documentId} for company ${companyId}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
       });
 
       return updated;
@@ -182,6 +183,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       companyId: string,
       documentId: string,
       notes?: string,
+      reason?: string,
     ) {
       this.assertMaralinkAdmin(ctx);
 
@@ -201,10 +203,11 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         );
       }
 
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId,
         forbiddenActorIds: [document.uploadedByUserId],
         actionLabel: 'approve',
+        reason,
       });
 
       const updated = await deps.prisma.companyDocument.update({
@@ -225,7 +228,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         resourceType: 'CompanyDocument',
         resourceId: documentId,
         companyId,
-        summary: `Verified document ${documentId} for company ${companyId}`,
+        summary: `Verified document ${documentId} for company ${companyId}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
       });
 
       return updated;
@@ -241,6 +244,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
       companyId: string,
       documentId: string,
       notes?: string,
+      reason?: string,
     ) {
       this.assertMaralinkAdmin(ctx);
 
@@ -260,10 +264,11 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         );
       }
 
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId,
         forbiddenActorIds: [document.uploadedByUserId],
         actionLabel: 'reject',
+        reason,
       });
 
       const updated = await deps.prisma.companyDocument.update({
@@ -284,7 +289,7 @@ export function createCompanyDocumentService(deps: CompanyDocumentServiceDeps) {
         resourceType: 'CompanyDocument',
         resourceId: documentId,
         companyId,
-        summary: `Rejected document ${documentId} for company ${companyId}`,
+        summary: `Rejected document ${documentId} for company ${companyId}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
       });
 
       return updated;

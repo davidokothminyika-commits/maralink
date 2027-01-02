@@ -140,7 +140,8 @@ export function canSeeTrips(user: AppUser | null | undefined): boolean {
 }
 
 export function canSeeStaff(user: AppUser | null | undefined): boolean {
-  return !isUnapprovedOperator(user) && hasAnyPermission(user, ['staff:read', 'staff:write']);
+  // S4: ADMINISTRATOR manages staff; OPERATIONS manages trip assignments (shown on staff page).
+  return !isUnapprovedOperator(user) && hasAnyPermission(user, ['staff:read', 'staff:write', 'trip:assign']);
 }
 
 export function canSeeBoarding(user: AppUser | null | undefined): boolean {

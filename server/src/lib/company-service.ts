@@ -225,7 +225,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
      *
      * Only ADMINISTRATOR can perform this action.
      */
-    async startReview(ctx: SessionContext, companyId: string) {
+    async startReview(ctx: SessionContext, companyId: string, reason?: string) {
       this.assertMaralinkAdmin(ctx);
 
       const company = await deps.prisma.company.findUnique({
@@ -244,16 +244,17 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         );
       }
 
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: company.id,
         createdByUserId: company.createdByUserId,
         submittedByUserId: company.submittedByUserId,
         actionLabel: 'review',
+        reason,
       });
 
       const updated = await deps.prisma.company.update({
         where: { id: companyId },
-        data: { status: 'UNDER_REVIEW', reviewedByUserId: ctx.userId, reviewedAt: new Date() },
+        data: { status: 'UNDER_REVIEW', reviewedByUserId: ctx.userId, reviewedAt: new Date(), decisionReason: reason ?? null },
       });
       await deps.prisma.auditLog.create({
         data: {
@@ -264,7 +265,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
           resourceType: 'Company',
           resourceId: companyId,
           companyId,
-          summary: `Started review of company ${companyId}`,
+          summary: `Started review of company ${companyId}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
@@ -294,11 +295,12 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         );
       }
 
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: company.id,
         createdByUserId: company.createdByUserId,
         submittedByUserId: company.submittedByUserId,
         actionLabel: 'approve',
+        reason,
       });
 
       const updated = await deps.prisma.company.update({
@@ -319,7 +321,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
           resourceType: 'Company',
           resourceId: companyId,
           companyId,
-          summary: `Approved company ${companyId}`,
+          summary: `Approved company ${companyId}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
@@ -349,11 +351,12 @@ export function createCompanyService(deps: CompanyServiceDeps) {
         );
       }
 
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: company.id,
         createdByUserId: company.createdByUserId,
         submittedByUserId: company.submittedByUserId,
         actionLabel: 'reject',
+        reason,
       });
 
       const updated = await deps.prisma.company.update({
@@ -374,7 +377,7 @@ export function createCompanyService(deps: CompanyServiceDeps) {
           resourceType: 'Company',
           resourceId: companyId,
           companyId,
-          summary: `Rejected company ${companyId}`,
+          summary: `Rejected company ${companyId}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;

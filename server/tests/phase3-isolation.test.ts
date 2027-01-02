@@ -354,10 +354,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const fareRes = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/fares`)
@@ -369,10 +371,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const v = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
@@ -478,10 +482,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const fareRes = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/fares`)
@@ -493,10 +499,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const v = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/vehicles`)

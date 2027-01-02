@@ -96,7 +96,8 @@ export function createFareService(deps: { prisma: PrismaClient }) {
       });
     },
     async listAllFares(ctx: SessionContext) {
-      if (ctx.role !== 'ADMINISTRATOR')
+      // S4: OPERATIONS owns fare approval/review queue; ADMINISTRATOR may view.
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       return deps.prisma.fare.findMany({
         orderBy: { createdAt: 'desc' },

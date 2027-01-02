@@ -192,13 +192,15 @@ export function createCompaniesRouter(deps: CompaniesRouterDeps) {
     '/:id/review',
     authMiddleware,
     requirePermission('system:write'),
+    validate({ body: decisionSchema }),
     async (req, res, next) => {
       try {
         const id = req.params.id;
         if (!id) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Company not found', 404));
         }
-        const company = await companyService.startReview(req.auth!, id);
+        const body = (req.validated?.body ?? {}) as { reason?: string } | undefined;
+        const company = await companyService.startReview(req.auth!, id, body?.reason);
         return res.json({ data: company });
       } catch (error) {
         next(error);
