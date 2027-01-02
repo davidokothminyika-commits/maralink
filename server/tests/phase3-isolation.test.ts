@@ -4,8 +4,7 @@ import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createAuthService } from '../src/lib/auth.service';
-import { createSessionService } from '../src/lib/session-service';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -25,10 +24,8 @@ describe('Phase 3 — tenant isolation', () => {
 
   let op1Token: string;
   let op2Token: string;
-  let adminToken: string;
   let op1UserId: string;
   let op2UserId: string;
-  let adminUserId: string;
   let op1CompanyId: string;
   let op2CompanyId: string;
 
@@ -54,7 +51,7 @@ describe('Phase 3 — tenant isolation', () => {
     for (const [phone, setter] of [
       [OP1_PHONE, (u: { id: string }) => (op1UserId = u.id)],
       [OP2_PHONE, (u: { id: string }) => (op2UserId = u.id)],
-      [ADMIN_PHONE, (u: { id: string }) => (adminUserId = u.id)],
+      [ADMIN_PHONE, (_u: { id: string }) => { void _u; }],
     ] as Array<[string, (u: { id: string }) => void]>) {
       const u = await prisma.user.upsert({
         where: { phone },
@@ -70,50 +67,27 @@ describe('Phase 3 — tenant isolation', () => {
       setter(u);
     }
 
-    const sessionService = createSessionService(prisma);
-    const authService = createAuthService(sessionService);
-
-    const c1 = await authService.issueCredentialsForPhone(
-      { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
-    op1Token = c1.accessToken;
-    const c2 = await authService.issueCredentialsForPhone(
-      { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
-      { role: 'OPERATOR_ADMIN', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
-    op2Token = c2.accessToken;
-    const ca = await authService.issueCredentialsForPhone(
-      { userId: adminUserId, phone: ADMIN_PHONE, code: 'test', requestId: undefined },
-      { role: 'MARALINK_ADMIN', permissions: [] },
-      TEST_AUTH_SECRET,
-    );
-    adminToken = ca.accessToken;
+    op1Token = (
+      await loginAsRole({ userId: op1UserId, phone: OP1_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET })
+    ).accessToken;
+    op2Token = (
+      await loginAsRole({ userId: op2UserId, phone: OP2_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET })
+    ).accessToken;
 
     // Single-company mode: use Maralink company as op1; hidden company as op2.
     const { ensureMaralinkCompany, ensureStaffAssignment } = await import('./test-database');
     const maralink = await ensureMaralinkCompany(prisma, { status: 'APPROVED' });
     op1CompanyId = maralink.id;
-    await ensureStaffAssignment(prisma, { userId: op1UserId, companyId: op1CompanyId, roleName: 'OPERATOR_ADMIN' });
+    await ensureStaffAssignment(prisma, { userId: op1UserId, companyId: op1CompanyId, roleName: 'OPERATIONS' });
     op1Token = (
-      await authService.issueCredentialsForPhone(
-        { userId: op1UserId, phone: OP1_PHONE, code: 'test', requestId: undefined },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
-        TEST_AUTH_SECRET,
-      )
+      await loginAsRole({ userId: op1UserId, phone: OP1_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET, companyId: op1CompanyId })
     ).accessToken;
 
     const hidden = await prisma.company.create({ data: { name: 'Iso Op2 Hidden', isMaralink: false, status: 'APPROVED' } });
     op2CompanyId = hidden.id;
-    await ensureStaffAssignment(prisma, { userId: op2UserId, companyId: op2CompanyId, roleName: 'OPERATOR_ADMIN' });
+    await ensureStaffAssignment(prisma, { userId: op2UserId, companyId: op2CompanyId, roleName: 'OPERATIONS' });
     op2Token = (
-      await authService.issueCredentialsForPhone(
-        { userId: op2UserId, phone: OP2_PHONE, code: 'test', requestId: undefined },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
-        TEST_AUTH_SECRET,
-      )
+      await loginAsRole({ userId: op2UserId, phone: OP2_PHONE, role: 'OPERATIONS', authSecret: TEST_AUTH_SECRET, companyId: op2CompanyId })
     ).accessToken;
   });
 
@@ -380,10 +354,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const fareRes = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/fares`)
@@ -395,10 +371,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const v = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
@@ -504,10 +482,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const fareRes = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/fares`)
@@ -519,10 +499,12 @@ describe('Phase 3 — tenant isolation', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
     await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test self-approval reason' });
 
     const v = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
@@ -572,28 +554,49 @@ describe('Phase 3 — tenant isolation', () => {
     expect(res.status).toBe(403);
   });
 
-  it('operator cannot create a location directly (admin only)', async () => {
+  it('user cannot create a location directly (location:manage required, S4)', async () => {
+    const noPerm = await prisma.user.upsert({
+      where: { phone: '+254700009901' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254700009901', status: 'ACTIVE' },
+    });
+    const noPermLogin = await loginAsRole({
+      userId: noPerm.id,
+      phone: '+254700009901',
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    });
     const res = await request(testApp())
       .post('/api/v1/locations')
-      .set('Authorization', `Bearer ${op1Token}`)
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`)
       .send({ name: 'IsoDirect' });
     expect(res.status).toBe(403);
   });
 
-  it('operator cannot approve a location (admin only)', async () => {
-    // admin creates a pending location via request? Use admin create then operator tries approve on a pending one.
+  it('user cannot approve a location (location:manage required, S4)', async () => {
     const created = await request(testApp())
       .post('/api/v1/locations/request')
       .set('Authorization', `Bearer ${op1Token}`)
       .send({ name: 'IsoPending', companyId: op1CompanyId });
     const locId = created.body.data.id;
+    const noPerm = await prisma.user.upsert({
+      where: { phone: '+254700009902' },
+      update: { status: 'ACTIVE' },
+      create: { phone: '+254700009902', status: 'ACTIVE' },
+    });
+    const noPermLogin = await loginAsRole({
+      userId: noPerm.id,
+      phone: '+254700009902',
+      role: 'USER',
+      authSecret: TEST_AUTH_SECRET,
+    });
     const res = await request(testApp())
       .post(`/api/v1/locations/${locId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(res.status).toBe(403);
   });
 
-  it('operator cannot approve/reject a route (admin only)', async () => {
+  it('user cannot approve/reject a route (route:approve required, S4)', async () => {
     const locations = await request(testApp())
       .get('/api/v1/locations')
       .set('Authorization', `Bearer ${op1Token}`);
@@ -615,21 +618,24 @@ describe('Phase 3 — tenant isolation', () => {
       .post(`/api/v1/routes/${routeId}/submit`)
       .set('Authorization', `Bearer ${op1Token}`);
 
+    const noPerm = await prisma.user.upsert({ where: { phone: '+254700009903' }, update: { status: 'ACTIVE' }, create: { phone: '+254700009903', status: 'ACTIVE' } });
+    const noPermLogin = await loginAsRole({ userId: noPerm.id, phone: '+254700009903', role: 'USER', authSecret: TEST_AUTH_SECRET });
+
     const reviewRes = await request(testApp())
       .post(`/api/v1/routes/${routeId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(reviewRes.status).toBe(403);
     const approveRes = await request(testApp())
       .post(`/api/v1/routes/${routeId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(approveRes.status).toBe(403);
     const rejectRes = await request(testApp())
       .post(`/api/v1/routes/${routeId}/reject`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(rejectRes.status).toBe(403);
   });
 
-  it('operator cannot approve/reject a fare (admin only)', async () => {
+  it('user cannot approve/reject a fare (fare:approve required, S4)', async () => {
     const locations = await request(testApp())
       .get('/api/v1/locations')
       .set('Authorization', `Bearer ${op1Token}`);
@@ -648,17 +654,21 @@ describe('Phase 3 — tenant isolation', () => {
       .post(`/api/v1/fares/${fareId}/submit`)
       .set('Authorization', `Bearer ${op1Token}`);
 
+    const noPerm = await prisma.user.upsert({ where: { phone: '+254700009904' }, update: { status: 'ACTIVE' }, create: { phone: '+254700009904', status: 'ACTIVE' } });
+    const noPermLogin = await loginAsRole({ userId: noPerm.id, phone: '+254700009904', role: 'USER', authSecret: TEST_AUTH_SECRET });
+
     const reviewRes = await request(testApp())
       .post(`/api/v1/fares/${fareId}/review`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(reviewRes.status).toBe(403);
     const approveRes = await request(testApp())
       .post(`/api/v1/fares/${fareId}/approve`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(approveRes.status).toBe(403);
     const rejectRes = await request(testApp())
       .post(`/api/v1/fares/${fareId}/reject`)
-      .set('Authorization', `Bearer ${op1Token}`);
+      .set('Authorization', `Bearer ${noPermLogin.accessToken}`);
     expect(rejectRes.status).toBe(403);
   });
 });
+

@@ -4,7 +4,7 @@ import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createAuthService } from '../src/lib/auth.service';
+import { createAuthService, resolveRoleAndPermissions } from '../src/lib/auth.service';
 import { createSessionService } from '../src/lib/session-service';
 import { seedRolesAndPermissions } from '../src/lib/seed-roles';
 
@@ -27,7 +27,6 @@ describe('auth-only endpoint access control', () => {
   let passengerToken = '';
   let op1Token = '';
   let op2Token = '';
-  let adminToken = '';
   let op1CompanyId = '';
   let op2CompanyId = '';
   let op1TripId = '';
@@ -100,49 +99,44 @@ describe('auth-only endpoint access control', () => {
 
     const sessionService = createSessionService(prisma);
     const authService = createAuthService(sessionService);
+    const grantUser = await resolveRoleAndPermissions('USER');
+    const grantOps = await resolveRoleAndPermissions('OPERATIONS');
     passengerToken = (
       await authService.issueCredentialsForPhone(
         { userId: ids.p!, phone: PASSENGER_PHONE, code: 't' },
-        { role: 'USER', permissions: [] },
+        grantUser,
         TEST_AUTH_SECRET,
       )
     ).accessToken;
     op1Token = (
       await authService.issueCredentialsForPhone(
         { userId: ids.o1!, phone: OP1_PHONE, code: 't' },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        grantOps,
         TEST_AUTH_SECRET,
       )
     ).accessToken;
     op2Token = (
       await authService.issueCredentialsForPhone(
         { userId: ids.o2!, phone: OP2_PHONE, code: 't' },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        grantOps,
         TEST_AUTH_SECRET,
       )
     ).accessToken;
-    adminToken = (
-      await authService.issueCredentialsForPhone(
-        { userId: ids.a!, phone: ADMIN_PHONE, code: 't' },
-        { role: 'MARALINK_ADMIN', permissions: [] },
-        TEST_AUTH_SECRET,
-        { isAdmin: true },
-      )
-    ).accessToken;
+    // adminToken not needed in this test
 
     // Single-company mode: use Maralink company as op1; hidden company as op2.
     let maralink = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!maralink) maralink = await prisma.company.create({ data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' } });
     else maralink = await prisma.company.update({ where: { id: maralink.id }, data: { status: 'APPROVED' } });
     op1CompanyId = maralink.id;
-    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     // op1 is staff of Maralink; op2 is staff of hidden company (not Maralink) to preserve isolation checks.
     const ex1 = await prisma.staffAssignment.findFirst({ where: { userId: ids.o1!, companyId: op1CompanyId, roleId: opRole.id } });
     if (!ex1) await prisma.staffAssignment.create({ data: { userId: ids.o1!, companyId: op1CompanyId, roleId: opRole.id, active: true } });
     op1Token = (
       await authService.issueCredentialsForPhone(
         { userId: ids.o1!, phone: OP1_PHONE, code: 't' },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        grantOps,
         TEST_AUTH_SECRET,
       )
     ).accessToken;
@@ -153,7 +147,7 @@ describe('auth-only endpoint access control', () => {
     op2Token = (
       await authService.issueCredentialsForPhone(
         { userId: ids.o2!, phone: OP2_PHONE, code: 't' },
-        { role: 'OPERATOR_ADMIN', permissions: [] },
+        grantOps,
         TEST_AUTH_SECRET,
       )
     ).accessToken;
@@ -183,10 +177,12 @@ describe('auth-only endpoint access control', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/routes/${op1RouteId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
     await request(testApp())
       .post(`/api/v1/routes/${op1RouteId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
 
     const fareRes = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/fares`)
@@ -203,10 +199,12 @@ describe('auth-only endpoint access control', () => {
       .set('Authorization', `Bearer ${op1Token}`);
     await request(testApp())
       .post(`/api/v1/fares/${op1FareId}/review`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
     await request(testApp())
       .post(`/api/v1/fares/${op1FareId}/approve`)
-      .set('Authorization', `Bearer ${adminToken}`);
+      .set('Authorization', `Bearer ${op1Token}`)
+      .send({ reason: 'test' });
 
     const v = await request(testApp())
       .post(`/api/v1/companies/${op1CompanyId}/vehicles`)
@@ -420,3 +418,4 @@ describe('auth-only endpoint access control', () => {
     expect(names).not.toContain('Pending Stop');
   });
 });
+

@@ -1,9 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Router } from 'express';
 import { z } from 'zod';
 import type { PrismaClient } from '@prisma/client';
 import { createAuthMiddleware } from '../../middleware/auth';
-import { requirePermission } from '../../middleware/authorization';
+import { requirePermission, requireAnyPermission } from '../../middleware/authorization';
 import { validate } from '../../middleware/validate';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -33,10 +33,10 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
   router.get('/companies/:companyId/staff-assignments', auth, async (req, res, next) => {
     try {
       const companyId = String(req.params.companyId);
-      if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== companyId) {
+      if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== companyId) {
         return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
       }
-      if (req.auth!.role !== 'OPERATOR_ADMIN' && req.auth!.role !== 'MARALINK_ADMIN') {
+      if (req.auth!.role !== 'OPERATIONS' && req.auth!.role !== 'ADMINISTRATOR') {
         return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
       }
       await assertMaralinkCompany(deps.prisma, companyId);
@@ -63,13 +63,13 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
     validate({
       body: z.object({
         phone: z.string().min(1),
-        role: z.enum(['BOARDING_STAFF', 'OPERATOR_STAFF', 'OPERATOR_ADMIN']),
+        role: z.enum(['BOARDING', 'BOARDING', 'OPERATIONS']),
       }),
     }),
     async (req, res, next) => {
       try {
         const companyId = String(req.params.companyId);
-        if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== companyId) {
+        if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== companyId) {
           return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
         }
         await assertMaralinkCompany(deps.prisma, companyId);
@@ -92,7 +92,7 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
           );
         // Separation of duties: a platform admin account cannot also be operator staff.
         const adminAssignment = await deps.prisma.staffAssignment.findFirst({
-          where: { userId: user.id, active: true, role: { name: 'MARALINK_ADMIN' } },
+          where: { userId: user.id, active: true, role: { name: 'ADMINISTRATOR' } },
           select: { id: true },
         });
         if (adminAssignment) {
@@ -132,17 +132,57 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
       try {
         const companyId = String(req.params.companyId);
         const assignmentId = String(req.params.assignmentId);
-        if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== companyId) {
+        if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== companyId) {
           return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
         }
         await assertMaralinkCompany(deps.prisma, companyId);
         await assertCompanyApprovedForWork(deps.prisma, companyId);
         const existing = await deps.prisma.staffAssignment.findUnique({
           where: { id: assignmentId },
+          include: { role: { select: { name: true } } },
         });
         if (!existing || existing.companyId !== companyId)
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Assignment not found', 404));
         const body = req.validated.body as { active: boolean };
+
+        if (body.active === false && existing.role.name === 'ADMINISTRATOR') {
+          const target = await deps.prisma.user.findUnique({
+            where: { id: existing.userId },
+            select: {
+              status: true,
+              totpEnabled: true,
+              staffAssignments: {
+                where: { active: true, role: { name: 'ADMINISTRATOR' } },
+                select: { id: true },
+              },
+            },
+          });
+          const isActiveAdminWithTotp =
+            !!target &&
+            target.status === 'ACTIVE' &&
+            target.totpEnabled &&
+            target.staffAssignments.length > 0;
+          if (isActiveAdminWithTotp) {
+            const otherActiveAdminsWithTotp = await deps.prisma.user.count({
+              where: {
+                id: { not: existing.userId },
+                status: 'ACTIVE',
+                totpEnabled: true,
+                staffAssignments: { some: { active: true, role: { name: 'ADMINISTRATOR' } } },
+              },
+            });
+            if (otherActiveAdminsWithTotp === 0) {
+              return next(
+                new AppError(
+                  ERROR_CODES.CONFLICT,
+                  'Cannot disable the last active Administrator with TOTP enabled',
+                  409,
+                ),
+              );
+            }
+          }
+        }
+
         const assignment = await deps.prisma.staffAssignment.update({
           where: { id: assignmentId },
           data: { active: body.active },
@@ -154,16 +194,15 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
     },
   );
 
-  // Trip assignments
-  router.get('/trips/:tripId/assignments', auth, async (req, res, next) => {
+  // Trip assignments (Operations)
+  router.get('/trips/:tripId/assignments', auth, requireAnyPermission('trip:assign','trip:read','staff:read'), async (req, res, next) => {
     try {
       const tripId = String(req.params.tripId);
       const trip = await deps.prisma.trip.findUnique({ where: { id: tripId } });
       if (!trip) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404));
-      if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== trip.companyId)
+      if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== trip.companyId) {
         return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
-      if (req.auth!.role !== 'OPERATOR_ADMIN' && req.auth!.role !== 'MARALINK_ADMIN')
-        return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
+      }
       await assertCompanyApprovedForWork(deps.prisma, trip.companyId);
       const assignments = await (deps.prisma as any).tripAssignment.findMany({
         where: { tripId },
@@ -180,13 +219,13 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
     '/trips/:tripId/assignments',
     auth,
     requirePermission('trip:assign'),
-    validate({ body: z.object({ userId: z.string().min(1), role: z.enum(['BOARDING_STAFF']) }) }),
+    validate({ body: z.object({ userId: z.string().min(1), role: z.enum(['BOARDING']) }) }),
     async (req, res, next) => {
       try {
         const tripId = String(req.params.tripId);
         const trip = await deps.prisma.trip.findUnique({ where: { id: tripId } });
         if (!trip) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404));
-        if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== trip.companyId)
+        if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== trip.companyId)
           return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
         await assertCompanyApprovedForWork(deps.prisma, trip.companyId);
         const body = req.validated.body as { userId: string; role: string };
@@ -232,7 +271,7 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
         const assignmentId = String(req.params.assignmentId);
         const trip = await deps.prisma.trip.findUnique({ where: { id: tripId } });
         if (!trip) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404));
-        if (req.auth!.role === 'OPERATOR_ADMIN' && req.auth!.companyId !== trip.companyId)
+        if (req.auth!.role === 'OPERATIONS' && req.auth!.companyId !== trip.companyId)
           return next(new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403));
         await assertCompanyApprovedForWork(deps.prisma, trip.companyId);
         const existing = await (deps.prisma as any).tripAssignment.findUnique({
@@ -254,3 +293,5 @@ export function createStaffAssignmentsRouter(deps: StaffAssignmentsRouterDeps) {
 
   return router;
 }
+
+

@@ -20,7 +20,7 @@ export default function StaffPage() {
   const companyId = (user as any)?.companyId ?? '';
   const [phone, setPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
-  const [role, setRole] = useState('BOARDING_STAFF');
+  const [role, setRole] = useState('BOARDING');
   const [selectedTripId, setSelectedTripId] = useState('');
   const [selectedUserId, setSelectedUserId] = useState('');
   const [trips, setTrips] = useState<TripOption[]>([]);
@@ -102,7 +102,7 @@ export default function StaffPage() {
     try {
       await api(`/trips/${selectedTripId}/assignments`, {
         method: 'POST',
-        body: JSON.stringify({ userId: selectedUserId, role: 'BOARDING_STAFF' }),
+        body: JSON.stringify({ userId: selectedUserId, role: 'BOARDING' }),
       });
       setMsg('Assigned to trip.');
       await loadTripAssignments();
@@ -125,7 +125,7 @@ export default function StaffPage() {
     }
   }
 
-  const boardingStaff = assignments.filter((a) => a.active && a.role?.name === 'BOARDING_STAFF');
+  const boardingStaff = assignments.filter((a) => a.active && a.role?.name === 'BOARDING');
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4">
@@ -158,9 +158,9 @@ export default function StaffPage() {
             value={role}
             onChange={(e) => setRole(e.target.value)}
           >
-            <option value="BOARDING_STAFF">Boarding staff</option>
-            <option value="OPERATOR_STAFF">Operator staff</option>
-            <option value="OPERATOR_ADMIN">Operator admin</option>
+            <option value="BOARDING">Boarding staff</option>
+            <option value="BOARDING">Operator staff</option>
+            <option value="OPERATIONS">Operator admin</option>
           </select>
         </label>
         <div className="flex gap-2">
@@ -277,3 +277,4 @@ export default function StaffPage() {
     </div>
   );
 }
+

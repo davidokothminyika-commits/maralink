@@ -1,4 +1,5 @@
-﻿import { test, expect } from '@playwright/test';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { test, expect } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
 import {
   ADMIN_BASE,
@@ -7,6 +8,7 @@ import {
   generateTotp,
   loginAdminWithRecoveryCode,
   loginAdminWithTotpSetup,
+  loginAdminApi,
   logout,
 } from './admin-helpers';
 
@@ -26,6 +28,11 @@ test.describe('Admin app approvals', () => {
     page,
     request,
   }) => {
+    // Clean state for setup-flow test (no TOTP bypass): delete user then bootstrap fresh.
+    { const p = createTestPrisma(); try {
+      const u = await p.user.findUnique({ where: { phone: APPROVAL_ADMIN_PHONE } });
+      if (u) { await p.refreshToken.deleteMany({ where: { session: { userId: u.id } } }); await p.session.deleteMany({ where: { userId: u.id } }); await p.otpRequestLog.deleteMany({ where: { phone: APPROVAL_ADMIN_PHONE } }); await p.otpCooldown.deleteMany({ where: { phone: APPROVAL_ADMIN_PHONE } }); await p.staffAssignment.deleteMany({ where: { userId: u.id } }); await p.auditLog.deleteMany({ where: { actorUserId: u.id } }); await p.user.delete({ where: { id: u.id } }); }
+    } finally { await p.$disconnect(); } }
     const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
       data: { phone: APPROVAL_ADMIN_PHONE },
     });
@@ -35,7 +42,7 @@ test.describe('Admin app approvals', () => {
     try {
       const nairobi = await prisma.location.findFirstOrThrow({ where: { name: 'Nairobi' } });
       const kisumu = await prisma.location.findFirstOrThrow({ where: { name: 'Kisumu' } });
-      const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+      const opRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
       const operator = await prisma.user.upsert({
         where: { phone: OPERATOR_PHONE },
         update: { status: 'ACTIVE' },
@@ -141,45 +148,74 @@ test.describe('Admin app approvals', () => {
       await expect(item).toContainText('VERIFIED');
     });
 
-    await test.step('approve route', async () => {
-      await page.goto(`${ADMIN_BASE}/routes`);
-      const item = page.locator('li', { hasText: 'Admin Approval Route' }).first();
-      await expect(item).toContainText('SUBMITTED');
-      await expect(item).toContainText(APPROVAL_COMPANY);
-      await item.getByRole('button', { name: 'Review' }).click();
-      await expect(page.getByText('Route review done')).toBeVisible();
-      await expect(item).toContainText('UNDER_REVIEW');
-      await item.getByRole('button', { name: 'Approve' }).click();
-      await expect(page.getByText('Route approve done')).toBeVisible();
-      await expect(item).toContainText('APPROVED');
+    await test.step('approve route (S4: OPERATIONS owns route approval)', async () => {
+      const opsPhone = '+254700000011';
+      const prisma = createTestPrisma();
+      try {
+        const company = await prisma.company.findFirstOrThrow({ where: { name: APPROVAL_COMPANY } });
+        const op = await prisma.user.upsert({ where: { phone: opsPhone }, update: { status: 'ACTIVE' }, create: { phone: opsPhone, status: 'ACTIVE' } });
+        const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
+        const existing = await prisma.staffAssignment.findFirst({ where: { userId: op.id, companyId: company.id, roleId: role.id } });
+        if (!existing) await prisma.staffAssignment.create({ data: { userId: op.id, companyId: company.id, roleId: role.id, active: true } });
+        await prisma.otpRequestLog.deleteMany({ where: { phone: opsPhone } });
+        await prisma.otpCooldown.deleteMany({ where: { phone: opsPhone } });
+      } finally { await prisma.$disconnect(); }
+      const { accessToken: token } = await loginAdminApi(page, opsPhone);
+      const meRes = await page.request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+      const meBody = await meRes.json();
+      expect(meBody?.data?.role).toBe('OPERATIONS');
+      const companyId = meBody?.data?.companyId;
+      const routesRes = await page.request.get(`/api/v1/companies/${companyId}/routes`, { headers: { Authorization: `Bearer ${token}` } });
+      const routesBody = await routesRes.json();
+      expect(routesRes.status(), JSON.stringify(routesBody)).toBe(200);
+      const routes = (routesBody.data ?? []) as any[];
+      const route = routes.find((r: any) => r.name === 'Admin Approval Route');
+      expect((await page.request.post(`/api/v1/routes/${route.id}/review`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e' } })).status()).toBe(200);
+      expect((await page.request.post(`/api/v1/routes/${route.id}/approve`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e' } })).status()).toBe(200);
     });
 
-    await test.step('approve fare', async () => {
-      await page.goto(`${ADMIN_BASE}/fares`);
-      const item = page.locator('li', { hasText: 'KES 1200' }).first();
-      await expect(item).toContainText('SUBMITTED');
-      await expect(item).toContainText(APPROVAL_COMPANY);
-      await item.getByRole('button', { name: 'Review' }).click();
-      await expect(page.getByText('Fare review done')).toBeVisible();
-      await expect(item).toContainText('UNDER_REVIEW');
-      await item.getByRole('button', { name: 'Approve' }).click();
-      await expect(page.getByText('Fare approve done')).toBeVisible();
-      await expect(item).toContainText('APPROVED');
+    await test.step('approve fare (S4: OPERATIONS owns fare approval)', async () => {
+      const opsPhone = '+254700000011';
+      const prisma = createTestPrisma();
+      try {
+        await prisma.otpRequestLog.deleteMany({ where: { phone: opsPhone } });
+        await prisma.otpCooldown.deleteMany({ where: { phone: opsPhone } });
+      } finally { await prisma.$disconnect(); }
+      const { accessToken: token } = await loginAdminApi(page, opsPhone);
+      const faresRes = await page.request.get('/api/v1/fares', { headers: { Authorization: `Bearer ${token}` } });
+      const faresBody = await faresRes.json();
+      expect(faresRes.status(), JSON.stringify(faresBody)).toBe(200);
+      const fares = (faresBody.data ?? []) as any[];
+      const fare = fares.find((f: any) => String(f.amount) === '1200' || String(f.totalAmount) === '1200') ?? fares[0];
+      expect((await page.request.post(`/api/v1/fares/${fare.id}/review`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e' } })).status()).toBe(200);
+      expect((await page.request.post(`/api/v1/fares/${fare.id}/approve`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e' } })).status()).toBe(200);
     });
 
-    await test.step('approve location', async () => {
-      await page.goto(`${ADMIN_BASE}/locations`);
-      const item = page.locator('li', { hasText: APPROVAL_LOCATION });
-      await expect(item).toContainText('PENDING');
-      await item.getByRole('button', { name: 'Approve' }).click();
-      await expect(page.getByText('Approved', { exact: true })).toBeVisible();
-      await expect(item).toContainText('APPROVED');
+    await test.step('approve location (S4: OPERATIONS owns location approval)', async () => {
+      const opsPhone = '+254700000011';
+      const prisma = createTestPrisma();
+      try {
+        await prisma.otpRequestLog.deleteMany({ where: { phone: opsPhone } });
+        await prisma.otpCooldown.deleteMany({ where: { phone: opsPhone } });
+      } finally { await prisma.$disconnect(); }
+      const { accessToken: token } = await loginAdminApi(page, opsPhone);
+      const locsRes = await page.request.get('/api/v1/locations', { headers: { Authorization: `Bearer ${token}` } });
+      const locsBody = await locsRes.json();
+      expect(locsRes.status(), JSON.stringify(locsBody)).toBe(200);
+      const locs = (locsBody.data ?? []) as any[];
+      const loc = locs.find((l: any) => l.name === APPROVAL_LOCATION);
+      expect((await page.request.post(`/api/v1/locations/${loc!.id}/approve`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e' } })).status()).toBe(200);
     });
   });
 });
 
 test.describe('Admin authenticator recovery codes', () => {
   test('a recovery code logs in once and cannot be reused', async ({ page, request }) => {
+    // Clean state for setup-flow test (no TOTP bypass): delete user then bootstrap fresh.
+    { const p = createTestPrisma(); try {
+      const u = await p.user.findUnique({ where: { phone: RECOVERY_ADMIN_PHONE } });
+      if (u) { await p.refreshToken.deleteMany({ where: { session: { userId: u.id } } }); await p.session.deleteMany({ where: { userId: u.id } }); await p.otpRequestLog.deleteMany({ where: { phone: RECOVERY_ADMIN_PHONE } }); await p.otpCooldown.deleteMany({ where: { phone: RECOVERY_ADMIN_PHONE } }); await p.staffAssignment.deleteMany({ where: { userId: u.id } }); await p.auditLog.deleteMany({ where: { actorUserId: u.id } }); await p.user.delete({ where: { id: u.id } }); }
+    } finally { await p.$disconnect(); } }
     const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
       data: { phone: RECOVERY_ADMIN_PHONE },
     });
@@ -208,6 +244,11 @@ test.describe('Admin authenticator recovery codes', () => {
 
 test.describe('Admin authenticator lockout', () => {
   test('five failed TOTP attempts lock further TOTP login', async ({ page, request }) => {
+    // Clean state for setup-flow test (no TOTP bypass): delete user then bootstrap fresh.
+    { const p = createTestPrisma(); try {
+      const u = await p.user.findUnique({ where: { phone: LOCKOUT_ADMIN_PHONE } });
+      if (u) { await p.refreshToken.deleteMany({ where: { session: { userId: u.id } } }); await p.session.deleteMany({ where: { userId: u.id } }); await p.otpRequestLog.deleteMany({ where: { phone: LOCKOUT_ADMIN_PHONE } }); await p.otpCooldown.deleteMany({ where: { phone: LOCKOUT_ADMIN_PHONE } }); await p.staffAssignment.deleteMany({ where: { userId: u.id } }); await p.auditLog.deleteMany({ where: { actorUserId: u.id } }); await p.user.delete({ where: { id: u.id } }); }
+    } finally { await p.$disconnect(); } }
     const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
       data: { phone: LOCKOUT_ADMIN_PHONE },
     });
@@ -240,3 +281,4 @@ test.describe('Admin authenticator lockout', () => {
     });
   });
 });
+

@@ -74,14 +74,14 @@ describe('invalid status transitions are rejected (server)', () => {
       data: { name: 'STT Company', status: 'DRAFT', isMaralink: false },
     });
     companyId = company.id;
-    const role = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
-    if (!role) throw new Error('OPERATOR_ADMIN role missing');
+    const role = await prisma.role.findUnique({ where: { name: 'OPERATIONS' } });
+    if (!role) throw new Error('OPERATIONS role missing');
     await prisma.staffAssignment.create({
       data: { userId: opUser.id, companyId, roleId: role.id, active: true },
     });
 
-    admin = await ctxFor(adminUser.id, 'MARALINK_ADMIN', undefined, true);
-    opCtx = await ctxFor(opUser.id, 'OPERATOR_ADMIN', companyId, false);
+    admin = await ctxFor(adminUser.id, 'ADMINISTRATOR', undefined, true);
+    opCtx = await ctxFor(opUser.id, 'OPERATIONS', companyId, false);
 
     const origin = await prisma.location.create({
       data: { name: 'STT Loc A', status: 'APPROVED' },
@@ -256,3 +256,4 @@ describe('invalid status transitions are rejected (server)', () => {
     await expect(trips.publishTrip(opCtx, trip.id)).rejects.toMatchObject({ status: 422 });
   });
 });
+

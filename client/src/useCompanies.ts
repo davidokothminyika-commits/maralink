@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { useAuth } from './auth';
-import { hasPermission } from './access';
+import { hasAnyPermission } from './access';
 
 export function useCompanies() {
   const { user } = useAuth();
@@ -12,7 +12,22 @@ export function useCompanies() {
   const [error, setError] = useState<string | null>(null);
 
   const isPlatform = false;
-  const canList = hasPermission(user, 'operator:read');
+  // S4: OPERATIONS needs company context for routes/trips/fleet/fare/assignments; allow any company-work read.
+  const canList = hasAnyPermission(user, [
+    'operator:read',
+    'system:read',
+    'staff:read',
+    'fleet:read',
+    'company_document:read',
+    'route:propose',
+    'route:approve',
+    'fare:propose',
+    'fare:approve',
+    'trip:manage',
+    'trip:read',
+    'trip:assign',
+    'location:manage',
+  ]);
 
   async function load() {
     if (!canList) {

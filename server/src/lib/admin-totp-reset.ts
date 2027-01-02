@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+﻿import type { PrismaClient } from '@prisma/client';
 import { createAuditService } from './audit-service';
 import { lookupPhone } from './user.service';
 
@@ -25,7 +25,7 @@ export async function resetAdminTotp(
     where: { userId: user.id, active: true },
     include: { role: true },
   });
-  if (!assignment || assignment.role.name !== 'MARALINK_ADMIN') {
+  if (!assignment || assignment.role.name !== 'ADMINISTRATOR') {
     throw new AdminTotpResetError(`User ${nPhone} is not an active Maralink admin`);
   }
 
@@ -53,3 +53,4 @@ export async function resetAdminTotp(
 
   return { userId: user.id, phone: nPhone };
 }
+

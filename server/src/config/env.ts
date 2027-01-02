@@ -35,6 +35,9 @@ const envSchema = z.object({
   // Ed25519 PKCS8 private key (base64). Dev default is deterministic and NOT approved for production.
   MANIFEST_SIGNING_PRIVATE_KEY: z.string().default(''),
   OFFLINE_BOARDING_ENABLED: z.enum(['true', 'false']).default('false'),
+  // S4: when on, a different person must approve changes they did not make.
+  // When off (default), self-approval is allowed but requires reason and is audited.
+  TWO_PERSON_APPROVAL: z.enum(['on', 'off']).default('off'),
 });
 
 export type Env = z.infer<typeof envSchema>;

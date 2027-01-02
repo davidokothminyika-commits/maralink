@@ -132,7 +132,7 @@ export function createRoutesRoutesRouter(deps: RoutesRoutesRouterDeps) {
       try {
         const id = req.params.id;
         if (!id) return next(new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404));
-        const data = await svc.reviewRoute(req.auth!, id);
+        const body = (req.validated?.body ?? req.body ?? {}) as { reason?: string }; const data = await svc.reviewRoute(req.auth!, id, body?.reason);
         res.json({ data });
       } catch (e) {
         next(e);

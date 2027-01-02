@@ -33,7 +33,12 @@ const uploadDocumentSchema = z.object({
   notes: z.string().max(1024).optional(),
 });
 
-const reviewDocumentSchema = z.object({ notes: z.string().max(1024).optional() }).optional();
+const reviewDocumentSchema = z
+  .object({
+    notes: z.string().max(1024).optional(),
+    reason: z.string().max(1024).optional(),
+  })
+  .optional();
 
 export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   const router = Router();
@@ -112,7 +117,7 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   router.post(
     '/:id/documents/:docId/review',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('company_document:write'),
     async (req, res, next) => {
       try {
         const companyId = req.params.id;
@@ -120,10 +125,12 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
         if (!companyId || !documentId) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404));
         }
+        const body = (req.body ?? {}) as { reason?: string };
         const document = await documentService.startDocumentReview(
           req.auth!,
           companyId,
           documentId,
+          body.reason,
         );
         return res.json({ data: document });
       } catch (error) {
@@ -138,7 +145,7 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   router.post(
     '/:id/documents/:docId/verify',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('company_document:write'),
     validate({ body: reviewDocumentSchema }),
     async (req, res, next) => {
       try {
@@ -147,12 +154,13 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
         if (!companyId || !documentId) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404));
         }
-        const body = req.validated.body as { notes?: string } | undefined;
+        const body = req.validated.body as { notes?: string; reason?: string } | undefined;
         const document = await documentService.verifyDocument(
           req.auth!,
           companyId,
           documentId,
           body?.notes,
+          body?.reason,
         );
         return res.json({ data: document });
       } catch (error) {
@@ -167,7 +175,7 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
   router.post(
     '/:id/documents/:docId/reject',
     authMiddleware,
-    requirePermission('operator:approve'),
+    requirePermission('company_document:write'),
     validate({ body: reviewDocumentSchema }),
     async (req, res, next) => {
       try {
@@ -176,12 +184,13 @@ export function createCompanyDocumentsRouter(deps: CompanyDocumentsRouterDeps) {
         if (!companyId || !documentId) {
           return next(new AppError(ERROR_CODES.NOT_FOUND, 'Document not found', 404));
         }
-        const body = req.validated.body as { notes?: string } | undefined;
+        const body = req.validated.body as { notes?: string; reason?: string } | undefined;
         const document = await documentService.rejectDocument(
           req.auth!,
           companyId,
           documentId,
           body?.notes,
+          body?.reason,
         );
         return res.json({ data: document });
       } catch (error) {

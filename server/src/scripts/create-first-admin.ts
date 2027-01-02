@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+﻿import { PrismaClient } from '@prisma/client';
 import { loadDotEnv } from '../config/env';
 import { createAuditService } from '../lib/audit-service';
 import { lookupPhone } from '../lib/user.service';
@@ -32,7 +32,7 @@ async function main() {
       });
     }
 
-    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
+    const role = await prisma.role.findUniqueOrThrow({ where: { name: 'ADMINISTRATOR' } });
 
     let assignment = await prisma.staffAssignment.findFirst({
       where: { userId: user.id, roleId: role.id },
@@ -67,3 +67,4 @@ async function main() {
 }
 
 main();
+

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { TOTP, Secret } from 'otpauth';
 import { createTestPrisma } from '../../server/tests/test-database';
+import crypto from 'node:crypto';
 
 export const ADMIN_BASE = 'http://127.0.0.1:5174';
 
@@ -112,8 +113,89 @@ export async function loginAdminWithRecoveryCode(
   await page.getByRole('button', { name: 'Login' }).click();
 }
 
+const E2E_TOTP_KEY = crypto.createHash('sha256').update('playwright-e2e-totp-encryption-key-not-for-production', 'utf8').digest();
+function encryptTotpSecret(plain: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', E2E_TOTP_KEY, iv);
+  const ct = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, tag, ct]).toString('base64');
+}
+function deterministicSecret(phone: string): string {
+  const hex = crypto.createHash('sha256').update('maralink-e2e-totp:' + phone).digest('hex').slice(0, 40);
+  return Secret.fromHex(hex).base32;
+}
+
+/** Ensure user has a known real TOTP secret enrolled (real codes, real verification). */
+export async function ensureTotpEnrolled(phone: string): Promise<string> {
+  const secret = deterministicSecret(phone);
+  const prisma = createTestPrisma();
+  try {
+    await prisma.user.updateMany({ where: { phone }, data: { totpSecretEncrypted: encryptTotpSecret(secret), totpEnabled: true, totpFailedAttempts: 0, totpLockedUntil: null, totpRecoveryCodeHashes: [] } });
+  } finally { await prisma.$disconnect(); }
+  return secret;
+}
+
+/** Programmatic TOTP setup via API (avoids flaky UI setup screen). Returns the secret. */
+export async function setupTotpViaApi(page: Page, phone: string): Promise<string> {
+  await clearOtpRateLimits();
+  // S4: admin-app roles must use admin auth login endpoint.
+  await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone } });
+  const code = await fetchDevCode(page, phone);
+  const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone, code } });
+  const loginBody = await loginRes.json();
+  const accessToken = loginBody?.data?.accessToken as string;
+  expect(accessToken).toBeTruthy();
+
+  const setupRes = await page.request.post('/api/v1/admin/auth/totp/setup', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  const setupBody = await setupRes.json();
+  const secret = setupBody?.data?.secret as string;
+  expect(secret).toBeTruthy();
+
+  const confirmRes = await page.request.post('/api/v1/admin/auth/totp/confirm', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    data: { code: generateTotp(secret) },
+  });
+  expect(confirmRes.ok()).toBeTruthy();
+  return secret;
+}
+
 export async function logout(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Logout' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('link', { name: 'Login' })).toBeVisible();
+}
+
+
+/**
+ * API login for admin-app role with real TOTP verification.
+ * Ensures a known TOTP secret is enrolled, then logs in via OTP + real TOTP code.
+ * Returns a TOTP-verified session token.
+ */
+export async function loginAdminApi(page: Page, phone: string): Promise<{ accessToken: string; refreshToken: string; secret: string }> {
+  const secret = await ensureTotpEnrolled(phone);
+  await clearOtpRateLimits();
+  await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone } });
+  const code = await fetchDevCode(page, phone);
+  const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone, code, totpCode: generateTotp(secret) } });
+  const body = await loginRes.json();
+  const accessToken = body?.data?.accessToken as string;
+  const refreshToken = body?.data?.refreshToken as string;
+  expect(accessToken, 'admin login: ' + JSON.stringify(body)).toBeTruthy();
+  return { accessToken, refreshToken, secret };
+}
+
+/** API login for normal (passenger/boarding) client role. */
+export async function loginClientApi(page: Page, phone: string): Promise<{ accessToken: string; refreshToken: string }> {
+  await clearOtpRateLimits();
+  await page.request.post('/api/v1/auth/otp/request', { data: { phone } });
+  const code = await fetchDevCode(page, phone);
+  const loginRes = await page.request.post('/api/v1/auth/login', { data: { phone, code } });
+  const body = await loginRes.json();
+  const accessToken = body?.data?.accessToken as string;
+  const refreshToken = body?.data?.refreshToken as string;
+  expect(accessToken, 'login: ' + JSON.stringify(body)).toBeTruthy();
+  return { accessToken, refreshToken };
 }

@@ -62,6 +62,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps) {
       tripId: session.tripId,
       revoked: session.revoked,
       isAdmin: session.isAdmin,
+      totpVerifiedAt: (session as unknown as { totpVerifiedAt?: Date | null }).totpVerifiedAt ?? undefined,
       permissions,
     };
 
@@ -76,26 +77,42 @@ declare module 'express-serve-static-core' {
   }
 }
 
+const TOTP_REQUIRED_ROLES = new Set(['ADMINISTRATOR', 'OPERATIONS', 'FINANCE']);
+
+function isTotpSetupPath(req: Request): boolean {
+  const p = (req.originalUrl || req.url || '').split('?')[0] ?? '';
+  // Only TOTP setup/confirm endpoints are reachable before TOTP is enabled.
+  return p.endsWith('/admin/auth/totp/setup') || p.endsWith('/admin/auth/totp/confirm');
+}
+
 /**
  * Middleware that requires an admin session.
  *
- * It first runs the normal authentication check (token verification + active
- * session lookup), then requires that the session was created through the admin
- * login flow (isAdmin === true). Passengers and operators therefore cannot
- * reach admin endpoints even if their token carries other permissions.
+ * S4: Administrator/Operations/Finance must use TOTP. Without TOTP enabled, a
+ * login may only reach TOTP setup; every other endpoint is refused. This applies
+ * to admin-app sessions (including accounts that also hold other roles).
  */
 export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
   const auth = createAuthMiddleware(deps);
   return (req: Request, res: Response, next: NextFunction) => {
-    auth(req, res, (err?: unknown) => {
-      if (err) {
-        return next(err);
-      }
+    auth(req, res, async (err?: unknown) => {
+      if (err) return next(err);
       const context = req.auth;
       if (!context || !context.isAdmin) {
-        return next(
-          new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403),
-        );
+        return next(new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403));
+      }
+      if (TOTP_REQUIRED_ROLES.has(context.role)) {
+        // Require the session itself to be TOTP-verified (not just the user flag).
+        const totpVerified = Boolean(context.totpVerifiedAt);
+        if (!totpVerified && !isTotpSetupPath(req)) {
+          return next(
+            new AppError(
+              ERROR_CODES.FORBIDDEN,
+              'TOTP verification is required before accessing admin features',
+              403,
+            ),
+          );
+        }
       }
       next();
     });

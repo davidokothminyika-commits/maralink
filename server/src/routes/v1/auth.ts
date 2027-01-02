@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -215,13 +215,26 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
       const user = await activateUserForPhone(normalized!);
 
       // Resolve the role and permissions to issue for this session.
-      // Prefer an explicitly assigned staff role (e.g. MARALINK_ADMIN or
-      // OPERATOR_ADMIN) when the user has one; otherwise fall back to USER.
-      const assignment = await deps.prisma.staffAssignment.findFirst({
+      // S4: client app is for boarding/passenger. Prefer a non-admin-app staff role.
+      const assignments = await deps.prisma.staffAssignment.findMany({
         where: { userId: user.id, active: true },
         include: { role: true },
         orderBy: { createdAt: 'asc' },
       });
+      const ADMIN_APP_ROLES = new Set(['ADMINISTRATOR', 'OPERATIONS', 'FINANCE']);
+      const clientAssignment =
+        assignments.find((a) => !ADMIN_APP_ROLES.has(a.role.name)) ?? null;
+      const adminOnly = !clientAssignment && assignments.some((a) => ADMIN_APP_ROLES.has(a.role.name));
+      if (adminOnly) {
+        return next(
+          new AppError(
+            ERROR_CODES.FORBIDDEN,
+            'This account must sign in through the admin app with TOTP',
+            403,
+          ),
+        );
+      }
+      const assignment = clientAssignment;
       const roleName = assignment?.role?.name ?? 'USER';
 
       let roleGrant;
@@ -430,3 +443,5 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
 
   return router;
 }
+
+

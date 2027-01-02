@@ -1,8 +1,10 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
-import { clearOtpRateLimits } from './admin-helpers';
+import { clearOtpRateLimits, ensureTotpEnrolled, generateTotp } from './admin-helpers';
 
 const ADMIN_PHONE = '+254799000097';
+const OPS_PHONE = '+254799000098';
 const STAFF_PHONE = '+254711222334';
 
 test.beforeEach(async () => {
@@ -37,15 +39,28 @@ async function apiLogin(
 }
 
 async function loginWithPhone(page: Page, phone: string) {
+  // S4: admin-app roles must sign in through admin app with TOTP. Use API+token injection for main-client e2e.
   await clearOtpRateLimits();
-  await page.goto('/login');
-  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
-  await page.getByRole('button', { name: 'Request OTP' }).click();
-  await expect(page.getByText('Enter the code sent to')).toBeVisible();
+  const prismaLocal = createTestPrisma();
+  let isAdminApp = false;
+  try {
+    await prismaLocal.otpRequestLog.deleteMany({ where: { phone } }); await prismaLocal.otpCooldown.deleteMany({ where: { phone } });
+    const u = await prismaLocal.user.findUnique({ where: { phone }, include: { staffAssignments: { where: { active: true }, include: { role: true } } } });
+    isAdminApp = !!u?.staffAssignments.some((a: any) => ['ADMINISTRATOR','OPERATIONS','FINANCE'].includes(a.role?.name));
+  } finally { await prismaLocal.$disconnect(); }
+  const otpPath = isAdminApp ? '/api/v1/admin/auth/otp/request' : '/api/v1/auth/otp/request';
+  const loginPath = isAdminApp ? '/api/v1/admin/auth/login' : '/api/v1/auth/login';
+  await page.request.post(otpPath, { data: { phone } });
   const code = await devCode(page.request, phone);
-  await page.getByPlaceholder('OTP code').fill(code);
-  await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).not.toHaveURL(/\/login\$/);
+  const loginPayload: any = { phone, code };
+  if (isAdminApp) { const secret = await ensureTotpEnrolled(phone); loginPayload.totpCode = generateTotp(secret); }
+  const loginRes = await page.request.post(loginPath, { data: loginPayload });
+  const body = await loginRes.json();
+  const accessToken = body?.data?.accessToken; const refreshToken = body?.data?.refreshToken;
+  if (!accessToken) throw new Error('Login failed: ' + JSON.stringify(body));
+  await page.goto('/login');
+  await page.evaluate(({ at, rt }) => { localStorage.setItem('maralink_token', at); localStorage.setItem('maralink_refresh_token', rt); }, { at: accessToken, rt: refreshToken });
+  await page.goto('/');
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
@@ -113,26 +128,49 @@ test.describe('Staff assignment and registration', () => {
       ],
     });
 
-    // Ensure operator admin exists and is assigned to company
+    // Ensure admin (staff management per S4) exists and is assigned to company
     const admin = await apiLogin(request, ADMIN_PHONE);
-    const opRole = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
-    if (!opRole) throw new Error('OPERATOR_ADMIN role missing');
+    const adminRole = await prisma.role.findUnique({ where: { name: 'ADMINISTRATOR' } });
+    if (!adminRole) throw new Error('ADMINISTRATOR role missing');
     await prisma.staffAssignment
       .upsert({
         where: {
           userId_companyId_roleId_officeId: {
             userId: admin.userId,
             companyId: company.id,
+            roleId: adminRole.id,
+            officeId: null as never,
+          },
+        },
+        update: { active: true },
+        create: { userId: admin.userId, companyId: company.id, roleId: adminRole.id, active: true },
+      })
+      .catch(async () => {
+        await prisma.staffAssignment.create({
+          data: { userId: admin.userId, companyId: company.id, roleId: adminRole.id, active: true },
+        });
+      });
+
+    // OPERATIONS user for trip assignment (S4: OPERATIONS owns assignments)
+    const ops = await apiLogin(request, OPS_PHONE);
+    const opRole = await prisma.role.findUnique({ where: { name: 'OPERATIONS' } });
+    if (!opRole) throw new Error('OPERATIONS role missing');
+    await prisma.staffAssignment
+      .upsert({
+        where: {
+          userId_companyId_roleId_officeId: {
+            userId: ops.userId,
+            companyId: company.id,
             roleId: opRole.id,
             officeId: null as never,
           },
         },
         update: { active: true },
-        create: { userId: admin.userId, companyId: company.id, roleId: opRole.id, active: true },
+        create: { userId: ops.userId, companyId: company.id, roleId: opRole.id, active: true },
       })
       .catch(async () => {
         await prisma.staffAssignment.create({
-          data: { userId: admin.userId, companyId: company.id, roleId: opRole.id, active: true },
+          data: { userId: ops.userId, companyId: company.id, roleId: opRole.id, active: true },
         });
       });
 
@@ -146,6 +184,7 @@ test.describe('Staff assignment and registration', () => {
 
   test('add staff, assign role, disable/enable, and assign to trip', async ({ page }) => {
     test.slow();
+    // S4: ADMINISTRATOR owns staff management.
     await loginWithPhone(page, ADMIN_PHONE);
     await page.goto('/staff');
     await expect(page.getByRole('heading', { name: 'Staff & boarding assignments' })).toBeVisible();
@@ -154,7 +193,7 @@ test.describe('Staff assignment and registration', () => {
 
     // Add staff (registration/assignment by phone)
     await page.getByLabel('Staff phone / Simu ya mfanyakazi').fill(STAFF_PHONE);
-    await page.getByLabel('Role').selectOption('BOARDING_STAFF');
+    await page.getByLabel('Role').selectOption('BOARDING');
     await page.getByRole('button', { name: 'Add staff' }).click();
     await expect(page.getByText('Staff added.')).toBeVisible();
     await expect(page.getByText(STAFF_PHONE).first()).toBeVisible();
@@ -170,6 +209,11 @@ test.describe('Staff assignment and registration', () => {
     await expect(page.getByText('Staff disabled.')).toBeVisible();
     await staffRow.getByRole('button', { name: 'Enable' }).click();
     await expect(page.getByText('Staff enabled.')).toBeVisible();
+
+    // S4: OPERATIONS owns trip assignments.
+    await loginWithPhone(page, OPS_PHONE);
+    await page.goto('/staff');
+    await expect(page.getByRole('heading', { name: 'Staff & boarding assignments' })).toBeVisible();
 
     // Assign staff to trip
     await expect(page.getByLabel('Trip').locator(`option[value="${tripId}"]`)).toHaveCount(1);
@@ -195,3 +239,4 @@ test.describe('Staff assignment and registration', () => {
     await expect(page.locator('[role="alert"]')).toHaveCount(0);
   });
 });
+

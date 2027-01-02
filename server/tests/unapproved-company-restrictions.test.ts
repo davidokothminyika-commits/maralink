@@ -1,12 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+﻿import { beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
 import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
-import { createSessionService } from '../src/lib/session-service';
 import { seedRolesAndPermissions } from '../src/lib/seed-roles';
-import { signAccessToken } from '../src/lib/token';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -19,26 +18,19 @@ function testApp() {
 }
 
 async function tokenFor(phone: string, role: string, companyId?: string) {
-  const sessionService = createSessionService(prisma);
   const user = await prisma.user.upsert({
     where: { phone },
-    update: {},
+    update: { status: 'ACTIVE' },
     create: { phone, status: 'ACTIVE' },
   });
-  const session = await sessionService.createSession(
-    user.id,
+  const creds = await loginAsRole({
+    userId: user.id,
+    phone,
     role,
+    authSecret: TEST_AUTH_SECRET,
     companyId,
-    undefined,
-    undefined,
-    false,
-  );
-  const token = await signAccessToken(
-    { sub: user.id, sid: session.id, role, companyId },
-    TEST_AUTH_SECRET,
-    '1h',
-  );
-  return { token, userId: user.id };
+  });
+  return { token: creds.accessToken, userId: user.id };
 }
 
 async function assignStaff(userId: string, companyId: string, roleName: string) {
@@ -71,22 +63,27 @@ describe('unapproved company work restrictions', () => {
       else company = await prisma.company.update({ where: { id: company.id }, data: { status } });
       const opAdmin = await tokenFor(
         `+25471110${status === 'DRAFT' ? '01' : status === 'SUSPENDED' ? '02' : '03'}`,
-        'OPERATOR_ADMIN',
+        'OPERATIONS',
         company.id,
       );
       const opStaff = await tokenFor(
         `+25471120${status === 'DRAFT' ? '01' : status === 'SUSPENDED' ? '02' : '03'}`,
-        'OPERATOR_STAFF',
+        'BOARDING',
         company.id,
       );
       const boarding = await tokenFor(
         `+25471130${status === 'DRAFT' ? '01' : status === 'SUSPENDED' ? '02' : '03'}`,
-        'BOARDING_STAFF',
+        'BOARDING',
         company.id,
       );
-      await assignStaff(opAdmin.userId, company.id, 'OPERATOR_ADMIN');
-      await assignStaff(opStaff.userId, company.id, 'OPERATOR_STAFF');
-      await assignStaff(boarding.userId, company.id, 'BOARDING_STAFF');
+      const admin = await tokenFor(
+        `+25471140${status === 'DRAFT' ? '01' : status === 'SUSPENDED' ? '02' : '03'}`,
+        'ADMINISTRATOR',
+        company.id,
+      );
+      await assignStaff(opAdmin.userId, company.id, 'OPERATIONS');
+      await assignStaff(opStaff.userId, company.id, 'BOARDING');
+      await assignStaff(boarding.userId, company.id, 'BOARDING');
 
       const origin = await prisma.location.create({
         data: { name: `O-${suffix}-${Date.now()}`, status: 'APPROVED' },
@@ -193,8 +190,9 @@ describe('unapproved company work restrictions', () => {
           req: () =>
             request(app)
               .post(`/api/v1/companies/${company.id}/staff-assignments`)
-              .set('Authorization', `Bearer ${opAdmin.token}`)
-              .send({ phone: '+254700009999', role: 'BOARDING_STAFF' }),
+              // S4: staff management is ADMINISTRATOR (not OPERATIONS).
+              .set('Authorization', `Bearer ${admin.token}`)
+              .send({ phone: '+254700009999', role: 'BOARDING' }),
         },
         {
           name: 'boarding trips list (op admin)',
@@ -247,11 +245,12 @@ describe('unapproved company work restrictions', () => {
     const company = await prisma.company.create({
       data: { name: 'Approved Co', status: 'APPROVED', isMaralink: false },
     });
-    const opAdmin = await tokenFor('+25471110999', 'OPERATOR_ADMIN', company.id);
-    await assignStaff(opAdmin.userId, company.id, 'OPERATOR_ADMIN');
+    const opAdmin = await tokenFor('+25471110999', 'OPERATIONS', company.id);
+    await assignStaff(opAdmin.userId, company.id, 'OPERATIONS');
     const res = await request(app)
       .get(`/api/v1/companies/${company.id}/vehicles`)
       .set('Authorization', `Bearer ${opAdmin.token}`);
     expect(res.status).toBe(200);
   });
 });
+

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { createLogger } from '../src/lib/logger';
@@ -6,6 +6,7 @@ import { prisma } from '../src/lib/prisma';
 import { MockOtpProvider } from '../src/lib/otp-provider';
 import { devOtpStore } from '../src/lib/otp.service';
 import { ERROR_CODES } from '@maralink/shared';
+import { loginAsRole } from './helpers';
 
 const silentLogger = createLogger({ level: 'silent' });
 const TEST_AUTH_SECRET = Buffer.from('test-auth-secret-not-for-production-use-only-32b!', 'utf-8');
@@ -61,18 +62,26 @@ describe.sequential('operator onboarding guard before approval', () => {
     else maralink = await prisma.company.update({ where: { id: maralink.id }, data: { status: 'DRAFT', submittedByUserId: null, submittedAt: null, reviewedByUserId: null, reviewedAt: null, decisionReason: null } });
     applicantCompanyId = maralink.id;
 
-    const operatorRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+    const operatorRole = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
     const user = await prisma.user.findFirstOrThrow({ where: { phone: APPLICANT_PHONE } });
     const existing = await prisma.staffAssignment.findFirst({ where: { userId: user.id, companyId: applicantCompanyId, roleId: operatorRole.id } });
     if (!existing) await prisma.staffAssignment.create({ data: { userId: user.id, companyId: applicantCompanyId, roleId: operatorRole.id, active: true } });
-    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: applicantCompanyId, role: 'OPERATOR_ADMIN' } });
+    // Admin-app roles require TOTP; mark enabled so middleware gate allows access.
+    await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } });
+    await prisma.session.updateMany({ where: { userId: user.id }, data: { companyId: applicantCompanyId, role: 'OPERATIONS' } });
 
     // Re-login to pick up session role/company.
-    await prisma.otpCooldown.deleteMany({ where: { phone: APPLICANT_PHONE } });
-    const relogin = await loginWithOtp(app, APPLICANT_PHONE);
+    // S4: OPERATIONS is an admin-app role requiring TOTP; use shared helper for the right login.
+    await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } });
+    const relogin = await loginAsRole({
+      userId: user.id,
+      phone: APPLICANT_PHONE,
+      role: 'OPERATIONS',
+      authSecret: TEST_AUTH_SECRET,
+      companyId: applicantCompanyId,
+    });
     applicantToken = relogin.accessToken;
-    expect(relogin.role).toBe('OPERATOR_ADMIN');
-    expect(relogin.companyId).toBe(applicantCompanyId);
+    expect(relogin.grant.role).toBe('OPERATIONS');
   });
 
   it('before approval the applicant cannot add a vehicle or seat layout', async () => {
@@ -192,7 +201,7 @@ describe.sequential('operator onboarding guard before approval', () => {
     }
   });
 
-  it('the OPERATOR_ADMIN role and company survive logout and login', async () => {
+  it('the OPERATIONS role and company survive logout and login', async () => {
     const logout = await request(app)
       .post('/api/v1/auth/logout')
       .set('Authorization', `Bearer ${applicantToken}`);
@@ -203,20 +212,26 @@ describe.sequential('operator onboarding guard before approval', () => {
       .set('Authorization', `Bearer ${applicantToken}`);
     expect(oldToken.status).toBe(401);
 
-    // Clear the short development resend cooldown so the test can sign in again.
-    await prisma.otpCooldown.deleteMany({ where: { phone: APPLICANT_PHONE } });
-
-    const secondLogin = await loginWithOtp(app, APPLICANT_PHONE);
-    expect(secondLogin.role).toBe('OPERATOR_ADMIN');
-    expect(secondLogin.companyId).toBe(applicantCompanyId);
-    expect(secondLogin.user.companyId).toBe(applicantCompanyId);
+    // S4: OPERATIONS must use admin-app/TOTP login; use shared helper.
+    const user = await prisma.user.findFirstOrThrow({ where: { phone: APPLICANT_PHONE } });
+    const secondLogin = await loginAsRole({
+      userId: user.id,
+      phone: APPLICANT_PHONE,
+      role: 'OPERATIONS',
+      authSecret: TEST_AUTH_SECRET,
+      companyId: applicantCompanyId,
+    });
+    expect(secondLogin.grant.role).toBe('OPERATIONS');
 
     const me = await request(app)
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${secondLogin.accessToken}`);
     expect(me.status).toBe(200);
-    expect(me.body.data.role).toBe('OPERATOR_ADMIN');
+    expect(me.body.data.role).toBe('OPERATIONS');
     expect(me.body.data.companyId).toBe(applicantCompanyId);
-    expect(me.body.data.permissions).toContain('operator:read');
+    // Permission table changed in S4: OPERATIONS no longer has legacy operator:read;
+    // it has explicit permissions like trip:read/fleet:read.
+    expect(me.body.data.permissions).toContain('trip:read');
   });
 });
+

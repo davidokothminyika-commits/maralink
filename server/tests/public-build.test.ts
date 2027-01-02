@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,7 +18,7 @@ describe('public build has no admin screens', () => {
     const files = walk(root);
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
-      // Block admin-portal references; operator role names like OPERATOR_ADMIN are not the admin portal.
+      // Block admin-portal references; operator role names like OPERATIONS are not the admin portal.
       const portalRef = /\/admin\b|AdminUsersPage|AdminPage|admin-client|Maralink admin/i.test(
         text,
       );
@@ -43,7 +43,7 @@ describe('public build has no admin screens', () => {
     const files = walk(dist).filter((f) => f.endsWith('.js') || f.endsWith('.html'));
     for (const f of files) {
       const text = fs.readFileSync(f, 'utf8');
-      // Block admin-portal references; operator role names like OPERATOR_ADMIN are not the admin portal.
+      // Block admin-portal references; operator role names like OPERATIONS are not the admin portal.
       const portalRef = /\/admin\b|AdminUsersPage|AdminPage|admin-client|Maralink admin/i.test(
         text,
       );
@@ -66,3 +66,4 @@ describe('public build has no admin screens', () => {
     expect(text).toMatch(/NotFoundPage/);
   });
 });
+

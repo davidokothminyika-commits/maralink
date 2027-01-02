@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -8,17 +8,17 @@ import { assertCompanyApprovedForWork } from './company-access';
 export function createTripService(deps: { prisma: PrismaClient }) {
   return {
     async createTrip(ctx: SessionContext, input: any) {
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATIONS') {
         const owns = await deps.prisma.staffAssignment.findFirst({
           where: {
             userId: ctx.userId,
             companyId: input.companyId,
-            role: { name: 'OPERATOR_ADMIN' },
+            role: { name: 'OPERATIONS' },
             active: true,
           },
         });
         if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
-      } else if (ctx.role !== 'MARALINK_ADMIN') {
+      } else if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       }
       await assertCompanyApprovedForWork(deps.prisma, input.companyId);
@@ -91,17 +91,17 @@ export function createTripService(deps: { prisma: PrismaClient }) {
       const trip = await deps.prisma.trip.findUnique({ where: { id } });
       if (!trip) throw new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404);
       await assertCompanyApprovedForWork(deps.prisma, trip.companyId);
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATIONS') {
         const owns = await deps.prisma.staffAssignment.findFirst({
           where: {
             userId: ctx.userId,
             companyId: trip.companyId,
-            role: { name: 'OPERATOR_ADMIN' },
+            role: { name: 'OPERATIONS' },
             active: true,
           },
         });
         if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
-      } else if (ctx.role !== 'MARALINK_ADMIN') {
+      } else if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       }
       if (trip.status !== 'DRAFT')
@@ -110,12 +110,12 @@ export function createTripService(deps: { prisma: PrismaClient }) {
     },
     async listTrips(ctx: SessionContext, companyId: string) {
       await assertCompanyApprovedForWork(deps.prisma, companyId);
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'OPERATIONS') {
         const owns = await deps.prisma.staffAssignment.findFirst({
-          where: { userId: ctx.userId, companyId, role: { name: 'OPERATOR_ADMIN' }, active: true },
+          where: { userId: ctx.userId, companyId, role: { name: 'OPERATIONS' }, active: true },
         });
         if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
-      } else if (ctx.role !== 'MARALINK_ADMIN') {
+      } else if (ctx.role !== 'ADMINISTRATOR') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       }
       const where: any = companyId ? { companyId } : {};
@@ -148,19 +148,19 @@ export function createTripService(deps: { prisma: PrismaClient }) {
       });
       if (!trip) throw new AppError(ERROR_CODES.NOT_FOUND, 'Trip not found', 404);
       // Company users/staff from unapproved/suspended/rejected companies cannot use trip work endpoints.
-      if (ctx.companyId && ctx.companyId === trip.companyId && ctx.role !== 'MARALINK_ADMIN') {
+      if (ctx.companyId && ctx.companyId === trip.companyId && ctx.role !== 'ADMINISTRATOR') {
         await assertCompanyApprovedForWork(deps.prisma, trip.companyId);
       }
       // Published trips are viewable by any authenticated user (needed for booking).
       if (trip.status === 'PUBLISHED') return trip;
       // Unpublished trips are only visible to the owning operator admin or Maralink admin.
-      if (ctx.role === 'MARALINK_ADMIN') return trip;
-      if (ctx.role === 'OPERATOR_ADMIN') {
+      if (ctx.role === 'ADMINISTRATOR') return trip;
+      if (ctx.role === 'OPERATIONS') {
         const owns = await deps.prisma.staffAssignment.findFirst({
           where: {
             userId: ctx.userId,
             companyId: trip.companyId,
-            role: { name: 'OPERATOR_ADMIN' },
+            role: { name: 'OPERATIONS' },
             active: true,
           },
         });
@@ -171,3 +171,5 @@ export function createTripService(deps: { prisma: PrismaClient }) {
     },
   };
 }
+
+

@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -37,8 +37,45 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
   const authMiddleware = createAuthMiddleware({ prisma: deps.prisma, authSecret: deps.authSecret });
   const auditService = createAuditService(deps.prisma);
 
-  // All routes require MARALINK_ADMIN permission
+  // All routes require ADMINISTRATOR permission
   const adminOnly = requirePermission('system:write');
+
+  async function assertNotLastActiveAdministratorWithTotp(userId: string) {
+    const target = await deps.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        status: true,
+        totpEnabled: true,
+        staffAssignments: {
+          where: { active: true, role: { name: 'ADMINISTRATOR' } },
+          select: { id: true },
+        },
+      },
+    });
+    if (!target) {
+      throw new AppError(ERROR_CODES.NOT_FOUND, 'User not found', 404);
+    }
+    const isActiveAdminWithTotp =
+      target.status === 'ACTIVE' && target.totpEnabled && target.staffAssignments.length > 0;
+    if (!isActiveAdminWithTotp) return;
+
+    const otherActiveAdminsWithTotp = await deps.prisma.user.count({
+      where: {
+        id: { not: userId },
+        status: 'ACTIVE',
+        totpEnabled: true,
+        staffAssignments: { some: { active: true, role: { name: 'ADMINISTRATOR' } } },
+      },
+    });
+    if (otherActiveAdminsWithTotp === 0) {
+      throw new AppError(
+        ERROR_CODES.CONFLICT,
+        'Cannot suspend the last active Administrator with TOTP enabled',
+        409,
+      );
+    }
+  }
 
   /**
    * List users.
@@ -207,6 +244,10 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
           updateData.status = body.status;
         }
 
+        if (body.status === 'SUSPENDED' || body.status === 'DEACTIVATED') {
+          await assertNotLastActiveAdministratorWithTotp(id);
+        }
+
         const updated = await deps.prisma.user.update({
           where: { id },
           data: updateData,
@@ -266,6 +307,8 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
       if (user.status === 'SUSPENDED') {
         return next(new AppError(ERROR_CODES.CONFLICT, 'User is already suspended', 409));
       }
+
+      await assertNotLastActiveAdministratorWithTotp(id);
 
       const updated = await deps.prisma.user.update({
         where: { id },
@@ -358,7 +401,7 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
       }
       // Separation of duties: a platform admin account cannot also be operator staff.
       const operatorStaff = await deps.prisma.staffAssignment.findFirst({
-        where: { userId: user.id, active: true, role: { name: { not: 'MARALINK_ADMIN' } } },
+        where: { userId: user.id, active: true, role: { name: { not: 'ADMINISTRATOR' } } },
         select: { id: true, role: { select: { name: true } }, companyId: true },
       });
       if (operatorStaff) {
@@ -376,7 +419,7 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
           data: { name: 'Maralink', isMaralink: true, status: 'APPROVED' },
         });
       }
-      const role = await deps.prisma.role.findUniqueOrThrow({ where: { name: 'MARALINK_ADMIN' } });
+      const role = await deps.prisma.role.findUniqueOrThrow({ where: { name: 'ADMINISTRATOR' } });
       let assignment = await deps.prisma.staffAssignment.findFirst({
         where: { userId: user.id, roleId: role.id },
       });
@@ -398,9 +441,9 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
         resourceType: 'User',
         resourceId: user.id,
         companyId: company.id,
-        summary: 'Promoted user ' + id + ' to MARALINK_ADMIN',
+        summary: 'Promoted user ' + id + ' to ADMINISTRATOR',
       });
-      return res.json({ data: { userId: user.id, role: 'MARALINK_ADMIN' } });
+      return res.json({ data: { userId: user.id, role: 'ADMINISTRATOR' } });
     } catch (error) {
       next(error);
     }
@@ -408,3 +451,4 @@ export function createAdminUsersRouter(deps: AdminUsersRouterDeps): Router {
 
   return router;
 }
+

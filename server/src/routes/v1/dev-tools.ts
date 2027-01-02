@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
@@ -34,7 +34,7 @@ export function createDevToolsRouter(deps: DevToolsRouterDeps) {
           await deps.prisma.user.update({ where: { id: user.id }, data: { status: 'ACTIVE' } });
         }
         const role = await deps.prisma.role.findUniqueOrThrow({
-          where: { name: 'MARALINK_ADMIN' },
+          where: { name: 'ADMINISTRATOR' },
         });
         await deps.prisma.staffAssignment
           .upsert({
@@ -68,7 +68,7 @@ export function createDevToolsRouter(deps: DevToolsRouterDeps) {
               });
             }
           });
-        res.json({ data: { userId: user.id, phone: nPhone, role: 'MARALINK_ADMIN' } });
+        res.json({ data: { userId: user.id, phone: nPhone, role: 'ADMINISTRATOR' } });
       } catch (e) {
         next(e);
       }
@@ -111,7 +111,7 @@ async function getOrCreateMaralinkCompany(prisma: PrismaClient) {
 
 async function seedSample(prisma: PrismaClient, userId: string) {
   // create an approved operator company owned by this user
-  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATOR_ADMIN' } });
+  const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
   let company = await prisma.company.findFirst({ where: { name: 'Sample Operator' } });
   if (!company) {
     company = await prisma.company.create({
@@ -221,3 +221,5 @@ async function seedSample(prisma: PrismaClient, userId: string) {
   }
   return company.id;
 }
+
+

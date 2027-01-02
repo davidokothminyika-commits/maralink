@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -7,7 +7,7 @@ import { assertNotSelfOrCompanyStaff } from './separation-of-duties';
 
 export function createRouteService(deps: { prisma: PrismaClient }) {
   async function assertOperatorOwner(ctx: SessionContext, companyId: string) {
-    if (ctx.role !== 'OPERATOR_ADMIN') {
+    if (ctx.role !== 'OPERATIONS') {
       throw new AppError(
         ERROR_CODES.FORBIDDEN,
         'Only the operator side can perform this action',
@@ -15,7 +15,7 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
       );
     }
     const owns = await deps.prisma.staffAssignment.findFirst({
-      where: { userId: ctx.userId, companyId, role: { name: 'OPERATOR_ADMIN' }, active: true },
+      where: { userId: ctx.userId, companyId, role: { name: 'OPERATIONS' }, active: true },
     });
     if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
     const company = await deps.prisma.company.findUnique({ where: { id: companyId } });
@@ -31,11 +31,11 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
   }
 
   async function assertCanReadCompany(ctx: SessionContext, companyId: string) {
-    if (ctx.role === 'MARALINK_ADMIN') return;
+    if (ctx.role === 'ADMINISTRATOR') return;
     if (
-      ctx.role === 'OPERATOR_ADMIN' ||
-      ctx.role === 'OPERATOR_STAFF' ||
-      ctx.role === 'BOARDING_STAFF'
+      ctx.role === 'OPERATIONS' ||
+      ctx.role === 'BOARDING' ||
+      ctx.role === 'BOARDING'
     ) {
       const owns = await deps.prisma.staffAssignment.findFirst({
         where: { userId: ctx.userId, companyId, active: true },
@@ -153,18 +153,19 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
       await assertCanReadCompany(ctx, route.companyId);
       return route;
     },
-    async reviewRoute(ctx: SessionContext, id: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+    async reviewRoute(ctx: SessionContext, id: string, reason?: string) {
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const route = await deps.prisma.route.findUnique({ where: { id } });
       if (!route) throw new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404);
       if (route.status !== 'SUBMITTED')
         throw new AppError(ERROR_CODES.INVALID_STATE, 'Only submitted routes can be reviewed', 422);
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: route.companyId,
         createdByUserId: route.createdByUserId,
         submittedByUserId: route.submittedByUserId,
         actionLabel: 'review',
+        reason,
       });
       const updated = await deps.prisma.route.update({
         where: { id },
@@ -179,13 +180,13 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
           resourceType: 'Route',
           resourceId: id,
           companyId: route.companyId,
-          summary: `Started review of route ${id}`,
+          summary: `Started review of route ${id}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
     },
     async approveRoute(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const route = await deps.prisma.route.findUnique({ where: { id } });
       if (!route) throw new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404);
@@ -195,11 +196,12 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
           'Only routes under review can be approved',
           422,
         );
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: route.companyId,
         createdByUserId: route.createdByUserId,
         submittedByUserId: route.submittedByUserId,
         actionLabel: 'approve',
+        reason,
       });
       const updated = await deps.prisma.route.update({
         where: { id },
@@ -219,13 +221,13 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
           resourceType: 'Route',
           resourceId: id,
           companyId: route.companyId,
-          summary: `Approved route ${id}`,
+          summary: `Approved route ${id}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
     },
     async rejectRoute(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const route = await deps.prisma.route.findUnique({ where: { id } });
       if (!route) throw new AppError(ERROR_CODES.NOT_FOUND, 'Route not found', 404);
@@ -235,11 +237,12 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
           'Only routes under review can be rejected',
           422,
         );
-      await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+      const _guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
         companyId: route.companyId,
         createdByUserId: route.createdByUserId,
         submittedByUserId: route.submittedByUserId,
         actionLabel: 'reject',
+        reason,
       });
       const updated = await deps.prisma.route.update({
         where: { id },
@@ -278,3 +281,5 @@ export function createRouteService(deps: { prisma: PrismaClient }) {
     },
   };
 }
+
+

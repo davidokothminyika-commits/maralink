@@ -1,4 +1,4 @@
-import { Router, type NextFunction, type Request, type Response } from 'express';
+﻿import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../lib/errors';
 import { ERROR_CODES } from '@maralink/shared';
@@ -167,16 +167,17 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
       if (!user) {
         return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid credentials', 401));
       }
+      const ADMIN_APP_ROLES = new Set(['ADMINISTRATOR', 'OPERATIONS', 'FINANCE']);
       const assignment = await deps.prisma.staffAssignment.findFirst({
         where: { userId: user.id, active: true },
         include: { role: true },
         orderBy: { createdAt: 'asc' },
       });
-      if (!assignment || assignment.role.name !== 'MARALINK_ADMIN') {
+      if (!assignment || !ADMIN_APP_ROLES.has(assignment.role.name)) {
         return next(new AppError(ERROR_CODES.UNAUTHORIZED, 'Invalid credentials', 401));
       }
 
-      const roleGrant = await resolveRoleAndPermissions('MARALINK_ADMIN');
+      const roleGrant = await resolveRoleAndPermissions(assignment.role.name);
 
       // TOTP gate.
       if (user.totpEnabled) {
@@ -251,7 +252,7 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
         },
         roleGrant,
         deps.authSecret,
-        { isAdmin: true, accessTokenLifetime: '5m' },
+        { isAdmin: true, accessTokenLifetime: '5m', totpVerifiedAt: user.totpEnabled ? new Date() : undefined },
       );
 
       return res.json({
@@ -344,6 +345,16 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
             ...(usedLegacyKey ? { totpSecretEncrypted: encryptSecret(secret, encKey) } : {}),
           },
         });
+        // S4: only the confirming session becomes TOTP-verified; revoke other admin sessions.
+        const sessionId = req.auth!.sessionId;
+        await deps.prisma.session.update({
+          where: { id: sessionId },
+          data: { totpVerifiedAt: new Date() } as unknown as { totpVerifiedAt: Date },
+        });
+        await deps.prisma.session.updateMany({
+          where: { userId, isAdmin: true, id: { not: sessionId }, revoked: false },
+          data: { revoked: true },
+        });
         return res.json({ data: { enabled: true } });
       } catch (error) {
         next(error);
@@ -353,3 +364,4 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
 
   return router;
 }
+

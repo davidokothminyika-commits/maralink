@@ -1,9 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { SignJWT } from 'jose';
 import { createTestPrisma } from '../../server/tests/test-database';
+import { ensureTotpEnrolled, generateTotp } from './admin-helpers';
 
 const ADMIN_PHONE = '+254799000096';
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
@@ -48,14 +50,27 @@ async function apiLogin(
 }
 
 async function loginWithPhone(page: Page, phone: string) {
-  await page.goto('/login');
-  await page.getByLabel('Phone number / Nambari ya simu').fill(phone);
-  await page.getByRole('button', { name: 'Request OTP' }).click();
-  await expect(page.getByText('Enter the code sent to')).toBeVisible();
+  // S4: admin-app roles must sign in through admin app with TOTP. Use API+token injection for main-client e2e.
+  const prismaLocal = createTestPrisma();
+  let isAdminApp = false;
+  try {
+    await prismaLocal.otpRequestLog.deleteMany({ where: { phone } }); await prismaLocal.otpCooldown.deleteMany({ where: { phone } });
+    const u = await prismaLocal.user.findUnique({ where: { phone }, include: { staffAssignments: { where: { active: true }, include: { role: true } } } });
+    isAdminApp = !!u?.staffAssignments.some((a: any) => ['ADMINISTRATOR','OPERATIONS','FINANCE'].includes(a.role?.name));
+  } finally { await prismaLocal.$disconnect(); }
+  const otpPath = isAdminApp ? '/api/v1/admin/auth/otp/request' : '/api/v1/auth/otp/request';
+  const loginPath = isAdminApp ? '/api/v1/admin/auth/login' : '/api/v1/auth/login';
+  await page.request.post(otpPath, { data: { phone } });
   const code = await devCode(page.request, phone);
-  await page.getByPlaceholder('OTP code').fill(code);
-  await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page).not.toHaveURL(/\/login\$/);
+  const loginPayload: any = { phone, code };
+  if (isAdminApp) { const secret = await ensureTotpEnrolled(phone); loginPayload.totpCode = generateTotp(secret); }
+  const loginRes = await page.request.post(loginPath, { data: loginPayload });
+  const body = await loginRes.json();
+  const accessToken = body?.data?.accessToken; const refreshToken = body?.data?.refreshToken;
+  if (!accessToken) throw new Error('Login failed: ' + JSON.stringify(body));
+  await page.goto('/login');
+  await page.evaluate(({ at, rt }) => { localStorage.setItem('maralink_token', at); localStorage.setItem('maralink_refresh_token', rt); }, { at: accessToken, rt: refreshToken });
+  await page.goto('/');
   await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
 }
 
@@ -155,26 +170,33 @@ test.describe('Phase 6 boarding (online-only)', () => {
     });
 
     const auth = await apiLogin(request, ADMIN_PHONE);
-    const role = await prisma.role.findUnique({ where: { name: 'OPERATOR_ADMIN' } });
-    if (!role) throw new Error('OPERATOR_ADMIN role missing');
+    // S4: boarding scan requires BOARDING role with only approved permissions (scan/verify/manifest:read).
+    const boardingRole = await prisma.role.findUnique({ where: { name: 'BOARDING' } });
+    if (!boardingRole) throw new Error('BOARDING role missing');
     await prisma.staffAssignment
       .upsert({
         where: {
           userId_companyId_roleId_officeId: {
             userId: auth.userId,
             companyId: company.id,
-            roleId: role.id,
+            roleId: boardingRole.id,
             officeId: null as never,
           },
         },
         update: { active: true },
-        create: { userId: auth.userId, companyId: company.id, roleId: role.id, active: true },
+        create: { userId: auth.userId, companyId: company.id, roleId: boardingRole.id, active: true },
       })
       .catch(async () => {
         await prisma.staffAssignment.create({
-          data: { userId: auth.userId, companyId: company.id, roleId: role.id, active: true },
+          data: { userId: auth.userId, companyId: company.id, roleId: boardingRole.id, active: true },
         });
       });
+    // Boarding user must be assigned to trip to list it (S4).
+    await (prisma as any).tripAssignment.upsert({
+      where: { tripId_userId_role: { tripId: trip.id, userId: auth.userId, role: 'BOARDING' } },
+      update: { active: true },
+      create: { companyId: company.id, tripId: trip.id, userId: auth.userId, role: 'BOARDING', active: true },
+    });
 
     const booking = await prisma.booking.create({
       data: {
@@ -455,3 +477,4 @@ test.describe('Phase 6 boarding (online-only)', () => {
     });
   });
 });
+

@@ -10,8 +10,8 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     async list(ctx: SessionContext, status?: string) {
       const where: any = {};
       if (status) where.status = status;
-      // Only Maralink admins can see non-approved locations. Everyone else sees approved locations.
-      if (ctx.role !== 'MARALINK_ADMIN') {
+      // S4: OPERATIONS manages/approves locations (and ADMINISTRATOR may view). Others see approved only.
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS') {
         where.status = 'APPROVED';
       }
       return deps.prisma.location.findMany({ where, orderBy: { name: 'asc' } });
@@ -19,7 +19,7 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     async get(ctx: SessionContext, id: string) {
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
-      if (ctx.role !== 'MARALINK_ADMIN' && loc.status !== 'APPROVED') {
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS' && loc.status !== 'APPROVED') {
         throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
       }
       return loc;
@@ -30,11 +30,11 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
       input: { name: string; region?: string },
     ) {
       // Stop requests (location requests) are operator-side records.
-      if (ctx.role !== 'OPERATOR_ADMIN') {
+      if (ctx.role !== 'OPERATIONS') {
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Only the operator side can request stops', 403);
       }
       const owns = await deps.prisma.staffAssignment.findFirst({
-        where: { userId: ctx.userId, companyId, role: { name: 'OPERATOR_ADMIN' }, active: true },
+        where: { userId: ctx.userId, companyId, role: { name: 'OPERATIONS' }, active: true },
       });
       if (!owns) throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       return deps.prisma.location.create({
@@ -48,7 +48,7 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
       });
     },
     async approve(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
@@ -59,11 +59,13 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
           422,
         );
       }
+      let guard: { selfApproval: boolean } = { selfApproval: false };
       if (loc.requestedByCompanyId) {
-        await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
           companyId: loc.requestedByCompanyId,
           forbiddenActorIds: [loc.requestedByUserId],
           actionLabel: 'approve',
+          reason,
         });
       }
       const updated = await deps.prisma.location.update({
@@ -84,13 +86,13 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
           resourceType: 'Location',
           resourceId: id,
           companyId: loc.requestedByCompanyId ?? undefined,
-          summary: `Approved stop request ${id}`,
+          summary: `Approved stop request ${id}${guard.selfApproval ? ' (self-approval; reason recorded)' : ''}`,
         },
       });
       return updated;
     },
     async reject(ctx: SessionContext, id: string, reason?: string) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'OPERATIONS' && ctx.role !== 'ADMINISTRATOR')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const loc = await deps.prisma.location.findUnique({ where: { id } });
       if (!loc) throw new AppError(ERROR_CODES.NOT_FOUND, 'Location not found', 404);
@@ -101,11 +103,13 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
           422,
         );
       }
+      let _guard: { selfApproval: boolean } = { selfApproval: false };
       if (loc.requestedByCompanyId) {
-        await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
+        _guard = await assertNotSelfOrCompanyStaff(deps.prisma, ctx, {
           companyId: loc.requestedByCompanyId,
           forbiddenActorIds: [loc.requestedByUserId],
           actionLabel: 'reject',
+          reason,
         });
       }
       const updated = await deps.prisma.location.update({
@@ -141,7 +145,7 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
         longitude?: number;
       },
     ) {
-      if (ctx.role !== 'MARALINK_ADMIN')
+      if (ctx.role !== 'ADMINISTRATOR' && ctx.role !== 'OPERATIONS')
         throw new AppError(ERROR_CODES.FORBIDDEN, 'Forbidden', 403);
       const created = await deps.prisma.location.create({
         data: {
@@ -167,3 +171,5 @@ export function createLocationService(deps: { prisma: PrismaClient }) {
     },
   };
 }
+
+
