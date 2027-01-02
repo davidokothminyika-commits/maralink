@@ -62,7 +62,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps) {
       tripId: session.tripId,
       revoked: session.revoked,
       isAdmin: session.isAdmin,
-      totpVerifiedAt: (session as any).totpVerifiedAt ?? undefined,
+      totpVerifiedAt: (session as unknown as { totpVerifiedAt?: Date | null }).totpVerifiedAt ?? undefined,
       permissions,
     };
 
@@ -103,7 +103,7 @@ export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
       }
       if (TOTP_REQUIRED_ROLES.has(context.role)) {
         // Require the session itself to be TOTP-verified (not just the user flag).
-        const totpVerified = Boolean((context as any).totpVerifiedAt);
+        const totpVerified = Boolean(context.totpVerifiedAt);
         if (!totpVerified && !isTotpSetupPath(req)) {
           return next(
             new AppError(

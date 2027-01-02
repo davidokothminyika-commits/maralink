@@ -100,7 +100,7 @@ describe('admin user management', () => {
         ],
       },
       TEST_AUTH_SECRET,
-      { isAdmin: true },
+      { isAdmin: true, totpVerifiedAt: new Date() },
     );
     adminAccessToken = adminCredentials.accessToken;
   });

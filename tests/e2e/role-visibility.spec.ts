@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { expect, test, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
+import { ensureTotpEnrolled, generateTotp } from './admin-helpers';
 
 const PASSENGER_PHONE = '+254711000001';
 const OP_APPROVED_PHONE = '+254711000002';
@@ -45,21 +46,18 @@ async function login(page: Page, phone: string) {
   try {
     const u = await prismaLocal.user.findUnique({ where: { phone }, include: { staffAssignments: { where: { active: true }, include: { role: true } } } });
     isAdminApp = !!u?.staffAssignments.some((a: any) => ['ADMINISTRATOR','OPERATIONS','FINANCE'].includes(a.role?.name));
-    if (isAdminApp) await prismaLocal.user.update({ where: { phone }, data: { totpEnabled: false } as any });
   } finally { await prismaLocal.$disconnect(); }
   const otpPath = isAdminApp ? '/api/v1/admin/auth/otp/request' : '/api/v1/auth/otp/request';
   const loginPath = isAdminApp ? '/api/v1/admin/auth/login' : '/api/v1/auth/login';
   await page.request.post(otpPath, { data: { phone } });
   const code = await getOtp(page, phone);
-  const loginRes = await page.request.post(loginPath, { data: { phone, code } });
+  const loginPayload: any = { phone, code };
+  if (isAdminApp) { const secret = await ensureTotpEnrolled(phone); loginPayload.totpCode = generateTotp(secret); }
+  const loginRes = await page.request.post(loginPath, { data: loginPayload });
   const body = await loginRes.json();
   const accessToken = body?.data?.accessToken;
   const refreshToken = body?.data?.refreshToken;
   if (!accessToken) throw new Error('Login failed: ' + JSON.stringify(body));
-  if (isAdminApp) {
-    const p2 = createTestPrisma();
-    try { await p2.user.update({ where: { phone }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); }
-  }
   await page.goto('/login');
   await page.evaluate(({ at, rt }) => { localStorage.setItem('maralink_token', at); localStorage.setItem('maralink_refresh_token', rt); }, { at: accessToken, rt: refreshToken });
   await page.goto('/');
@@ -96,7 +94,6 @@ test.describe('role visibility', () => {
         where: { phone: OP_APPROVED_PHONE },
       });
       // S4: admin-app roles require TOTP enabled for middleware.
-      await prisma.user.update({ where: { id: uApproved.id }, data: { totpEnabled: true } as any });
       const uUnapproved = await prisma.user.findUniqueOrThrow({
         where: { phone: OP_UNAPPROVED_PHONE },
       });

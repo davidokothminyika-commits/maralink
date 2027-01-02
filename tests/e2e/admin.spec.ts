@@ -8,6 +8,7 @@ import {
   generateTotp,
   loginAdminWithRecoveryCode,
   loginAdminWithTotpSetup,
+  loginAdminApi,
   logout,
 } from './admin-helpers';
 
@@ -27,12 +28,15 @@ test.describe('Admin app approvals', () => {
     page,
     request,
   }) => {
+    // Clean state for setup-flow test (no TOTP bypass): delete user then bootstrap fresh.
+    { const p = createTestPrisma(); try {
+      const u = await p.user.findUnique({ where: { phone: APPROVAL_ADMIN_PHONE } });
+      if (u) { await p.refreshToken.deleteMany({ where: { session: { userId: u.id } } }); await p.session.deleteMany({ where: { userId: u.id } }); await p.otpRequestLog.deleteMany({ where: { phone: APPROVAL_ADMIN_PHONE } }); await p.otpCooldown.deleteMany({ where: { phone: APPROVAL_ADMIN_PHONE } }); await p.staffAssignment.deleteMany({ where: { userId: u.id } }); await p.auditLog.deleteMany({ where: { actorUserId: u.id } }); await p.user.delete({ where: { id: u.id } }); }
+    } finally { await p.$disconnect(); } }
     const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
       data: { phone: APPROVAL_ADMIN_PHONE },
     });
     expect(bootstrap.ok()).toBeTruthy();
-    // Ensure clean TOTP state for admin test phone (test isolation).
-    { const p = createTestPrisma(); try { await p.user.updateMany({ where: { phone: APPROVAL_ADMIN_PHONE }, data: { totpEnabled: false, totpSecretEncrypted: null, totpRecoveryCodeHashes: [], totpFailedAttempts: 0, totpLockedUntil: null } as any }); } finally { await p.$disconnect(); } }
 
     const prisma = createTestPrisma();
     try {
@@ -145,24 +149,18 @@ test.describe('Admin app approvals', () => {
     });
 
     await test.step('approve route (S4: OPERATIONS owns route approval)', async () => {
-      // Use a dedicated OPERATIONS phone (not ADMINISTRATOR) so admin-auth picks OPERATIONS role.
       const opsPhone = '+254700000011';
       const prisma = createTestPrisma();
       try {
         const company = await prisma.company.findFirstOrThrow({ where: { name: APPROVAL_COMPANY } });
-        const op = await prisma.user.upsert({ where: { phone: opsPhone }, update: { status: 'ACTIVE', totpEnabled: false } as any, create: { phone: opsPhone, status: 'ACTIVE', totpEnabled: false } as any });
+        const op = await prisma.user.upsert({ where: { phone: opsPhone }, update: { status: 'ACTIVE' }, create: { phone: opsPhone, status: 'ACTIVE' } });
         const role = await prisma.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
         const existing = await prisma.staffAssignment.findFirst({ where: { userId: op.id, companyId: company.id, roleId: role.id } });
         if (!existing) await prisma.staffAssignment.create({ data: { userId: op.id, companyId: company.id, roleId: role.id, active: true } });
         await prisma.otpRequestLog.deleteMany({ where: { phone: opsPhone } });
         await prisma.otpCooldown.deleteMany({ where: { phone: opsPhone } });
       } finally { await prisma.$disconnect(); }
-      await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: opsPhone } });
-      const code = (await (await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(opsPhone)}`)).json()).data.code;
-      const loginBody = (await (await page.request.post('/api/v1/admin/auth/login', { data: { phone: opsPhone, code } })).json());
-      const token = loginBody?.data?.accessToken;
-      expect(token, 'ops login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: opsPhone }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
+      const { accessToken: token } = await loginAdminApi(page, opsPhone);
       const meRes = await page.request.get('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } });
       const meBody = await meRes.json();
       expect(meBody?.data?.role).toBe('OPERATIONS');
@@ -182,14 +180,8 @@ test.describe('Admin app approvals', () => {
       try {
         await prisma.otpRequestLog.deleteMany({ where: { phone: opsPhone } });
         await prisma.otpCooldown.deleteMany({ where: { phone: opsPhone } });
-        await prisma.user.updateMany({ where: { phone: opsPhone }, data: { totpEnabled: false } as any });
       } finally { await prisma.$disconnect(); }
-      await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: opsPhone } });
-      const code = (await (await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(opsPhone)}`)).json()).data.code;
-      const loginBody = (await (await page.request.post('/api/v1/admin/auth/login', { data: { phone: opsPhone, code } })).json());
-      const token = loginBody?.data?.accessToken;
-      expect(token, 'ops login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: opsPhone }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
+      const { accessToken: token } = await loginAdminApi(page, opsPhone);
       const faresRes = await page.request.get('/api/v1/fares', { headers: { Authorization: `Bearer ${token}` } });
       const faresBody = await faresRes.json();
       expect(faresRes.status(), JSON.stringify(faresBody)).toBe(200);
@@ -205,14 +197,8 @@ test.describe('Admin app approvals', () => {
       try {
         await prisma.otpRequestLog.deleteMany({ where: { phone: opsPhone } });
         await prisma.otpCooldown.deleteMany({ where: { phone: opsPhone } });
-        await prisma.user.updateMany({ where: { phone: opsPhone }, data: { totpEnabled: false } as any });
       } finally { await prisma.$disconnect(); }
-      await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: opsPhone } });
-      const code = (await (await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(opsPhone)}`)).json()).data.code;
-      const loginBody = (await (await page.request.post('/api/v1/admin/auth/login', { data: { phone: opsPhone, code } })).json());
-      const token = loginBody?.data?.accessToken;
-      expect(token, 'ops login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: opsPhone }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
+      const { accessToken: token } = await loginAdminApi(page, opsPhone);
       const locsRes = await page.request.get('/api/v1/locations', { headers: { Authorization: `Bearer ${token}` } });
       const locsBody = await locsRes.json();
       expect(locsRes.status(), JSON.stringify(locsBody)).toBe(200);
@@ -225,12 +211,15 @@ test.describe('Admin app approvals', () => {
 
 test.describe('Admin authenticator recovery codes', () => {
   test('a recovery code logs in once and cannot be reused', async ({ page, request }) => {
+    // Clean state for setup-flow test (no TOTP bypass): delete user then bootstrap fresh.
+    { const p = createTestPrisma(); try {
+      const u = await p.user.findUnique({ where: { phone: RECOVERY_ADMIN_PHONE } });
+      if (u) { await p.refreshToken.deleteMany({ where: { session: { userId: u.id } } }); await p.session.deleteMany({ where: { userId: u.id } }); await p.otpRequestLog.deleteMany({ where: { phone: RECOVERY_ADMIN_PHONE } }); await p.otpCooldown.deleteMany({ where: { phone: RECOVERY_ADMIN_PHONE } }); await p.staffAssignment.deleteMany({ where: { userId: u.id } }); await p.auditLog.deleteMany({ where: { actorUserId: u.id } }); await p.user.delete({ where: { id: u.id } }); }
+    } finally { await p.$disconnect(); } }
     const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
       data: { phone: RECOVERY_ADMIN_PHONE },
     });
     expect(bootstrap.ok()).toBeTruthy();
-    // Ensure clean TOTP state for this test (test isolation; does not weaken assertion).
-    { const p = createTestPrisma(); try { await p.user.updateMany({ where: { phone: RECOVERY_ADMIN_PHONE }, data: { totpEnabled: false, totpSecretEncrypted: null, totpRecoveryCodeHashes: [], totpFailedAttempts: 0, totpLockedUntil: null } as any }); } finally { await p.$disconnect(); } }
 
     const { recoveryCodes } = await loginAdminWithTotpSetup(page, RECOVERY_ADMIN_PHONE);
     expect(recoveryCodes).toHaveLength(10);
@@ -255,12 +244,15 @@ test.describe('Admin authenticator recovery codes', () => {
 
 test.describe('Admin authenticator lockout', () => {
   test('five failed TOTP attempts lock further TOTP login', async ({ page, request }) => {
+    // Clean state for setup-flow test (no TOTP bypass): delete user then bootstrap fresh.
+    { const p = createTestPrisma(); try {
+      const u = await p.user.findUnique({ where: { phone: LOCKOUT_ADMIN_PHONE } });
+      if (u) { await p.refreshToken.deleteMany({ where: { session: { userId: u.id } } }); await p.session.deleteMany({ where: { userId: u.id } }); await p.otpRequestLog.deleteMany({ where: { phone: LOCKOUT_ADMIN_PHONE } }); await p.otpCooldown.deleteMany({ where: { phone: LOCKOUT_ADMIN_PHONE } }); await p.staffAssignment.deleteMany({ where: { userId: u.id } }); await p.auditLog.deleteMany({ where: { actorUserId: u.id } }); await p.user.delete({ where: { id: u.id } }); }
+    } finally { await p.$disconnect(); } }
     const bootstrap = await request.post('/api/v1/dev/bootstrap-admin', {
       data: { phone: LOCKOUT_ADMIN_PHONE },
     });
     expect(bootstrap.ok()).toBeTruthy();
-    // Ensure clean TOTP state for this test (test isolation; does not weaken assertion).
-    { const p = createTestPrisma(); try { await p.user.updateMany({ where: { phone: LOCKOUT_ADMIN_PHONE }, data: { totpEnabled: false, totpSecretEncrypted: null, totpRecoveryCodeHashes: [], totpFailedAttempts: 0, totpLockedUntil: null } as any }); } finally { await p.$disconnect(); } }
 
     const { secret } = await loginAdminWithTotpSetup(page, LOCKOUT_ADMIN_PHONE);
     await logout(page);

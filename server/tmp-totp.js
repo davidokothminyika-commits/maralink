@@ -1,0 +1,12 @@
+﻿const crypto=require('crypto');
+const { deriveTotpEncryptionKey } = require('./src/config/env');
+const { encryptSecret, decryptSecret, generateTotpSecret, verifyTotpCode } = require('./src/lib/totp.service');
+const keyStr='playwright-e2e-totp-encryption-key-not-for-production';
+const key = deriveTotpEncryptionKey(keyStr);
+const secret = generateTotpSecret();
+const enc = encryptSecret(secret, key);
+const dec = decryptSecret(enc, key);
+console.log('roundtrip', secret===dec);
+const {TOTP,Secret}=require('otpauth');
+const code=new TOTP({issuer:'Maralink',label:'admin',algorithm:'SHA1',digits:6,period:30,secret:Secret.fromBase32(secret)}).generate();
+console.log('verify', verifyTotpCode(dec, code));

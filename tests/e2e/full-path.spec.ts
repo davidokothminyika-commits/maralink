@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect, type Page } from '@playwright/test';
 import { createTestPrisma } from '../../server/tests/test-database';
-import { ADMIN_BASE, loginAdminWithTotp, loginAdminWithTotpSetup, setupTotpViaApi } from './admin-helpers';
+import { ADMIN_BASE, loginAdminWithTotp, loginAdminWithTotpSetup, setupTotpViaApi, generateTotp, ensureTotpEnrolled } from './admin-helpers';
 
 const ADMIN_PHONE = '+254700000001';
 const ADMIN_REVIEWER_PHONE = '+254700000002';
@@ -28,8 +28,8 @@ async function getDevCode(page: Page, phone: string): Promise<string> {
 }
 
 async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.1:5173') {
-  // S4: admin-app roles (OPERATIONS/FINANCE/ADMINISTRATOR) must sign in through admin app with TOTP.
-  // For e2e on main client we use API login + token injection.
+  // S4: admin-app roles (OPERATIONS/FINANCE/ADMINISTRATOR) must sign in through admin app with real TOTP.
+  // Passenger/boarding use client app normal login.
   const prisma = createTestPrisma();
   let isAdminApp = false;
   try {
@@ -37,18 +37,34 @@ async function loginWithPhone(page: Page, phone: string, base = 'http://127.0.0.
     await prisma.otpCooldown.deleteMany({ where: { phone } });
     const u = await prisma.user.findUnique({ where: { phone }, include: { staffAssignments: { where: { active: true }, include: { role: true } } } });
     isAdminApp = !!u?.staffAssignments.some((a: any) => ['ADMINISTRATOR','OPERATIONS','FINANCE'].includes(a.role?.name));
-    if (isAdminApp) await prisma.user.updateMany({ where: { phone }, data: { totpEnabled: false } as any });
   } finally { await prisma.$disconnect(); }
+
   const otpPath = isAdminApp ? '/api/v1/admin/auth/otp/request' : '/api/v1/auth/otp/request';
   const loginPath = isAdminApp ? '/api/v1/admin/auth/login' : '/api/v1/auth/login';
   await page.request.post(otpPath, { data: { phone } });
   const code = await getDevCode(page, phone);
-  const loginRes = await page.request.post(loginPath, { data: { phone, code } });
+
+  if (!isAdminApp) {
+    const loginRes = await page.request.post(loginPath, { data: { phone, code } });
+    const body = await loginRes.json();
+    const accessToken = body?.data?.accessToken;
+    const refreshToken = body?.data?.refreshToken;
+    if (!accessToken) throw new Error('Login failed: ' + JSON.stringify(body));
+    await page.goto(base + '/login');
+    await page.evaluate(({ at, rt }) => { localStorage.setItem('maralink_token', at); localStorage.setItem('maralink_refresh_token', rt); }, { at: accessToken, rt: refreshToken });
+    await page.goto(base + '/');
+    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible();
+    return;
+  }
+
+  // Real TOTP: enroll with known deterministic secret (real encryption + real code verification).
+  const totpSecret = await ensureTotpEnrolled(phone);
+  const loginRes = await page.request.post(loginPath, { data: { phone, code, totpCode: generateTotp(totpSecret) } });
   const body = await loginRes.json();
-  const accessToken = body?.data?.accessToken;
-  const refreshToken = body?.data?.refreshToken;
-  if (!accessToken) throw new Error('Login failed: ' + JSON.stringify(body));
-  if (isAdminApp) { const p2 = createTestPrisma(); try { await p2.user.updateMany({ where: { phone }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
+  const accessToken = body?.data?.accessToken as string;
+  const refreshToken = body?.data?.refreshToken as string;
+  if (!accessToken) throw new Error('Admin login failed: ' + JSON.stringify(body));
+
   await page.goto(base + '/login');
   await page.evaluate(({ at, rt }) => { localStorage.setItem('maralink_token', at); localStorage.setItem('maralink_refresh_token', rt); }, { at: accessToken, rt: refreshToken });
   await page.goto(base + '/');
@@ -113,26 +129,8 @@ test.describe('Full operator path', () => {
 
     await test.step('2. company creation is blocked (single-company mode)', async () => {
       // Removed feature: company creation. Assert blocked server-side (single-company mode).
-      // UI may vary by role; enforcement is server 403.
-      const prisma = createTestPrisma();
-      let isAdminApp = false;
-      try {
-        await prisma.otpRequestLog.deleteMany({ where: { phone: OPERATOR_PHONE } });
-        await prisma.otpCooldown.deleteMany({ where: { phone: OPERATOR_PHONE } });
-        const u = await prisma.user.findUnique({ where: { phone: OPERATOR_PHONE }, include: { staffAssignments: { where: { active: true }, include: { role: true } } } });
-        isAdminApp = !!u?.staffAssignments.some((a: any) => ['ADMINISTRATOR','OPERATIONS','FINANCE'].includes(a.role?.name));
-        if (isAdminApp) await prisma.user.updateMany({ where: { phone: OPERATOR_PHONE }, data: { totpEnabled: false } as any });
-      } finally { await prisma.$disconnect(); }
-      const otpPath = isAdminApp ? '/api/v1/admin/auth/otp/request' : '/api/v1/auth/otp/request';
-      const loginPath = isAdminApp ? '/api/v1/admin/auth/login' : '/api/v1/auth/login';
-      await page.request.post(otpPath, { data: { phone: OPERATOR_PHONE } });
-      const codeRes = await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(OPERATOR_PHONE)}`);
-      const code = (await codeRes.json()).data.code;
-      const loginRes = await page.request.post(loginPath, { data: { phone: OPERATOR_PHONE, code } });
-      const loginBody = await loginRes.json();
-      const token = loginBody?.data?.accessToken;
-      expect(token, 'login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      if (isAdminApp) { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: OPERATOR_PHONE }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
+      // Use the logged-in operator session from step 1.
+      const token = await page.evaluate(() => localStorage.getItem('maralink_token'));
       const res = await page.request.post('/api/v1/companies', { data: { name: 'Should Not Exist' }, headers: { Authorization: `Bearer ${token}` } });
       expect(res.status()).toBe(403);
     });
@@ -156,14 +154,14 @@ test.describe('Full operator path', () => {
       } finally {
         await prisma.$disconnect();
       }
-      { const p0=createTestPrisma(); try { await p0.user.updateMany({ where: { phone: ADMIN_PHONE }, data: { totpEnabled: false } as any }); } finally { await p0.$disconnect(); } }
+
+      const adminSecret = await ensureTotpEnrolled(ADMIN_PHONE);
       await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: ADMIN_PHONE } });
       const code = (await (await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(ADMIN_PHONE)}`)).json()).data.code;
-      const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone: ADMIN_PHONE, code } });
+      const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone: ADMIN_PHONE, code, totpCode: generateTotp(adminSecret) } });
       const loginBody = await loginRes.json();
       const token = loginBody?.data?.accessToken;
       expect(token, 'admin login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: ADMIN_PHONE }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
       const companies = (await (await page.request.get('/api/v1/companies', { headers: { Authorization: `Bearer ${token}` } })).json()).data as any[];
       const company = companies.find((c: any) => c.isMaralink) ?? companies[0];
       const uploadRes = await page.request.post(`/api/v1/companies/${company.id}/documents`, {
@@ -233,15 +231,15 @@ test.describe('Full operator path', () => {
       try {
         await prisma.otpRequestLog.deleteMany({ where: { phone: OPERATOR_PHONE } });
         await prisma.otpCooldown.deleteMany({ where: { phone: OPERATOR_PHONE } });
-        await prisma.user.updateMany({ where: { phone: OPERATOR_PHONE }, data: { totpEnabled: false } as any });
+
       } finally { await prisma.$disconnect(); }
       await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: OPERATOR_PHONE } });
       const code = (await (await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(OPERATOR_PHONE)}`)).json()).data.code;
-      const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone: OPERATOR_PHONE, code } });
+      const opsSecret = await ensureTotpEnrolled(OPERATOR_PHONE);
+      const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone: OPERATOR_PHONE, code, totpCode: generateTotp(opsSecret) } });
       const loginBody = await loginRes.json();
       const token = loginBody?.data?.accessToken;
       expect(token, 'ops login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: OPERATOR_PHONE }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
       const routes = (await (await page.request.get('/api/v1/routes', { headers: { Authorization: `Bearer ${token}` } })).json()).data as Array<any>;
       const submitted = routes.find((r: any) => r.status === 'SUBMITTED') ?? routes[routes.length - 1];
       expect((await page.request.post(`/api/v1/routes/${submitted.id}/review`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e review' } })).status()).toBe(200);
@@ -277,15 +275,15 @@ test.describe('Full operator path', () => {
       try {
         await prisma.otpRequestLog.deleteMany({ where: { phone: OPERATOR_PHONE } });
         await prisma.otpCooldown.deleteMany({ where: { phone: OPERATOR_PHONE } });
-        await prisma.user.updateMany({ where: { phone: OPERATOR_PHONE }, data: { totpEnabled: false } as any });
+
       } finally { await prisma.$disconnect(); }
       await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: OPERATOR_PHONE } });
       const code = (await (await page.request.get(`/api/v1/dev/otp/latest?phone=${encodeURIComponent(OPERATOR_PHONE)}`)).json()).data.code;
-      const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone: OPERATOR_PHONE, code } });
+      const opsSecret = await ensureTotpEnrolled(OPERATOR_PHONE);
+      const loginRes = await page.request.post('/api/v1/admin/auth/login', { data: { phone: OPERATOR_PHONE, code, totpCode: generateTotp(opsSecret) } });
       const loginBody = await loginRes.json();
       const token = loginBody?.data?.accessToken;
       expect(token, 'ops login: ' + JSON.stringify(loginBody)).toBeTruthy();
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: OPERATOR_PHONE }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
       const fares = (await (await page.request.get('/api/v1/fares', { headers: { Authorization: `Bearer ${token}` } })).json()).data as any[];
       const fare = fares.find((f: any) => String(f.amount) === '1500' || String(f.totalAmount) === '1500') ?? fares[0];
       expect((await page.request.post(`/api/v1/fares/${fare.id}/review`, { headers: { Authorization: `Bearer ${token}` }, data: { reason: 'e2e' } })).status()).toBe(200);

@@ -142,7 +142,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
         isAdmin: session.isAdmin,
-        totpVerifiedAt: (session as any).totpVerifiedAt ?? undefined,
+        totpVerifiedAt: (session as unknown as { totpVerifiedAt?: Date | null }).totpVerifiedAt ?? undefined,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
@@ -169,7 +169,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
         isAdmin: session.isAdmin,
-        totpVerifiedAt: (session as any).totpVerifiedAt ?? undefined,
+        totpVerifiedAt: (session as unknown as { totpVerifiedAt?: Date | null }).totpVerifiedAt ?? undefined,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
@@ -178,7 +178,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
     async markTotpVerifiedAndRevokeOtherAdminSessions(userId, sessionId) {
       await prisma.session.update({
         where: { id: sessionId },
-        data: { totpVerifiedAt: new Date() } as any,
+        data: { totpVerifiedAt: new Date() } as unknown as Record<string, unknown>,
       });
       await prisma.session.updateMany({
         where: { userId, isAdmin: true, id: { not: sessionId }, revoked: false },

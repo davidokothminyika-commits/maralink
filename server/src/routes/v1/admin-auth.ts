@@ -349,7 +349,7 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
         const sessionId = req.auth!.sessionId;
         await deps.prisma.session.update({
           where: { id: sessionId },
-          data: { totpVerifiedAt: new Date() } as any,
+          data: { totpVerifiedAt: new Date() } as unknown as { totpVerifiedAt: Date },
         });
         await deps.prisma.session.updateMany({
           where: { userId, isAdmin: true, id: { not: sessionId }, revoked: false },

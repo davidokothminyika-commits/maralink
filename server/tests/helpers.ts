@@ -25,6 +25,8 @@ export async function loginAsRole(options: {
   const sessionService = createSessionService(prisma);
   const authService = createAuthService(sessionService);
   const grant = await resolveRoleAndPermissions(options.role);
+  const isAdmin = options.isAdmin ?? false;
+  const totpVerifiedAt = totpEnabled && TOTP_REQUIRED_ROLES.has(options.role) ? new Date() : undefined;
   const credentials = await authService.issueCredentialsForPhone(
     {
       userId: options.userId,
@@ -35,7 +37,7 @@ export async function loginAsRole(options: {
     },
     grant,
     options.authSecret,
-    options.isAdmin !== undefined ? { isAdmin: options.isAdmin } : undefined,
+    { isAdmin, totpVerifiedAt },
   );
 
   return { ...credentials, grant };

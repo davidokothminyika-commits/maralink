@@ -61,8 +61,8 @@ test.describe('Approval flow guards', () => {
         const company = await prisma2.company.findFirstOrThrow({ where: { isMaralink: true } });
         const op = await prisma2.user.upsert({
           where: { phone: '+254700000021' },
-          update: { status: 'ACTIVE', totpEnabled: true } as any,
-          create: { phone: '+254700000021', status: 'ACTIVE', totpEnabled: true } as any,
+          update: { status: 'ACTIVE' } as any,
+          create: { phone: '+254700000021', status: 'ACTIVE' } as any,
         });
         const role = await prisma2.role.findUniqueOrThrow({ where: { name: 'OPERATIONS' } });
         const existing = await prisma2.staffAssignment.findFirst({
@@ -77,7 +77,6 @@ test.describe('Approval flow guards', () => {
       } finally {
         await prisma2.$disconnect();
       }
-      { const p0=createTestPrisma(); try { await p0.user.updateMany({ where: { phone: '+254700000021' }, data: { totpEnabled: false } as any }); } finally { await p0.$disconnect(); } }
       await page.request.post('/api/v1/admin/auth/otp/request', { data: { phone: '+254700000021' } });
       const codeRes = await page.request.get(
         `/api/v1/dev/otp/latest?phone=${encodeURIComponent('+254700000021')}`,
@@ -89,7 +88,6 @@ test.describe('Approval flow guards', () => {
       const body = await loginRes.json();
       const token = body?.data?.accessToken;
       if (!token) throw new Error('Login failed: ' + JSON.stringify(body));
-      { const p2=createTestPrisma(); try { await p2.user.updateMany({ where: { phone: '+254700000021' }, data: { totpEnabled: true } as any }); } finally { await p2.$disconnect(); } }
       const locsRes = await page.request.get('/api/v1/locations', {
         headers: { Authorization: `Bearer ${token}` },
       });
