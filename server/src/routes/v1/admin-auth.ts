@@ -252,7 +252,7 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
         },
         roleGrant,
         deps.authSecret,
-        { isAdmin: true, accessTokenLifetime: '5m' },
+        { isAdmin: true, accessTokenLifetime: '5m', totpVerifiedAt: user.totpEnabled ? new Date() : undefined },
       );
 
       return res.json({
@@ -344,6 +344,16 @@ export function createAdminAuthRouter(deps: AdminAuthRouterDeps): Router {
             totpLockedUntil: null,
             ...(usedLegacyKey ? { totpSecretEncrypted: encryptSecret(secret, encKey) } : {}),
           },
+        });
+        // S4: only the confirming session becomes TOTP-verified; revoke other admin sessions.
+        const sessionId = req.auth!.sessionId;
+        await deps.prisma.session.update({
+          where: { id: sessionId },
+          data: { totpVerifiedAt: new Date() } as any,
+        });
+        await deps.prisma.session.updateMany({
+          where: { userId, isAdmin: true, id: { not: sessionId }, revoked: false },
+          data: { revoked: true },
         });
         return res.json({ data: { enabled: true } });
       } catch (error) {

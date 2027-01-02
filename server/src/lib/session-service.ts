@@ -21,6 +21,7 @@ export interface SessionService {
     officeId?: string,
     tripId?: string,
     isAdmin?: boolean,
+    totpVerifiedAt?: Date,
   ): Promise<SessionRecord>;
 
   /**
@@ -32,6 +33,9 @@ export interface SessionService {
    * Find a session by id.
    */
   findSession(sessionId: string): Promise<SessionRecord | null>;
+
+  /** Mark a session as TOTP-verified and revoke other admin sessions for the user. */
+  markTotpVerifiedAndRevokeOtherAdminSessions(userId: string, sessionId: string): Promise<void>;
 
   /**
    * Find a session by refresh token hash.
@@ -68,6 +72,7 @@ export interface SessionRecord {
   tripId?: string;
   revoked: boolean;
   isAdmin: boolean;
+  totpVerifiedAt?: Date;
   expiresAt: Date;
   createdAt: Date;
 }
@@ -81,7 +86,7 @@ export interface RefreshTokenIssue {
 
 export function createSessionService(prisma: PrismaClient = new PrismaClient()): SessionService {
   return {
-    async createSession(userId, role, companyId, officeId, tripId, isAdmin = false) {
+    async createSession(userId, role, companyId, officeId, tripId, isAdmin = false, totpVerifiedAt?: Date) {
       const now = new Date();
       // Session expiry is a configuration decision. We set a placeholder
       // default here so the API can issue sessions during development.
@@ -96,6 +101,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
           officeId,
           tripId,
           isAdmin,
+          totpVerifiedAt: totpVerifiedAt ?? null,
           expiresAt,
         },
       });
@@ -109,6 +115,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
         isAdmin: session.isAdmin,
+        totpVerifiedAt: session.totpVerifiedAt ?? undefined,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
@@ -135,6 +142,7 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
         isAdmin: session.isAdmin,
+        totpVerifiedAt: (session as any).totpVerifiedAt ?? undefined,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
@@ -161,9 +169,21 @@ export function createSessionService(prisma: PrismaClient = new PrismaClient()):
         tripId: session.tripId ?? undefined,
         revoked: session.revoked,
         isAdmin: session.isAdmin,
+        totpVerifiedAt: (session as any).totpVerifiedAt ?? undefined,
         expiresAt: session.expiresAt,
         createdAt: session.createdAt,
       };
+    },
+
+    async markTotpVerifiedAndRevokeOtherAdminSessions(userId, sessionId) {
+      await prisma.session.update({
+        where: { id: sessionId },
+        data: { totpVerifiedAt: new Date() } as any,
+      });
+      await prisma.session.updateMany({
+        where: { userId, isAdmin: true, id: { not: sessionId }, revoked: false },
+        data: { revoked: true },
+      });
     },
 
     async rotateRefreshToken(sessionId, _secret) {

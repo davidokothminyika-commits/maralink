@@ -62,6 +62,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps) {
       tripId: session.tripId,
       revoked: session.revoked,
       isAdmin: session.isAdmin,
+      totpVerifiedAt: (session as any).totpVerifiedAt ?? undefined,
       permissions,
     };
 
@@ -101,22 +102,16 @@ export function createAdminSessionMiddleware(deps: AuthMiddlewareDeps) {
         return next(new AppError(ERROR_CODES.FORBIDDEN, 'Admin access requires an admin session', 403));
       }
       if (TOTP_REQUIRED_ROLES.has(context.role)) {
-        try {
-          const user = await deps.prisma.user.findUnique({
-            where: { id: context.userId },
-            select: { totpEnabled: true },
-          });
-          if (!user?.totpEnabled && !isTotpSetupPath(req)) {
-            return next(
-              new AppError(
-                ERROR_CODES.FORBIDDEN,
-                'TOTP setup is required before accessing admin features',
-                403,
-              ),
-            );
-          }
-        } catch (e) {
-          return next(e);
+        // Require the session itself to be TOTP-verified (not just the user flag).
+        const totpVerified = Boolean((context as any).totpVerifiedAt);
+        if (!totpVerified && !isTotpSetupPath(req)) {
+          return next(
+            new AppError(
+              ERROR_CODES.FORBIDDEN,
+              'TOTP verification is required before accessing admin features',
+              403,
+            ),
+          );
         }
       }
       next();

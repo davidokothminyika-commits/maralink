@@ -267,6 +267,9 @@ model Session {
   /// login flow, which requires the second login step). Admin sessions are
   /// separate from public sessions and use a shorter access-token lifetime.
   isAdmin       Boolean        @default(false)
+  /// When TOTP was verified for this session (admin-app roles). Null means
+  /// TOTP has not been verified in this session.
+  totpVerifiedAt DateTime?
   /// *
   ///    * When this session expires (UTC ISO).
   expiresAt     DateTime

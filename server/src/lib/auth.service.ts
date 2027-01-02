@@ -107,7 +107,7 @@ export interface AuthService {
     input: LoginInput,
     roleGrant: RoleGrant,
     secret: Buffer,
-    options?: { isAdmin?: boolean; accessTokenLifetime?: string },
+    options?: { isAdmin?: boolean; accessTokenLifetime?: string; totpVerifiedAt?: Date },
   ): Promise<IssuedAuthCredentials>;
 
   /**
@@ -135,6 +135,7 @@ export interface SessionContext {
   tripId?: string;
   revoked: boolean;
   isAdmin: boolean;
+  totpVerifiedAt?: Date;
   permissions: readonly string[];
 }
 
@@ -150,6 +151,7 @@ export function createAuthService(
         input.officeId,
         undefined,
         options.isAdmin ?? false,
+        options.totpVerifiedAt,
       );
 
       const credentials = await sessionService.rotateRefreshToken(session.id, secret);
