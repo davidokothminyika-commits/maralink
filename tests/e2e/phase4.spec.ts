@@ -17,8 +17,13 @@ const DESIGN_PHONE = '+254788000009';
 const SEGMENT_PHONE = '+254788000010';
 const MARKER_PHONE = '+254788000099';
 const ORIENTATION_PHONE = '+254788000011';
-const SEARCH_DATE = '2027-02-10';
-const RETURN_DATE = '2027-02-12';
+const base = new Date();
+base.setUTCDate(base.getUTCDate() + 5);
+base.setUTCHours(0, 0, 0, 0);
+const SEARCH_DATE = base.toISOString().slice(0, 10);
+const ret = new Date(base);
+ret.setUTCDate(ret.getUTCDate() + 2);
+const RETURN_DATE = ret.toISOString().slice(0, 10);
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
 async function devCode(request: APIRequestContext, phone: string): Promise<string> {

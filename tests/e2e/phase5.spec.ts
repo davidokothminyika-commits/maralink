@@ -5,8 +5,12 @@ import path from 'node:path';
 import { createTestPrisma } from '../../server/tests/test-database';
 
 const PHONE = '+254799000097';
-const SEARCH_DATE = '2027-02-01';
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
+const future = new Date();
+future.setUTCDate(future.getUTCDate() + 3);
+future.setUTCHours(8, 0, 0, 0);
+const SEARCH_DATE = future.toISOString().slice(0, 10);
+const DEPARTURE_AT = future.toISOString();
 
 async function devCode(request: APIRequestContext, phone: string): Promise<string> {
   let code: string | null = null;
@@ -61,7 +65,8 @@ test.describe('Phase 5 payment and ticket', () => {
     let company = await prisma.company.findFirst({ where: { isMaralink: true } });
     if (!company) company = await prisma.company.create({ data: { name: 'Maralink', status: 'APPROVED', isMaralink: true } });
     else company = await prisma.company.update({ where: { id: company.id }, data: { status: 'APPROVED', name: 'Maralink', isMaralink: true } });
-    const layout = await prisma.seatLayout.create({
+    const existingLayout = await prisma.seatLayout.findFirst({ where: { companyId: company.id, name: 'P5 E2E' }, orderBy: { version: 'desc' } });
+    const layout = existingLayout ?? await prisma.seatLayout.create({
       data: {
         companyId: company.id,
         name: 'P5 E2E',
@@ -74,7 +79,8 @@ test.describe('Phase 5 payment and ticket', () => {
         },
       },
     });
-    const vehicle = await prisma.vehicle.create({
+    const existingVehicle = await prisma.vehicle.findFirst({ where: { companyId: company.id, registrationNumber: 'P5E-001' } });
+    const vehicle = existingVehicle ?? await prisma.vehicle.create({
       data: { companyId: company.id, registrationNumber: 'P5E-001', capacity: 2, status: 'ACTIVE' },
     });
     const route = await prisma.route.create({
@@ -109,7 +115,7 @@ test.describe('Phase 5 payment and ticket', () => {
         routeId: route.id,
         vehicleId: vehicle.id,
         seatLayoutId: layout.id,
-        departureAt: new Date('2027-02-01T08:00:00.000Z'),
+        departureAt: new Date(DEPARTURE_AT),
         status: 'PUBLISHED',
       },
     });

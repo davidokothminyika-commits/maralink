@@ -6,6 +6,10 @@ import { createTestPrisma } from '../../server/tests/test-database';
 
 const PHONE = '+254799000077';
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs/screenshots');
+const future = new Date();
+future.setUTCDate(future.getUTCDate() + 4);
+future.setUTCHours(8, 0, 0, 0);
+const DEPARTURE_AT = future.toISOString();
 
 async function devCode(request: APIRequestContext, phone: string): Promise<string> {
   let code: string | null = null;
@@ -110,7 +114,7 @@ test.describe('Receipt and e-ticket after payment', () => {
         routeId: route.id,
         vehicleId: vehicle.id,
         seatLayoutId: layout.id,
-        departureAt: new Date('2027-03-01T08:00:00.000Z'),
+        departureAt: new Date(DEPARTURE_AT),
         status: 'PUBLISHED',
       },
     });

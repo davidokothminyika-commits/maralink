@@ -146,6 +146,14 @@ async function assertTripAccess(
   );
 }
 
+function getBoardingScanCutoffHours(): number {
+  const raw = process.env.BOARDING_SCAN_CUTOFF_HOURS;
+  if (raw === undefined || raw === '') return 2;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 2;
+  return Math.floor(n);
+}
+
 async function getManifestConfigHours(prisma: Db): Promise<number> {
   // UNAPPROVED DEFAULT: 12 hours after departure.
   const cfg = await (prisma as any).systemConfiguration
@@ -442,6 +450,16 @@ export async function scanTicketOnline(
 
   const now = new Date();
   const scannedAt = input.scannedAt ?? now;
+
+  const scanCutoffHours = getBoardingScanCutoffHours();
+  const scanCutoffAt = new Date(trip.departureAt.getTime() + scanCutoffHours * 60 * 60 * 1000);
+  if (now.getTime() > scanCutoffAt.getTime()) {
+    throw new AppError(
+      ERROR_CODES.INVALID_STATE,
+      `Boarding scans are closed for this trip (${scanCutoffHours} hour(s) after departure)`,
+      422,
+    );
+  }
 
   if (input.localEventId && resolvedDeviceId) {
     const existingEvent = await (prisma as any).boardingEvent.findUnique({

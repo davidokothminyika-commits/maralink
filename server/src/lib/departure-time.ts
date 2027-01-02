@@ -1,4 +1,12 @@
-﻿export const BOOKING_CUTOFF_MINUTES_BEFORE_DEPARTURE = 15;
+﻿export const DEFAULT_BOOKING_CUTOFF_MINUTES_BEFORE_DEPARTURE = 15;
+
+export function getBookingCutoffMinutes(): number {
+  const raw = process.env.BOOKING_CUTOFF_MINUTES;
+  if (raw === undefined || raw === '') return DEFAULT_BOOKING_CUTOFF_MINUTES_BEFORE_DEPARTURE;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return DEFAULT_BOOKING_CUTOFF_MINUTES_BEFORE_DEPARTURE;
+  return Math.floor(n);
+}
 export const NAIROBI_UTC_OFFSET_MINUTES = 3 * 60;
 
 export function minutesToMs(minutes: number): number {
@@ -24,12 +32,12 @@ export function nairobiDayRange(dateStr: string): { start: Date; end: Date } {
   return { start, end };
 }
 
-export function bookingCutoffAt(departureAt: Date): Date {
-  return new Date(departureAt.getTime() - minutesToMs(BOOKING_CUTOFF_MINUTES_BEFORE_DEPARTURE));
+export function bookingCutoffAt(departureAt: Date, cutoffMinutes = getBookingCutoffMinutes()): Date {
+  return new Date(departureAt.getTime() - minutesToMs(cutoffMinutes));
 }
 
-export function isBookingClosed(departureAt: Date, now: Date = new Date()): boolean {
-  return now.getTime() >= bookingCutoffAt(departureAt).getTime();
+export function isBookingClosed(departureAt: Date, now: Date = new Date(), cutoffMinutes = getBookingCutoffMinutes()): boolean {
+  return now.getTime() >= bookingCutoffAt(departureAt, cutoffMinutes).getTime();
 }
 
 export function boardingDepartureAt(trip: { departureAt: Date }, stop?: { scheduledDepartureAt?: Date | null } | null): Date {

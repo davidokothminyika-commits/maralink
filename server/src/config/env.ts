@@ -41,6 +41,10 @@ const envSchema = z.object({
   // Configurable Kenyan phone local-digit limits (after +254). Default 9-12.
   PHONE_MIN_LOCAL_DIGITS: z.coerce.number().int().min(7).max(15).default(9),
   PHONE_MAX_LOCAL_DIGITS: z.coerce.number().int().min(7).max(15).default(12),
+  // Booking cutoff: passengers cannot book/hold/pay this many minutes before departure. Default 15.
+  BOOKING_CUTOFF_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
+  // Boarding scan stop: staff cannot scan tickets this many hours after departure. Default 2.
+  BOARDING_SCAN_CUTOFF_HOURS: z.coerce.number().int().min(0).max(72).default(2),
 });
 
 const envSchemaChecked = envSchema.superRefine((v, ctx) => {
